@@ -1,0 +1,35 @@
+.fallback {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: var(--color-on-primary);
+  background: var(--color-primary);
+  border-radius: var(--radius-sm);
+}
+
+.fallback::after {
+  content: "";
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-accent);
+}
+
+.small {
+  width: 28px;
+  height: 28px;
+  font-size: 0.625rem;
+}
+
+.large {
+  width: 112px;
+  height: 112px;
+  font-size: 2.25rem;
+  border-radius: var(--radius-lg);
+}
