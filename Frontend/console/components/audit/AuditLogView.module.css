@@ -1,0 +1,246 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+/* Header */
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.title {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.titleRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.titleRow h1 {
+  font-weight: 700;
+  font-size: 28px;
+  line-height: 36px;
+}
+
+.pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
+  font-weight: 600;
+  font-size: 12px;
+  line-height: 15px;
+}
+
+.subtitle {
+  color: var(--color-text-muted);
+  font-size: 15px;
+  line-height: 19px;
+}
+
+.button {
+  height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 19px;
+  cursor: pointer;
+}
+
+.button:hover:not(:disabled) {
+  background: var(--color-bg);
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+/* Filters */
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.search,
+.select {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+}
+
+.search:focus-within,
+.select:focus-within {
+  border-color: var(--color-primary);
+  box-shadow: inset 0 0 0 1px var(--color-primary);
+}
+
+.search {
+  width: 320px;
+}
+
+.search svg,
+.select svg {
+  flex: none;
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--color-text);
+  font-size: 15px;
+  line-height: 19px;
+}
+
+.search input::placeholder {
+  color: var(--color-text-muted);
+}
+
+.select {
+  width: 180px;
+}
+
+/* The native select fills the box so the whole thing is clickable; the chevron sits on top. */
+.select select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  padding: 0 42px 0 14px;
+  border: 0;
+  border-radius: var(--radius);
+  outline: none;
+  background: transparent;
+  color: var(--color-text);
+  font-size: 15px;
+  line-height: 19px;
+  appearance: none;
+  cursor: pointer;
+}
+
+.select svg {
+  margin-left: auto;
+  pointer-events: none;
+}
+
+/* Table */
+
+.card {
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-surface);
+}
+
+.table {
+  width: 100%;
+  min-width: 720px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 14px;
+  line-height: 18px;
+}
+
+/* Column widths include the 12px gap after each cell and the 20px card padding. */
+.colWhen {
+  width: 182px;
+}
+
+.colWho {
+  width: 152px;
+}
+
+.colInstitution {
+  width: 240px;
+}
+
+.table th,
+.table td {
+  padding: 14px 12px 14px 0;
+  text-align: left;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+
+.table th {
+  padding-top: 12px;
+  padding-bottom: 12px;
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+
+.table th:first-child,
+.table td:first-child {
+  padding-left: 20px;
+}
+
+.table th:last-child,
+.table td:last-child {
+  padding-right: 20px;
+}
+
+.table tbody tr {
+  border-top: 1px solid var(--color-border);
+}
+
+.table strong {
+  font-weight: 700;
+}
+
+.table .muted {
+  color: var(--color-text-muted);
+}
+
+.table .empty {
+  padding: 32px 20px;
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+.count {
+  color: var(--color-text-muted);
+  font-size: 14px;
+  line-height: 18px;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
