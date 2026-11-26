@@ -1,0 +1,74 @@
+.panel {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  width: 421px;
+  flex: none;
+  height: 100vh;
+  padding: 48px;
+  background: var(--color-text);
+  color: #fff;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.wordmark {
+  font-weight: 700;
+  font-size: 18px;
+  line-height: 23px;
+  letter-spacing: 0.02em;
+}
+
+.pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #33394a;
+  color: #e2e5e9;
+  font-weight: 600;
+  font-size: 13px;
+  line-height: 16px;
+}
+
+/* Pushes the message to the bottom of the panel. */
+.title {
+  margin-top: auto;
+  font-weight: 700;
+  font-size: 40px;
+  line-height: 48px;
+}
+
+.body {
+  color: #c9ced6;
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 20px;
+  border-top: 1px solid #3a4152;
+  color: #c9ced6;
+  font-size: 14px;
+  line-height: 18px;
+  /* The line is slightly wider than the panel's content box in the design. */
+  white-space: nowrap;
+}
+
+.notice svg {
+  flex: none;
+}
+
+/* The form is what matters on narrow screens. */
+@media (max-width: 900px) {
+  .panel {
+    display: none;
+  }
+}

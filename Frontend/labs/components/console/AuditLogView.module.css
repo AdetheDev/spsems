@@ -1,0 +1,15 @@
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.empty {
+  text-align: center;
+}
+
+.count {
+  font-size: 14px;
+  color: var(--color-text-muted);
+}

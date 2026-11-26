@@ -1,0 +1,51 @@
+:root {
+  --color-bg: #f2f4f7;
+  --color-surface: #ffffff;
+  --color-border: #e2e5e9;
+  --color-border-input: #c9ced6;
+  --color-text: #20252f;
+  --color-text-muted: #5b6270;
+  --color-primary: #1d5fbf;
+  --color-primary-soft: #e8effa;
+  --color-warning-bg: #f8eedc;
+  --color-warning-text: #7a4c10;
+  --color-success-bg: #e3f3ea;
+  --color-success-text: #176b4c;
+  --color-danger: #b42318;
+
+  --font-sans: var(--font-jakarta), system-ui, sans-serif;
+  --radius: 10px;
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+}
