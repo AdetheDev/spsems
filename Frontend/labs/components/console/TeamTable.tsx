@@ -26,8 +26,8 @@ export function TeamTable({ members }: { members: Member[] }) {
               {m.name}
               {m.isYou ? " (you)" : ""}
             </th>
-            <td>{m.role}</td>
-            <td>
+            <td data-label="Role">{m.role}</td>
+            <td data-label="Two-step sign-in">
               {m.twoStep ? (
                 <span className={ui.success}>On</span>
               ) : (
@@ -37,7 +37,7 @@ export function TeamTable({ members }: { members: Member[] }) {
                 </button>
               )}
             </td>
-            <td className={ui.muted}>{m.lastActive}</td>
+            <td className={ui.muted} data-label="Last active">{m.lastActive}</td>
           </tr>
         ))}
       </tbody>

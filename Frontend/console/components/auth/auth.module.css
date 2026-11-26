@@ -309,3 +309,30 @@
 .link:hover {
   text-decoration: underline;
 }
+
+/* Responsive */
+
+@media (max-width: 900px) {
+  .page {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  /* The brand bar sits above, so the form starts near the top instead of mid-screen. */
+  .page .main {
+    align-items: flex-start;
+    min-height: 0;
+    padding: 32px 20px 48px;
+  }
+}
+
+@media (max-width: 480px) {
+  .main {
+    padding: 32px 16px;
+  }
+
+  .heading h1 {
+    font-size: 26px;
+    line-height: 32px;
+  }
+}

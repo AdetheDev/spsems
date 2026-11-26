@@ -75,3 +75,11 @@
   outline: 2px solid var(--color-text);
   outline-offset: 2px;
 }
+
+@media (max-width: 380px) {
+  .primary,
+  .secondary {
+    flex: none;
+    width: 100%;
+  }
+}

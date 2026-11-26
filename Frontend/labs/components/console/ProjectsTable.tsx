@@ -50,17 +50,17 @@ export function ProjectsTable({ projects }: { projects: Project[] }) {
           <tbody>
             {visible.map((p) => (
               <tr key={p.id} className={ui.clickableRow}>
-                <td>
+                <td data-wide>
                   <Link href={`/projects/${p.id}`} className={`${ui.rowLink} ${styles.project}`}>
                     <span className={styles.name}>{p.name}</span>
                     <span className={ui.muted}>{p.description}</span>
                   </Link>
                 </td>
-                <td>{p.stack.join(", ")}</td>
-                <td>{p.environments.map((e) => e.name).join(", ")}</td>
-                <td>{p.people.length}</td>
-                <td className={ui.muted}>{p.lastDeploy.ago}</td>
-                <td>
+                <td data-label="Built with" data-wide>{p.stack.join(", ")}</td>
+                <td data-label="Environments">{p.environments.map((e) => e.name).join(", ")}</td>
+                <td data-label="People">{p.people.length}</td>
+                <td className={ui.muted} data-label="Last deploy">{p.lastDeploy.ago}</td>
+                <td className={ui.hideOnPhone}>
                   <span className={styles.chevron} aria-hidden="true">
                     <Image src="/icons/chevron-right.svg" alt="" width={7.33333} height={13.1667} />
                   </span>

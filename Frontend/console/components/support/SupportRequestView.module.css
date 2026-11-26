@@ -329,3 +329,47 @@
     width: auto;
   }
 }
+
+/* Responsive */
+
+.meta,
+.replyActions {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 720px) {
+  .actions {
+    width: 100%;
+  }
+
+  .actions .button {
+    flex: 1;
+  }
+}
+
+@media (max-width: 640px) {
+  .titleRow h1 {
+    font-size: 24px;
+    line-height: 30px;
+  }
+
+  .thread {
+    padding: 16px;
+  }
+
+  .cardHeader {
+    padding: 16px;
+  }
+
+  .replyActions .button {
+    width: 100%;
+  }
+
+  .detailList {
+    padding: 4px 16px 8px;
+  }
+
+  .detail dt {
+    width: 110px;
+  }
+}

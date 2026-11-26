@@ -52,8 +52,31 @@
   padding: 48px 24px;
 }
 
+/* Narrow screens: the side panel shrinks to a brand bar above the form. */
 @media (max-width: 900px) {
+  .shell {
+    flex-direction: column;
+  }
+
   .aside {
+    width: 100%;
+    padding: 16px 20px;
+    border-right: 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .aside > :not(.brand) {
     display: none;
+  }
+
+  .main {
+    justify-content: flex-start;
+    padding: 32px 20px 48px;
+  }
+}
+
+@media (max-width: 480px) {
+  .main {
+    padding: 28px 16px 40px;
   }
 }

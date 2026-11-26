@@ -81,6 +81,18 @@ export const BackIcon = () => (
   </svg>
 );
 
+export const MenuIcon = () => (
+  <svg {...base} width={22} height={22}>
+    <path d="M4 7h16M4 12h16M4 17h16" />
+  </svg>
+);
+
+export const CloseIcon = () => (
+  <svg {...base} width={22} height={22}>
+    <path d="M6 6l12 12M18 6 6 18" />
+  </svg>
+);
+
 export const SearchIcon = () => (
   <svg {...base} width={18} height={18}>
     <circle cx="11" cy="11" r="6.5" />

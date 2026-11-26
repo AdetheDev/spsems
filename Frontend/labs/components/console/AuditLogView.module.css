@@ -13,3 +13,16 @@
   font-size: 14px;
   color: var(--color-text-muted);
 }
+
+/* Search goes full width on phones; the two selects share the next line or stack. */
+@media (max-width: 720px) {
+  .filters > * {
+    flex: 1 1 160px;
+    width: auto;
+  }
+
+  .filters > :first-child {
+    flex-basis: 100%;
+    width: 100%;
+  }
+}

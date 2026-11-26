@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
 import { currentUser, openSupportCount } from "@/lib/sample-data";
-import { ChatIcon, DocIcon, GridIcon, HomeIcon, KeyIcon, TeamIcon } from "./Icons";
+import { ChatIcon, CloseIcon, DocIcon, GridIcon, HomeIcon, KeyIcon, MenuIcon, TeamIcon } from "./Icons";
 import { SpsemsMark } from "./SpsemsMark";
 import styles from "./ConsoleNav.module.css";
 
-// Only the Support request screen exists so far; the other routes are for upcoming screens.
+// Overview, Institutions and Setup codes are for upcoming screens.
 const ITEMS = [
   { href: "/overview", label: "Overview", Icon: GridIcon },
   { href: "/institutions", label: "Institutions", Icon: HomeIcon },
@@ -17,52 +18,76 @@ const ITEMS = [
   { href: "/team", label: "Team", Icon: TeamIcon },
 ];
 
+/** Sidebar on wide screens; a top bar with a menu button on narrow ones. */
 export function ConsoleNav() {
   const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
 
   return (
-    <nav className={styles.nav} aria-label="Console">
-      <div className={styles.brand}>
-        <SpsemsMark />
-        <span className={styles.wordmark}>SPSEMS</span>
-        <span className={styles.pill}>Console</span>
+    <nav
+      className={`${styles.nav} ${open ? styles.open : ""}`}
+      aria-label="Console"
+      onKeyDown={(e) => {
+        if (e.key === "Escape") close();
+      }}
+    >
+      <div className={styles.bar}>
+        <div className={styles.brand}>
+          <SpsemsMark />
+          <span className={styles.wordmark}>SPSEMS</span>
+          <span className={styles.pill}>Console</span>
+        </div>
+        <button
+          type="button"
+          className={styles.toggle}
+          aria-expanded={open}
+          aria-controls="console-menu"
+          onClick={() => setOpen((o) => !o)}
+        >
+          {open ? <CloseIcon /> : <MenuIcon />}
+          <span className={styles.srOnly}>{open ? "Close menu" : "Open menu"}</span>
+        </button>
       </div>
 
-      <ul className={styles.menu}>
-        {ITEMS.map(({ href, label, Icon, count }) => {
-          const current = pathname === href || pathname.startsWith(`${href}/`);
-          return (
-            <li key={href}>
-              <Link
-                href={href}
-                className={`${styles.item} ${current ? styles.current : ""}`}
-                aria-current={current ? "page" : undefined}
-              >
-                <Icon />
-                <span className={styles.label}>{label}</span>
-                {count ? (
-                  <span className={styles.count} aria-label={`${count} open`}>
-                    {count}
-                  </span>
-                ) : null}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
+      <div id="console-menu" className={styles.panel}>
+        <ul className={styles.menu}>
+          {ITEMS.map(({ href, label, Icon, count }) => {
+            const current = pathname === href || pathname.startsWith(`${href}/`);
+            return (
+              <li key={href}>
+                <Link
+                  href={href}
+                  className={`${styles.item} ${current ? styles.current : ""}`}
+                  aria-current={current ? "page" : undefined}
+                  onClick={close}
+                >
+                  <Icon />
+                  <span className={styles.label}>{label}</span>
+                  {count ? (
+                    <span className={styles.count} aria-label={`${count} open`}>
+                      {count}
+                    </span>
+                  ) : null}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
 
-      <div className={styles.user}>
-        <span className={styles.avatar} aria-hidden="true">
-          {currentUser.initials}
-        </span>
-        <span className={styles.who}>
-          <span className={styles.name}>{currentUser.name}</span>
-          <span className={styles.role}>{currentUser.role}</span>
-        </span>
-        {/* TODO: end the session server-side once auth exists. */}
-        <Link href="/sign-in" className={styles.signOut}>
-          Sign out
-        </Link>
+        <div className={styles.user}>
+          <span className={styles.avatar} aria-hidden="true">
+            {currentUser.initials}
+          </span>
+          <span className={styles.who}>
+            <span className={styles.name}>{currentUser.name}</span>
+            <span className={styles.role}>{currentUser.role}</span>
+          </span>
+          {/* TODO: end the session server-side once auth exists. */}
+          <Link href="/sign-in" className={styles.signOut}>
+            Sign out
+          </Link>
+        </div>
       </div>
     </nav>
   );

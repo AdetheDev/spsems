@@ -122,9 +122,9 @@ export function AuditLogView({ entries }: { entries: AuditEntry[] }) {
           <tbody>
             {visible.map((e) => (
               <tr key={e.id}>
-                <td className={styles.muted}>{e.when}</td>
-                <td>{e.who}</td>
-                <td>
+                <td className={styles.muted} data-label="When">{e.when}</td>
+                <td data-label="Who">{e.who}</td>
+                <td data-label="What">
                   {e.action}
                   {e.subject ? (
                     <>
@@ -133,7 +133,7 @@ export function AuditLogView({ entries }: { entries: AuditEntry[] }) {
                     </>
                   ) : null}
                 </td>
-                <td className={e.institution ? undefined : styles.muted}>{e.institution ?? "None"}</td>
+                <td className={e.institution ? undefined : styles.muted} data-label="Institution">{e.institution ?? "None"}</td>
               </tr>
             ))}
             {visible.length === 0 ? (

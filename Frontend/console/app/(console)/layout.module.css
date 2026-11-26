@@ -9,3 +9,20 @@
   min-width: 0;
   padding: 32px;
 }
+
+@media (max-width: 900px) {
+  .shell {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .main {
+    padding: 24px 20px;
+  }
+}
+
+@media (max-width: 480px) {
+  .main {
+    padding: 20px 16px;
+  }
+}

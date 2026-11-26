@@ -42,12 +42,12 @@ export default function TeamPage() {
             <tbody>
               {teamMembers.map((m) => (
                 <tr key={m.id}>
-                  <th scope="row" className={styles.name}>
+                  <th scope="row" className={styles.name} data-label="Name">
                     {m.isYou ? `${m.name} (you)` : m.name}
                   </th>
-                  <td>{m.role}</td>
-                  <td className={m.twoStepOn ? styles.on : styles.off}>{m.twoStepOn ? "On" : "Off"}</td>
-                  <td className={styles.muted}>{m.lastActive}</td>
+                  <td data-label="Role">{m.role}</td>
+                  <td className={m.twoStepOn ? styles.on : styles.off} data-label="Two-step sign-in">{m.twoStepOn ? "On" : "Off"}</td>
+                  <td className={styles.muted} data-label="Last active">{m.lastActive}</td>
                 </tr>
               ))}
             </tbody>

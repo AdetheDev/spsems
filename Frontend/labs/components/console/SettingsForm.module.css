@@ -53,3 +53,13 @@
   font-size: 14px;
   color: var(--color-success);
 }
+
+@media (max-width: 640px) {
+  .card {
+    padding: 16px;
+  }
+
+  .setting {
+    gap: 16px;
+  }
+}

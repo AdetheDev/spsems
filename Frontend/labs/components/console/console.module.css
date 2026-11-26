@@ -292,3 +292,79 @@ button.warningPill:focus-visible,
   outline: 2px solid var(--color-text);
   outline-offset: -2px;
 }
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 480px) {
+  .metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .metricValue {
+    font-size: 30px;
+    line-height: 36px;
+  }
+
+  .cardHeader {
+    padding: 16px;
+  }
+}
+
+/* Phones: each table row becomes a small card with labelled fields. */
+@media (max-width: 640px) {
+  .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .table,
+  .table tbody,
+  .table tr,
+  .table th,
+  .table td {
+    display: block;
+  }
+
+  .table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px 12px;
+    padding: 14px 16px;
+  }
+
+  .table tbody tr:first-child {
+    border-top: 0;
+  }
+
+  .table tbody th,
+  .table tbody td,
+  .table tbody th:first-child,
+  .table tbody td:first-child,
+  .table tbody th:last-child,
+  .table tbody td:last-child {
+    padding: 0;
+  }
+
+  /* Row titles, wide fields and "no results" rows take the full card width. */
+  .table tbody th,
+  .table tbody td[data-wide],
+  .table tbody td[colspan] {
+    grid-column: 1 / -1;
+  }
+
+  .table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 2px;
+    color: var(--color-text-muted);
+    font-weight: 500;
+    font-size: 12px;
+  }
+
+  .hideOnPhone {
+    display: none !important;
+  }
+}

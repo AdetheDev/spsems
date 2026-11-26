@@ -217,3 +217,82 @@
     width: auto;
   }
 }
+
+/* Responsive */
+
+.titleRow {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 720px) {
+  .header .button {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* Phones: each person becomes a small card with labelled fields. */
+@media (max-width: 640px) {
+  .titleRow h1 {
+    font-size: 24px;
+    line-height: 30px;
+  }
+
+  .table {
+    min-width: 0;
+  }
+
+  .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .table,
+  .table tbody,
+  .table tr,
+  .table th,
+  .table td {
+    display: block;
+  }
+
+  .table tbody tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px 12px;
+    padding: 14px 16px;
+  }
+
+  .table tbody tr:first-child {
+    border-top: 0;
+  }
+
+  .table tbody th,
+  .table tbody td,
+  .table tbody th:first-child,
+  .table tbody td:last-child {
+    padding: 0;
+  }
+
+  /* The name heads the card. */
+  .table .name {
+    grid-column: 1 / -1;
+    font-size: 15px;
+  }
+
+  .table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 2px;
+    color: var(--color-text-muted);
+    font-weight: 600;
+    font-size: 12px;
+    line-height: 15px;
+  }
+
+  .roles {
+    padding: 16px;
+  }
+}

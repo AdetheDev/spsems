@@ -118,3 +118,29 @@
   outline: 2px solid var(--color-text);
   outline-offset: 2px;
 }
+
+@media (max-width: 640px) {
+  .page {
+    gap: 24px;
+    padding: 20px 16px;
+  }
+
+  .main {
+    align-items: flex-start;
+  }
+
+  .card {
+    padding: 28px 20px;
+  }
+}
+
+/* Very narrow phones: stack side-by-side actions. */
+@media (max-width: 380px) {
+  .actions {
+    flex-direction: column;
+  }
+
+  .actions > * {
+    flex: none;
+  }
+}

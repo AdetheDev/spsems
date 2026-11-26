@@ -127,8 +127,8 @@ function ProjectDetail({ project }: { project: Project }) {
                     {p.name}
                     {p.isYou ? " (you)" : ""}
                   </th>
-                  <td>{p.role}</td>
-                  <td>
+                  <td data-label="Role">{p.role}</td>
+                  <td data-label="Can reach" data-wide>
                     {p.twoStep ? (
                       p.reach
                     ) : (

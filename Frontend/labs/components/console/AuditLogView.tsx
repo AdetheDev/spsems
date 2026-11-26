@@ -89,9 +89,9 @@ export function AuditLogView({ entries }: { entries: AuditEntry[] }) {
           <tbody>
             {visible.map((e) => (
               <tr key={e.id}>
-                <td className={ui.muted}>{e.when}</td>
-                <td>{e.who}</td>
-                <td>{e.what}</td>
+                <td className={ui.muted} data-label="When">{e.when}</td>
+                <td data-label="Who">{e.who}</td>
+                <td data-label="What" data-wide>{e.what}</td>
               </tr>
             ))}
             {visible.length === 0 ? (

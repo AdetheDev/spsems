@@ -146,3 +146,35 @@
   font-size: 13px;
   line-height: 19px;
 }
+
+/* Responsive */
+
+@media (max-width: 640px) {
+  .page {
+    gap: 24px;
+    padding: 20px 16px;
+  }
+
+  .brand svg {
+    width: 72px;
+    height: auto;
+  }
+
+  .wordmark {
+    font-size: 16px;
+    line-height: 20px;
+  }
+
+  .main {
+    align-items: flex-start;
+  }
+
+  .card {
+    padding: 28px 20px;
+  }
+
+  .title {
+    font-size: 22px;
+    line-height: 29px;
+  }
+}

@@ -66,9 +66,28 @@
   flex: none;
 }
 
-/* The form is what matters on narrow screens. */
+/* Narrow screens: keep the brand as a slim bar and give the rest of the screen to the form. */
 @media (max-width: 900px) {
   .panel {
+    position: static;
+    width: 100%;
+    height: auto;
+    padding: 16px 20px;
+  }
+
+  .brand svg {
+    width: 72px;
+    height: auto;
+  }
+
+  .wordmark {
+    font-size: 16px;
+    line-height: 20px;
+  }
+
+  .title,
+  .body,
+  .notice {
     display: none;
   }
 }

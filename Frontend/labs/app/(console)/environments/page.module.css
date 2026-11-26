@@ -78,3 +78,18 @@
   outline: 2px solid var(--color-text);
   outline-offset: 2px;
 }
+
+@media (max-width: 640px) {
+  .envCard {
+    padding: 16px;
+  }
+
+  .details dt {
+    width: 110px;
+  }
+
+  .envTitle {
+    flex-wrap: wrap;
+    gap: 4px 12px;
+  }
+}

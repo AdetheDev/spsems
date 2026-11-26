@@ -99,11 +99,11 @@ export default function EnvironmentsPage() {
           <tbody>
             {recentDeploys.map((d) => (
               <tr key={d.id}>
-                <td className={ui.muted}>{d.when}</td>
-                <td>{envName(d.environmentId)}</td>
-                <td>{getProject(d.projectId)?.name ?? d.projectId}</td>
-                <td>{d.by}</td>
-                <td className={d.result === "Succeeded" ? ui.success : ui.warning}>{d.result}</td>
+                <td className={ui.muted} data-label="When">{d.when}</td>
+                <td data-label="Environment">{envName(d.environmentId)}</td>
+                <td data-label="Project">{getProject(d.projectId)?.name ?? d.projectId}</td>
+                <td data-label="By">{d.by}</td>
+                <td className={d.result === "Succeeded" ? ui.success : ui.warning} data-label="Result">{d.result}</td>
               </tr>
             ))}
           </tbody>
