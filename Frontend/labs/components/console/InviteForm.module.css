@@ -1,0 +1,149 @@
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+  max-width: 560px;
+  padding: 24px;
+  font-size: 15px;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* legend ignores flex gap, so space it manually. */
+.group legend {
+  margin-bottom: 8px;
+  padding: 0;
+}
+
+.projects legend {
+  margin-bottom: 10px;
+}
+
+.option {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.optionChecked {
+  border-color: var(--color-text);
+}
+
+.option:has(input:focus-visible) {
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
+}
+
+.optionDisabled {
+  cursor: not-allowed;
+}
+
+.optionDisabled .optionTitle,
+.optionDisabled .optionHint {
+  color: var(--color-text-muted);
+}
+
+.radio {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--color-border-input);
+  border-radius: 50%;
+}
+
+/* The checked radio art already includes its ring. */
+.optionChecked .radio {
+  border: 0;
+}
+
+.optionText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.optionTitle {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.optionHint {
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--color-text-muted);
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  align-self: flex-start;
+  cursor: pointer;
+}
+
+.check:has(input:focus-visible) {
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
+}
+
+.checkbox {
+  position: relative;
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--color-border-input);
+  border-radius: 6px;
+}
+
+.checkboxOn {
+  background: var(--color-text);
+  border-color: var(--color-text);
+}
+
+/* 16px icon box centred in the 20px checkbox; tick art sits at its Figma offset. */
+.tick {
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  width: 16px;
+  height: 16px;
+}
+
+.tick img {
+  position: absolute;
+  left: 2.533px;
+  top: 4.2px;
+}
+
+.note {
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--color-text-muted);
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

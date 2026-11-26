@@ -1,0 +1,210 @@
+/* Shared styles for the Legend Labs auth forms (sign-in, verify, recovery). */
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: 100%;
+  max-width: 400px;
+}
+
+.formTight {
+  gap: 20px;
+}
+
+/* Back link */
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  height: 44px;
+  color: var(--color-text-muted);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.back:hover {
+  color: var(--color-text);
+}
+
+.backIcon {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.backIcon img {
+  position: absolute;
+  left: 5.25px;
+  top: 3px;
+}
+
+/* Heading */
+.heading {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 36px;
+  line-height: 42px;
+  letter-spacing: -0.36px;
+}
+
+.titleLarge {
+  font-size: 40px;
+  line-height: 46px;
+  letter-spacing: -0.4px;
+}
+
+.subtitle {
+  font-size: 15px;
+  line-height: 23px;
+  color: var(--color-text-muted);
+}
+
+/* Fields */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.labelRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.label {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.link {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-text-muted);
+  text-decoration: underline;
+}
+
+.link:hover {
+  color: var(--color-text);
+}
+
+.input {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 48px;
+  padding: 0 14px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius);
+}
+
+.input:focus-within {
+  border-color: var(--color-text-muted);
+}
+
+.inputWithAction {
+  padding-right: 6px;
+}
+
+.input input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  outline: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 15px;
+}
+
+.input input::placeholder {
+  color: var(--color-text-muted);
+}
+
+.inputAction {
+  height: 36px;
+  padding: 0 10px;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.inputAction:hover {
+  background: var(--color-border);
+}
+
+.hint {
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--color-text-muted);
+}
+
+.error {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--color-danger);
+}
+
+/* Primary button */
+.submit {
+  height: 48px;
+  padding: 0 16px;
+  background: var(--color-text);
+  border: 0;
+  border-radius: var(--radius);
+  color: var(--color-bg);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.submit:hover {
+  background: #ffffff;
+}
+
+/* Footer notice with red dot */
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding-top: 20px;
+  border-top: 1px solid var(--color-border);
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--color-text-muted);
+}
+
+.notice img {
+  flex-shrink: 0;
+}
+
+.notice p {
+  flex: 1;
+}
+
+.back:focus-visible,
+.link:focus-visible,
+.inputAction:focus-visible,
+.submit:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
+}

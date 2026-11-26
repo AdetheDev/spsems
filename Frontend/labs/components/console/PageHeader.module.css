@@ -1,0 +1,95 @@
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.titleBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  color: var(--color-text-muted);
+}
+
+.breadcrumb li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.crumbLink {
+  color: var(--color-text-muted);
+  font-weight: 500;
+  text-decoration: underline;
+}
+
+.crumbLink:hover {
+  color: var(--color-text);
+}
+
+.crumbLink:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
+}
+
+.crumbChevron {
+  position: relative;
+  width: 16px;
+  height: 16px;
+}
+
+.crumbChevron img {
+  position: absolute;
+  left: 5.4px;
+  top: 2.733px;
+}
+
+.titleRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 30px;
+  line-height: 38px;
+}
+
+.samplePill {
+  padding: 3px 10px;
+  border: 1px solid #3a3a42;
+  border-radius: 999px;
+  color: #c9c9ce;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.subtitle {
+  font-size: 15px;
+  color: var(--color-text-muted);
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+}
+
+@media (max-width: 900px) {
+  .header {
+    flex-wrap: wrap;
+  }
+}

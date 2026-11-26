@@ -1,0 +1,35 @@
+/* Figma's pill here is 12px, one size smaller than the Overview "Off: remind" pill. */
+.smallPill {
+  font-size: 12px;
+}
+
+.parts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px 20px;
+}
+
+.partList {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  font-size: 14px;
+}
+
+.part {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.part dt {
+  font-weight: 600;
+}
+
+.part dd {
+  margin: 0;
+  color: var(--color-text-muted);
+}

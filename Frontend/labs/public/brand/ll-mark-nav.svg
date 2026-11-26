@@ -1,0 +1,15 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="16" height="25" viewBox="0 0 16 25" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="LL mark" clip-path="url(#clip0_0_5)">
+<g id="Group">
+<path id="Vector" d="M6 -1.86265e-07L8.8 2.8V14.3H6V-1.86265e-07Z" fill="#F5F5F2"/>
+<path id="Vector_2" d="M6 18.5H8.8V22.2H16L13.2 25H6V18.5Z" fill="#F5F5F2"/>
+<path id="Vector_3" d="M0 5.8L2.8 3V15H13.2L10.4 17.8H0V5.8Z" fill="#F5F5F2"/>
+</g>
+<path id="Vector_4" d="M1.4 25C2.1732 25 2.8 24.3732 2.8 23.6C2.8 22.8268 2.1732 22.2 1.4 22.2C0.626801 22.2 -1.19209e-07 22.8268 -1.19209e-07 23.6C-1.19209e-07 24.3732 0.626801 25 1.4 25Z" fill="#E5432D"/>
+</g>
+<defs>
+<clipPath id="clip0_0_5">
+<rect width="16" height="25" fill="white"/>
+</clipPath>
+</defs>
+</svg>

@@ -1,0 +1,47 @@
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 20px;
+}
+
+.environment {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px;
+  background: var(--color-surface-raised);
+  border-radius: var(--radius);
+  color: inherit;
+  text-decoration: none;
+}
+
+.environment:hover {
+  background: #26262c;
+}
+
+.environment:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.name {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.detail {
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.status {
+  font-size: 13px;
+  font-weight: 600;
+}
