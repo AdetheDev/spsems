@@ -4,3 +4,6 @@ include/
 lib/
 Scripts/
 pyvenv.cfg
+
+# The Python rules above must not hide the Next.js apps' lib/ folders
+!Frontend/**/lib/
