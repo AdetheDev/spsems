@@ -1,0 +1,278 @@
+/* L4 Admin / At-risk students (AP11 on phones) */
+
+.head {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+.heading {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+.title {
+  font: 800 30px/36px var(--font-sans);
+  letter-spacing: -0.025em;
+}
+.lede {
+  color: var(--color-ink-muted);
+}
+.wide {
+  display: contents;
+}
+
+/* Filter chips: padding 6 12; current one is ink */
+.filters {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.filter {
+  padding: 6px 12px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: 500 12px/16px var(--font-sans);
+  cursor: pointer;
+}
+.filter[aria-checked="true"] {
+  border-color: #20252f;
+  background: #20252f;
+  color: #fff;
+}
+
+.columns {
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+}
+.flagged {
+  flex: 1;
+}
+.model {
+  width: 400px;
+  flex: none;
+}
+
+/* Rows: padding 16 24, avatar then the copy column (8 apart), a line between */
+.row {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 16px 24px;
+}
+.row + .row {
+  border-top: 1px solid var(--color-border);
+}
+.avatarPhone,
+.bullets {
+  display: none;
+}
+.copy {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+.top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.who {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.name {
+  font: 600 13px/18px var(--font-sans);
+}
+.caption {
+  font: 500 12px/16px var(--font-sans);
+  color: var(--color-ink-muted);
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 8px;
+  border-radius: 999px;
+  font: 500 12px/16px var(--font-sans);
+  white-space: nowrap;
+}
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.high {
+  background: var(--color-error-soft);
+  color: var(--color-error);
+}
+.medium {
+  background: var(--color-attention-soft);
+  color: var(--color-attention);
+}
+
+/* Reasons: chips on the ground colour, wrapping, 6 apart */
+.reasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.reason {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-ground);
+  font: 500 12px/16px var(--font-sans);
+}
+.side {
+  color: var(--color-accent);
+}
+.actions {
+  display: flex;
+  gap: 8px;
+}
+
+/* Model card: everything 12 apart */
+.modelBody {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 24px;
+}
+.label {
+  font: 600 13px/18px var(--font-sans);
+}
+.modelList {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.modelList li,
+.small {
+  font: 500 12px/16px var(--font-sans);
+}
+.quality {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  border-radius: 4px;
+  background: var(--color-ground);
+}
+.note {
+  font: 500 12px/16px var(--font-sans);
+  color: var(--color-accent);
+}
+
+@media (max-width: 1100px) {
+  .columns {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .model {
+    width: auto;
+  }
+}
+
+/*
+ * AP11 (phone): back bar, the description, then one white card per student;
+ * reasons as bullets; no filters and no model card.
+ */
+@media (max-width: 767px) {
+  .wide,
+  .title,
+  .filters,
+  .model,
+  .reasons,
+  .avatarWide,
+  .dot,
+  .flagged > header {
+    display: none;
+  }
+  .head {
+    margin: -16px 4px 0;
+  }
+  .avatarPhone {
+    display: block;
+    height: 36px;
+  }
+  .bullets {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .columns {
+    margin: 0 4px;
+  }
+  .flagged {
+    border: 0;
+    background: none;
+    overflow: visible;
+  }
+  .flagged > ul {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .row,
+  .row + .row {
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px;
+    border: 1px solid var(--color-border);
+    border-radius: 22px;
+    background: var(--color-surface);
+  }
+  /* The avatar moves into the top row (36, name 15/22) */
+  .row {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr);
+    column-gap: 10px;
+  }
+  .copy {
+    display: contents;
+  }
+  .top {
+    grid-column: 2;
+    grid-row: 1;
+    min-height: 40px;
+  }
+  .row > :nth-child(2) {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: center;
+  }
+  .avatarPhone > span {
+    width: 36px;
+    height: 36px;
+  }
+  .bullets,
+  .actions {
+    grid-column: 1 / -1;
+  }
+  .name {
+    font: 600 15px/22px var(--font-sans);
+  }
+  .who {
+    gap: 2px;
+  }
+  .tag {
+    padding: 4px 10px;
+  }
+  .action {
+    flex: 1;
+  }
+}

@@ -1,0 +1,801 @@
+/*
+ * Shared styles for the sign-in and sign-up forms (E1, E2, R0–R2).
+ * Desktop matches the design-system field and button; phones use the
+ * larger rounded mobile field and button from the R frames.
+ */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.heading {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.title {
+  font: 800 30px/36px var(--font-sans);
+  letter-spacing: -0.75px;
+}
+.subtitle {
+  color: var(--color-ink-muted);
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.grid2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.label {
+  font: 600 13px/18px var(--font-sans);
+  color: var(--color-ink);
+}
+.help {
+  font: 500 12px/16px var(--font-sans);
+  color: var(--color-ink-muted);
+}
+
+/* E1 "Input": 44px tall, 12px side padding, 1px border-strong, radius 4 */
+.input {
+  width: 100%;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: 400 15px/22px var(--font-sans);
+}
+.input:focus {
+  outline: none;
+  border-color: var(--color-accent);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+.input[aria-invalid="true"] {
+  border-color: var(--color-error);
+  box-shadow: inset 0 0 0 1px var(--color-error);
+}
+select.input {
+  appearance: none;
+  padding-right: 40px;
+  background-image: url(/icons/chevron-down.svg);
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  background-size: 16px;
+  cursor: pointer;
+}
+
+.passwordWrap {
+  position: relative;
+}
+.passwordWrap .input {
+  padding-right: 64px;
+}
+.show {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-accent);
+  font: 600 13px/18px var(--font-sans);
+  cursor: pointer;
+}
+
+.optionsRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.check {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 12px;
+  cursor: pointer;
+}
+.check input {
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  margin: 1px 0 0;
+  flex: none;
+  border: 1.5px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  cursor: pointer;
+}
+.check input:checked {
+  border-color: var(--color-accent);
+  background: var(--color-accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 10.5l3.2 3L15 7' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 16px no-repeat;
+}
+.check input:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.link {
+  color: var(--color-accent);
+  font: 600 13px/18px var(--font-sans);
+  text-decoration: none;
+}
+.link:hover {
+  text-decoration: underline;
+}
+
+.error {
+  font: 500 12px/16px var(--font-sans);
+  color: var(--color-error);
+}
+
+.success {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--color-success-soft);
+  color: var(--color-ink);
+}
+.success > span {
+  color: var(--color-success);
+  margin-top: 1px;
+}
+
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font: 500 12px/16px var(--font-sans);
+  color: var(--color-ink-muted);
+}
+.divider::before,
+.divider::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--color-border);
+}
+
+.roleButtons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.roleButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 36px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: 600 13px/18px var(--font-sans);
+  text-decoration: none;
+  transition: background-color var(--motion-hover);
+}
+.roleButton > span {
+  color: var(--color-accent);
+}
+.roleButton:hover {
+  background: var(--color-ground);
+}
+
+.privacy {
+  margin-top: 16px;
+  font: 500 12px/16px var(--font-sans);
+  color: var(--color-ink-muted);
+}
+
+/* R1 footer: "New here?" + link, 6px apart, centred */
+.newHere {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  color: var(--color-ink-muted);
+}
+.newHere .link {
+  font: 600 15px/22px var(--font-sans);
+}
+
+.phoneOnly {
+  display: none;
+}
+
+/* Phone */
+@media (max-width: 899px) {
+  .desktopOnly {
+    display: none;
+  }
+  .phoneOnly {
+    display: revert;
+  }
+  /* R1 values */
+  .title {
+    font: 800 26px/32px var(--font-sans);
+    letter-spacing: -0.025em;
+  }
+  .label {
+    font: 600 15px/22px var(--font-sans);
+  }
+  .input {
+    height: 50px;
+    padding: 0 14px;
+    border-color: var(--color-border);
+    border-radius: var(--radius-lg);
+    font-size: 15px;
+  }
+  .show {
+    right: 4px;
+    font: 600 15px/22px var(--font-sans);
+  }
+  .passwordWrap .input {
+    padding-right: 66px;
+  }
+  .optionsRow {
+    min-height: 42px;
+  }
+  .check {
+    font: 400 15px/22px var(--font-sans);
+  }
+  .check input {
+    width: 22px;
+    height: 22px;
+    margin: 0;
+    border-radius: 7px;
+  }
+  .check input:checked {
+    background-size: 16px;
+  }
+  /* Doubled class so it wins over the shared Button styles. */
+  .bigButton.bigButton {
+    min-height: 52px;
+    padding: 0 20px;
+    border-radius: 14px;
+    font: 700 16px/20px var(--font-sans);
+    letter-spacing: -0.005em;
+  }
+  .grid2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* "Use your university account" sits on the grey sheet on phones, so it needs a white fill. */
+@media (max-width: 899px) {
+  .onSheet.onSheet {
+    background: var(--color-surface);
+    border-width: 1.5px;
+    border-color: var(--color-border-strong);
+  }
+}
+
+.sampleNote {
+  margin-top: 24px;
+  font: 500 12px/16px var(--font-sans);
+  color: rgb(255 255 255 / 0.7);
+}
+
+/* "New to SPSEMS? Create an account as a:" block has 8px extra above it */
+.newAccount {
+  padding-top: 8px;
+}
+
+.infoNote {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px 14px 18px;
+  border-radius: var(--radius-md);
+  background: var(--color-ground);
+  font: 500 12px/16px var(--font-sans);
+  color: var(--color-ink);
+}
+.infoNote > span {
+  color: var(--color-ink-muted);
+}
+
+.already {
+  color: var(--color-ink-muted);
+}
+@media (max-width: 899px) {
+  .already {
+    text-align: center;
+  }
+}
+
+/* ---------- Sign-up wizard (E2 staff steps, R2 / SU / AD / CO) ---------- */
+
+/* Staff wizard fields are larger than the student desktop form. */
+.wizard .label {
+  font: 600 15px/22px var(--font-sans);
+}
+.wizard .input {
+  height: 50px;
+  padding: 0 14px;
+  border-color: var(--color-border);
+  border-radius: var(--radius-lg);
+}
+/* E2 staff steps: 24px between blocks, 20px between the fields */
+.wizard {
+  gap: 24px;
+}
+.stepFields {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.wizardAlready .link {
+  font: 600 15px/22px var(--font-sans);
+}
+
+
+/* Right chevron: these open a list (Department, Title, …). */
+select.picker {
+  background-image: url(/icons/chevron.svg);
+  background-size: 18px;
+}
+
+.titleRow {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  gap: 16px;
+}
+
+.progress {
+  height: 4px;
+  flex: none;
+  border-radius: 2px;
+  background: var(--color-border);
+  overflow: hidden;
+}
+.progress > span {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--color-accent);
+  transition: width var(--motion-push);
+}
+
+.stepHeading {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.stepLabel {
+  font: 600 13px/18px var(--font-sans);
+  color: var(--color-accent);
+}
+.stepTitle {
+  font: 700 18px/24px var(--font-sans);
+  letter-spacing: -0.01em;
+}
+
+/* R2b "Supervisor note": 10/12 padding, 18px people icon, caption text */
+.plainNote {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-lg);
+  background: var(--color-ground);
+  font: 500 12px/16px var(--font-sans);
+  color: var(--color-ink);
+}
+.plainNote > span {
+  color: var(--color-ink-muted);
+}
+
+/* Staff/phone wizard checkbox: 22px box, radius 7, 10px above and below */
+.wizard .check {
+  padding: 10px 0;
+  font: 400 15px/22px var(--font-sans);
+}
+.wizard .check input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  border-radius: 7px;
+}
+.wizard .check input:checked {
+  background-size: 16px;
+}
+
+.actions {
+  margin: 0;
+}
+
+.primaryLg {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 52px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--color-accent);
+  color: var(--color-on-ink);
+  font: 700 16px/20px var(--font-sans);
+  letter-spacing: -0.005em;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--motion-hover);
+}
+.primaryLg:hover {
+  background: var(--color-ink);
+}
+
+/* "Back to sign in": 52px text button (E2 step 4, R2d) */
+.textButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 52px;
+  padding: 0 20px;
+  border-radius: 14px;
+  color: var(--color-accent);
+  font: 700 16px/20px var(--font-sans);
+  letter-spacing: -0.005em;
+  text-decoration: none;
+}
+/* Staff wizard "Show" matches the 15px field text */
+.wizard .show {
+  right: 4px;
+  font: 600 15px/22px var(--font-sans);
+}
+.wizard .passwordWrap .input {
+  padding-right: 66px;
+}
+
+.iconButton {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--color-ink);
+  cursor: pointer;
+}
+
+/* Phone nav bar (R0, R2): 56px, 8px from the screen edge, 44px back button */
+.phoneHeader {
+  align-items: center;
+  gap: 4px;
+  height: 56px;
+  margin: 0 -4px 0 -12px;
+  font: 700 18px/24px var(--font-sans);
+  letter-spacing: -0.01em;
+}
+
+/* Check your email */
+.checkEmail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  text-align: center;
+}
+/* E2 step 4: one centred column, 16px apart */
+.checkEmailBody {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+.mailIcon {
+  display: grid;
+  place-items: center;
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+.checkTitle {
+  font: 800 30px/36px var(--font-sans);
+  letter-spacing: -0.75px;
+}
+.checkText {
+  max-width: 460px;
+  color: var(--color-ink-muted);
+}
+.checkActions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(360px, 100%);
+}
+.checkActions .spamNote.desktopOnly {
+  margin-top: 8px;
+}
+.spamNote {
+  font: 500 12px/16px var(--font-sans);
+  color: var(--color-ink-muted);
+}
+
+@media (max-width: 899px) {
+  .phoneHeader {
+    display: flex;
+  }
+  .wizard .label {
+    font: 600 15px/22px var(--font-sans);
+  }
+  .wizard .input {
+    border-radius: var(--radius-lg);
+  }
+  /* R2a/R2b: progress 8px under the nav bar, heading 16px under it, 20px between blocks */
+  .wizard {
+    gap: 20px;
+    margin-top: -8px;
+  }
+  .wizard .progress {
+    margin-top: 0;
+  }
+  .wizard .stepHeading {
+    gap: 6px;
+  }
+  .stepTitle {
+    font: 800 26px/32px var(--font-sans);
+    letter-spacing: -0.025em;
+  }
+  .stepHeading {
+    gap: 6px;
+    margin: -4px 0 0;
+  }
+  .stepHeading .subtitle {
+    margin-top: 0;
+  }
+  /* SU1: on phones Title gets its own full-width row, 20px above Full name */
+  .titleRow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+  /* Continue stays at the bottom of the screen */
+  .actions {
+    position: sticky;
+    bottom: 0;
+    margin-top: auto;
+    padding: 16px 0 calc(34px + env(safe-area-inset-bottom, 0px));
+    background: var(--color-ground);
+  }
+  .wizard {
+    flex: 1;
+  }
+  /* R2c: privacy row has 10px above and below (42px tall) */
+  .wizard .check {
+    padding: 10px 0;
+  }
+
+  /* R2d: badge 146px from the top, buttons pinned 34px from the bottom */
+  .checkEmail {
+    min-height: 100vh;
+    gap: 0;
+    padding-top: 146px;
+  }
+  .checkEmailBody {
+    gap: 12px;
+  }
+  .mailIcon {
+    margin-bottom: 20px;
+  }
+  .checkTitle {
+    font: 800 26px/32px var(--font-sans);
+    letter-spacing: -0.025em;
+  }
+  .checkText {
+    max-width: 320px;
+  }
+  .checkActions {
+    width: 100%;
+    margin-top: auto;
+    gap: 4px;
+    padding-bottom: calc(34px + env(safe-area-inset-bottom, 0px));
+  }
+  .checkActions .spamNote {
+    margin-bottom: 12px;
+  }
+  .primaryLg {
+    border-radius: 14px;
+    font: 700 16px/20px var(--font-sans);
+    letter-spacing: -0.005em;
+  }
+  .textButton {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 52px;
+    padding: 0 20px;
+    font: 700 16px/20px var(--font-sans);
+    letter-spacing: -0.005em;
+  }
+}
+
+/* R0: heading 28px below the nav bar, then 20px to the cards */
+@media (max-width: 899px) {
+  .whoForm {
+    gap: 0;
+  }
+  .whoForm > header {
+    gap: 6px;
+    margin: 28px 0 20px;
+  }
+  .whoForm .subtitle {
+    font: 400 15px/22px var(--font-sans);
+  }
+}
+
+/* .phoneOnly resets display; the R1 footer needs to stay a centred row. */
+@media (max-width: 899px) {
+  .newHere.phoneOnly {
+    display: flex;
+  }
+}
+
+/* ---------- Select with Figma chevron (R2b, staff steps) ---------- */
+.selectWrap {
+  position: relative;
+}
+.select.select {
+  appearance: none;
+  background-image: none;
+  padding-right: 44px;
+  cursor: pointer;
+}
+.selectWrap > span[aria-hidden="true"]:last-child {
+  position: absolute;
+  top: 50%;
+  right: 14px;
+  color: var(--color-ink-muted);
+  pointer-events: none;
+}
+.chevronRight {
+  transform: translateY(-50%);
+}
+.chevronDown {
+  transform: translateY(-50%) rotate(90deg);
+}
+/* Custom value drawn underneath; the real select is invisible on top. */
+.selectCustom .select {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+.selectDisplay {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 52px;
+  padding: 0 44px 0 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  font: 400 15px/22px var(--font-sans);
+  color: var(--color-ink-muted);
+}
+.selectDisplay b {
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.selectCustom:focus-within .selectDisplay {
+  border: 2px solid var(--color-accent);
+  padding-left: 13px;
+}
+
+/* Programme block: select, then the supervisor note 10px below (R2b) */
+.programmeBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Student wizard is phone-only (the desktop has the long E2 form). */
+.phoneOnlyFlex.phoneOnlyFlex {
+  display: none;
+}
+@media (max-width: 899px) {
+  .phoneOnlyFlex.phoneOnlyFlex {
+    display: flex;
+  }
+}
+
+/* ---------- E2 Sign up / Student (desktop) ---------- */
+.signupForm {
+  gap: 24px;
+}
+.studentForm {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.fieldGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 16px;
+}
+.span2 {
+  grid-column: 1 / -1;
+}
+/* E2: ticked box is ink, not accent */
+.inkCheck input:checked {
+  border-color: var(--color-ink);
+  background-color: var(--color-ink);
+}
+.already {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+/* Select defaults = desktop field (E2): 44px, radius 4, border-strong */
+.selectDisplay {
+  height: 44px;
+  border-color: var(--color-border-strong);
+  border-radius: var(--radius-sm);
+}
+@media (max-width: 899px) {
+  .fieldGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .already {
+    justify-content: center;
+  }
+  /* R2b phone select: 52px, radius 12, light border */
+  .selectDisplay {
+    height: 52px;
+    border-color: var(--color-border);
+    border-radius: var(--radius-lg);
+  }
+}
+
+@media (max-width: 899px) {
+  .plainNote {
+    min-height: 68px;
+  }
+}
+@media (min-width: 900px) {
+  .plainNote {
+    min-height: 52px;
+  }
+}
+
+/* Phones: header blocks are 16px apart (the 24px rhythm is desktop E2 only),
+   and the desktop-only "Already have an account?" stays hidden. */
+@media (max-width: 899px) {
+  .signupForm {
+    gap: 16px;
+  }
+  .already.wizardAlready {
+    display: none;
+  }
+}
+
+/* O1: two fields side by side, half and half, 16px apart */
+.pairRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}

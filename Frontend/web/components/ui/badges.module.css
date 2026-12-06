@@ -1,0 +1,53 @@
+/* Status pill: one status vocabulary everywhere. Text is always present. */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 8px;
+  border-radius: var(--radius-pill);
+  font: 500 12px/16px var(--font-sans);
+  white-space: nowrap;
+}
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+
+.review { background: var(--color-accent-soft); color: var(--color-accent); }
+.changes { background: var(--color-attention-soft); color: var(--color-attention); }
+.progress { background: var(--color-ground); color: var(--color-ink); }
+.approved { background: var(--color-success-soft); color: var(--color-success); }
+.overdue { background: var(--color-error-soft); color: var(--color-error); }
+.draft { background: var(--color-ground); color: var(--color-ink-muted); }
+
+/* Waiting badge: how long a student has waited. */
+.waiting {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  font: 500 12px/16px var(--font-sans);
+  white-space: nowrap;
+}
+.fresh { background: var(--color-ground); color: var(--color-ink-muted); }
+.due { background: var(--color-attention-soft); color: var(--color-attention); }
+.late { background: var(--color-error-soft); color: var(--color-error); }
+
+/* Avatar: initials only, no photos of students are stored. */
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  font: 500 12px/16px var(--font-sans);
+  flex: none;
+}
+.blue { background: var(--color-accent-soft); color: var(--color-accent); }
+.green { background: var(--color-success-soft); color: var(--color-success); }
+.amber { background: var(--color-attention-soft); color: var(--color-attention); }
+.ink { background: var(--color-ink); color: var(--color-on-ink); }

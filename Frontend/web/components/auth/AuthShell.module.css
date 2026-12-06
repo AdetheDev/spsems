@@ -1,0 +1,362 @@
+/*
+ * Sign-in / sign-up layout. E1 values from the Figma CSS export:
+ * brand panel 560px, padding 48, 24px between items; form column 400px,
+ * centred. The auth screens are light-only in Figma, so the shell forces
+ * the light theme (see .theme-light in tokens.css).
+ */
+.shell {
+  --night: #20252f;
+  --night-text: #ffffff;
+  --night-muted: rgb(255 255 255 / 0.8);
+  --glow: #1d5fbf;
+  display: grid;
+  grid-template-columns: 560px minmax(0, 1fr);
+  min-height: 100vh;
+  background: var(--color-surface);
+}
+.wide {
+  grid-template-columns: 480px minmax(0, 1fr);
+}
+
+/* Dark story panel */
+/*
+ * Never shorter than the 900px Figma frame, so the circles, headline and
+ * stage list keep their exact layout; shorter windows scroll instead.
+ */
+.story {
+  position: relative;
+  min-height: max(100vh, 900px);
+  display: flex;
+  flex-direction: column;
+  padding: 48px;
+  background: var(--night);
+  color: var(--night-text);
+  overflow: hidden;
+}
+
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  align-self: flex-start;
+  color: var(--night-text);
+  font: 700 18px/24px var(--font-sans);
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  position: relative;
+}
+
+/* 560px blurred light, bottom right of the panel (E1 "Glow / Light") */
+.glow {
+  position: absolute;
+  left: 200px;
+  top: 520px;
+  width: 560px;
+  height: 560px;
+  border-radius: 50%;
+  background: var(--glow);
+  filter: blur(96px);
+  pointer-events: none;
+}
+
+/* Desktop: all white. Phone (R1): the first three stages are blue. */
+.logoStages {
+  fill: currentColor;
+}
+
+/*
+ * In E1 the drawing ends just above the headline. The headline sits a fixed
+ * distance from the bottom of the panel, so the drawing is measured from the
+ * bottom too (900 − 200 − 260 = 440px): the gap stays the same on any height.
+ */
+.art {
+  position: absolute;
+  left: 0;
+  bottom: 440px;
+  width: 560px;
+  height: 260px;
+  overflow: visible;
+}
+.art line,
+.art circle {
+  stroke: var(--night-text);
+  stroke-width: 2;
+  fill: none;
+}
+.art .artLast {
+  fill: var(--glow);
+}
+/* E2: drawing 575px lower and 80px further left than on E1 */
+.artBottom .art {
+  bottom: auto;
+  top: 775px;
+  left: -80px;
+}
+/* E2: light at left 120, top 770 */
+.artBottom .glow {
+  left: 120px;
+  top: 770px;
+}
+/* Staff sign-up frames (E2 Supervisor / Admin / Coordinator): 4px higher art, 14px lower light */
+.staffArt .art {
+  top: var(--art-top, 771px);
+}
+.staffArt .glow {
+  top: var(--glow-top, 784px);
+}
+/*
+ * Institution setup (O1 984px tall, O2 1136px): the drawing starts 129px and
+ * the light 116px above the bottom of the panel, whatever its height.
+ */
+.artFoot.artFoot .art {
+  top: auto;
+  bottom: -131px;
+}
+.artFoot.artFoot .glow {
+  top: auto;
+  bottom: -444px;
+}
+
+
+
+/* ---------- E1k: institution sign-in ---------- */
+.branded .glow,
+.branded .art {
+  display: none;
+}
+/* Crest tile 36px (white, radius 8) + the institution's name */
+.brandTile {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 8px;
+  background: #fff;
+}
+.brandTile img {
+  width: 30px;
+}
+
+/* "Footer": slide marks on the left (BrandSlides), "Powered by SPSEMS" on the right, 24px under the steps */
+.brandFooter {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  height: 16px;
+  margin-top: 24px;
+}
+.poweredBy {
+  font: 500 12px/16px var(--font-sans);
+  opacity: 0.7;
+}
+
+.storyText {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  position: relative;
+}
+/* E2: logo, 24px gap, 40px spacer, 24px gap → headline at 160px */
+.artBottom .storyText {
+  margin-top: 88px;
+}
+
+.headline {
+  font: 800 40px/48px var(--font-sans);
+  letter-spacing: -0.025em;
+  max-width: 464px;
+}
+.wide .headline {
+  max-width: 384px;
+  font: 800 30px/36px var(--font-sans);
+  letter-spacing: -0.025em;
+}
+.wide .intro {
+  max-width: 384px;
+}
+/* E2 "What happens next": 24px gap + 8px padding above it */
+.wide .aside {
+  margin-top: 32px;
+}
+
+.intro {
+  max-width: 440px;
+  color: var(--night-muted);
+}
+
+/* 24px gap, plus the stage list's own 16px top padding (E1 "Path steps") */
+.aside {
+  position: relative;
+  margin-top: 40px;
+}
+
+.storyList ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.storyList li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  font: 600 13px/24px var(--font-sans);
+}
+/* E2 "What happens next": 372px rows (24px node + 12px gap + 336px text) */
+.wide .storyList li {
+  max-width: 372px;
+  font: 400 15px/22px var(--font-sans);
+}
+.storyListTitle {
+  margin-bottom: 12px;
+  font: 600 13px/18px var(--font-sans);
+}
+.storyNum {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border: 1.5px solid var(--night-text);
+  border-radius: 50%;
+  font: 500 12px/16px var(--font-sans);
+}
+
+/* Form side */
+.formSide {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 48px 40px;
+  min-width: 0;
+}
+.formColumn {
+  width: 100%;
+  max-width: 400px;
+}
+/* Short forms sit in the middle of the screen; long ones start at the top. */
+.wide .formSide {
+  align-items: safe center;
+}
+.wide .formColumn {
+  max-width: 576px;
+}
+
+/* Phone (R1): dark header with the headline, form on a rounded sheet */
+/*
+ * Phone (R1 Student / Sign in, 390 × 844). The 44px status bar in the frame
+ * belongs to the phone, so every value is measured from just below it:
+ * dark header 286px, logo row top 29, headline top 106 (26/32, 320 wide),
+ * sheet from 248 (overlaps the header by 38), radius 28, padding 28/20/34.
+ */
+.phoneMark {
+  display: none;
+}
+@media (max-width: 899px) {
+  /* Header row is exactly its own height; the sheet takes the rest. */
+  .shell,
+  .wide {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    background: var(--color-ground);
+  }
+  .story {
+    position: relative;
+    min-height: 0;
+    height: 286px;
+    padding: 29px 24px 0;
+    gap: 0;
+  }
+  .logo {
+    margin-left: 2px;
+    gap: 12px;
+    font: 600 13px/18px var(--font-sans);
+    letter-spacing: 0;
+  }
+  .desktopMark {
+    display: none;
+  }
+  .phoneMark {
+    display: block;
+  }
+  /* 320px light, top right, 55% opacity, blur 55 */
+  .glow {
+    left: 150px;
+    top: -154px;
+    width: 320px;
+    height: 320px;
+    opacity: 0.55;
+    filter: blur(55px);
+  }
+  .art,
+  .aside,
+  .intro {
+    display: none;
+  }
+  .storyText,
+  .artBottom .storyText {
+    margin-top: 59px;
+  }
+  .headline,
+  .wide .headline {
+    max-width: 320px;
+    font: 800 26px/32px var(--font-sans);
+    letter-spacing: -0.025em;
+  }
+  .formSide,
+  .wide .formSide {
+    margin-top: -38px;
+    padding: 28px 20px 34px;
+    background: var(--color-ground);
+    border-radius: 28px 28px 0 0;
+    position: relative;
+    align-items: flex-start;
+  }
+  .formColumn,
+  .wide .formColumn {
+    max-width: none;
+  }
+}
+@media (max-width: 899px) {
+  .plainOnPhone .story {
+    display: none;
+  }
+  /* Full-screen phone pages (R0, R2): 56px nav bar at the top, content 20px in */
+  .plainOnPhone .formSide {
+    margin-top: 0;
+    min-height: 100vh;
+    padding: 0 20px;
+    border-radius: 0;
+  }
+  .plainOnPhone .formColumn {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+  .plainOnPhone .formColumn > * {
+    flex: 1;
+  }
+}
+
+/* R1k phone header: crest tile 32 (radius 7) + name, 20px from the top; headline still at 106 */
+@media (max-width: 899px) {
+  .branded .brandLogo {
+    margin: -9px 0 0;
+    gap: 10px;
+  }
+  .branded .brandTile {
+    width: 32px;
+    height: 32px;
+    border-radius: 7px;
+  }
+  .branded .brandTile img {
+    width: 26px;
+  }
+  .branded .storyText {
+    margin-top: 54px;
+  }
+}

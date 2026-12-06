@@ -1,0 +1,101 @@
+.back {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  align-self: flex-start;
+  color: var(--color-accent);
+  font: 600 13px/18px var(--font-sans);
+  text-decoration: none;
+}
+
+.cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 18px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  text-decoration: none;
+  transition: border-color var(--motion-hover);
+}
+.card:hover {
+  border-color: var(--color-border-strong);
+}
+
+.cardIcon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 14px;
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.cardText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.cardTitle {
+  font: 600 15px/22px var(--font-sans);
+}
+.cardBlurb {
+  font: 500 12px/16px var(--font-sans);
+  color: var(--color-ink-muted);
+}
+.cardChevron {
+  color: var(--color-ink-muted);
+}
+
+/* Role switcher on the desktop sign-up form (E2) */
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-md);
+  background: var(--color-ground);
+}
+/* E2 role tabs: 13/18 semibold; active tab white with a hairline and soft shadow */
+.tab {
+  display: grid;
+  place-items: center;
+  min-height: 36px;
+  border-radius: var(--radius-sm);
+  color: var(--color-ink-muted);
+  font: 600 13px/18px var(--font-sans);
+  text-decoration: none;
+}
+.tab:hover {
+  color: var(--color-ink);
+}
+.tabActive {
+  background: var(--color-surface);
+  color: var(--color-ink);
+  box-shadow: 0 0 0 1px var(--color-border), 0 1px 2px rgb(32 37 47 / 0.08);
+}
+
+@media (max-width: 899px) {
+  .tabs {
+    display: none;
+  }
+}
