@@ -1,0 +1,266 @@
+/*
+ * Profile (BP): page head, then two columns 20px apart, identity and details
+ * on the left (520), notifications, appearance and account on the right (556).
+ */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+  padding-top: 8px;
+}
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.title {
+  font: 800 30px/36px var(--font-sans);
+  letter-spacing: -0.025em;
+}
+.subtitle {
+  color: var(--color-ink-muted);
+}
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 520fr) minmax(0, 556fr);
+  gap: 20px;
+  align-items: start;
+}
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* "Identity": 24px padding, 72px avatar, radius 24 */
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 24px;
+  border: 1px solid var(--color-border);
+  border-radius: 24px;
+  background: var(--color-surface);
+}
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  font: 800 26px/32px var(--font-sans);
+  letter-spacing: -0.025em;
+}
+.who {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+.name {
+  font: 700 18px/24px var(--font-sans);
+  letter-spacing: -0.01em;
+}
+.caption {
+  font: 500 12px/16px var(--font-sans);
+  color: var(--color-ink-muted);
+}
+.chip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  font: 500 12px/16px var(--font-sans);
+}
+
+/* Section: 13px muted title, 8px above a white group (radius 18) */
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sectionTitle {
+  font: 600 13px/18px var(--font-sans);
+  color: var(--color-ink-muted);
+}
+.group {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 18px;
+  background: var(--color-surface);
+}
+/* Dividers start 16px in */
+.group > li + li {
+  background: linear-gradient(var(--color-border), var(--color-border)) 16px 0 / calc(100% - 16px) 1px no-repeat;
+  padding-top: 1px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 50px;
+  padding: 14px 16px;
+  border: 0;
+  background: none;
+  color: var(--color-ink);
+  font: 400 15px/22px var(--font-sans);
+  text-align: left;
+  text-decoration: none;
+}
+a.row,
+button.row {
+  cursor: pointer;
+  transition: background-color var(--motion-hover);
+}
+a.row:hover,
+button.row:hover {
+  background: var(--color-ground);
+}
+.row:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+.rowLabel {
+  flex: 1;
+  min-width: 0;
+  color: var(--color-ink-muted);
+}
+.rowText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.value {
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.chevron {
+  color: var(--color-ink-muted);
+}
+/* 32px icon tile, radius 10 */
+.iconTile {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 10px;
+  background: var(--color-ground);
+  color: var(--color-ink);
+}
+.danger {
+  font-weight: 600;
+  color: var(--color-error);
+}
+.danger .iconTile {
+  background: var(--color-error-soft);
+  color: var(--color-error);
+}
+
+/* Switch: 48 × 28, 22px knob 3px in */
+.switch {
+  position: relative;
+  width: 48px;
+  height: 28px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: var(--color-border-strong);
+  cursor: pointer;
+  transition: background-color var(--motion-hover);
+}
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.18);
+  transition: transform var(--motion-hover);
+}
+.switch[aria-checked="true"] {
+  background: var(--color-accent);
+}
+.switch[aria-checked="true"]::after {
+  transform: translateX(20px);
+}
+.switch:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+.toggleRow {
+  min-height: 68px;
+}
+.linkRow {
+  min-height: 60px;
+}
+
+.narrowOnly {
+  display: none;
+}
+
+/*
+ * R15 (phone): content 20px in and 12px under the status bar, 24px between
+ * blocks; title 26/32; the name and 64px avatar sit on the page, 20px under it.
+ */
+@media (max-width: 767px) {
+  .wideOnly {
+    display: none;
+  }
+  .narrowOnly {
+    display: inline;
+  }
+  p.narrowOnly,
+  li.narrowOnly {
+    display: block;
+  }
+  .page {
+    gap: 24px;
+    margin: -4px 4px 0;
+    padding-top: 0;
+  }
+  .head {
+    margin-bottom: -4px;
+  }
+  .title {
+    font: 800 26px/32px var(--font-sans);
+  }
+  .columns,
+  .column {
+    gap: 24px;
+  }
+  .identity {
+    gap: 16px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+  .avatar {
+    width: 64px;
+    height: 64px;
+  }
+  .who {
+    gap: 4px;
+  }
+}
+@media (max-width: 899px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

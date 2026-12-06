@@ -1,0 +1,343 @@
+/* AP1 Admin (phone) / Home. Only shown at 767px and narrower. */
+
+.home {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .home {
+    display: block;
+    position: relative;
+    margin: -16px -16px 0;
+  }
+
+  /* Dark header, 328 tall (372 less the status bar), glow at top right */
+  .header {
+    position: relative;
+    height: 328px;
+    overflow: hidden;
+    background: #20252f;
+    color: #fff;
+  }
+  .glow {
+    position: absolute;
+    left: 150px;
+    top: -154px;
+    width: 320px;
+    height: 320px;
+    border-radius: 50%;
+    background: #1d5fbf;
+    opacity: 0.55;
+    filter: blur(55px);
+    pointer-events: none;
+  }
+  .kicker {
+    position: absolute;
+    left: 24px;
+    top: 22px;
+    font: 600 13px/18px var(--font-sans);
+    color: rgb(255 255 255 / 0.7);
+  }
+  .me {
+    position: absolute;
+    right: 24px;
+    top: 14px;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: rgb(255 255 255 / 0.14);
+    font: 500 12px/16px var(--font-sans);
+    color: #fff;
+    text-decoration: none;
+  }
+  /* "6" 800 60/60 at 22,60; "unassigned" 8 after it, baseline-aligned (top 90) */
+  .figure {
+    position: absolute;
+    left: 22px;
+    top: 60px;
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+  }
+  .figure strong {
+    font: 800 60px/60px var(--font-sans);
+    letter-spacing: -0.04em;
+  }
+  .figure span {
+    margin-bottom: 6px;
+    font: 700 18px/24px var(--font-sans);
+    letter-spacing: -0.01em;
+  }
+  .line {
+    position: absolute;
+    left: 24px;
+    top: 132px;
+    color: rgb(255 255 255 / 0.72);
+  }
+  .stats {
+    position: absolute;
+    left: 24px;
+    top: 202px;
+    display: flex;
+    gap: 28px;
+    margin: 0;
+  }
+  .stats div {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 2px;
+  }
+  .stats dd {
+    margin: 0;
+    font: 700 18px/24px var(--font-sans);
+    letter-spacing: -0.01em;
+  }
+  .stats dt {
+    font: 500 12px/16px var(--font-sans);
+    color: rgb(255 255 255 / 0.72);
+  }
+
+  /* Sheet over the header from 296, radius 28 at the top */
+  .sheet {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    margin-top: -32px;
+    padding: 24px 20px 24px;
+    border-radius: 28px 28px 0 0;
+    background: var(--color-ground);
+  }
+
+  /* "Next step" card: white, radius 22, padding 20, 12 apart */
+  .next {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 20px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 22px;
+  }
+  .label {
+    font: 600 13px/18px var(--font-sans);
+    color: var(--color-ink-muted);
+  }
+  .nextTitle {
+    font: 800 26px/32px var(--font-sans);
+    letter-spacing: -0.025em;
+  }
+  .muted {
+    color: var(--color-ink-muted);
+  }
+  .actions {
+    display: flex;
+    gap: 8px;
+  }
+  .actions > * {
+    flex: 1;
+  }
+  /* "Use smart matching" is wider than its half; keep it on one line */
+  .smart {
+    padding: 0 4px;
+    letter-spacing: -0.02em;
+  }
+
+  .section {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 0;
+  }
+  .avatar {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: var(--color-attention-soft);
+    color: var(--color-attention);
+    font: 500 12px/16px var(--font-sans);
+    flex: none;
+  }
+  .copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    flex: 1;
+    min-width: 0;
+  }
+  .strong {
+    font: 600 15px/22px var(--font-sans);
+  }
+  .caption {
+    font: 500 12px/16px var(--font-sans);
+    color: var(--color-ink-muted);
+  }
+  .assign {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: 600 13px/18px var(--font-sans);
+    color: var(--color-accent);
+    cursor: pointer;
+  }
+
+  /* Shortcuts: one white card, rows 12 either side of the line between them */
+  .shortcuts {
+    padding: 4px 16px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 22px;
+  }
+  .shortcuts li + li {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--color-border);
+  }
+  .shortcut {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 0;
+    color: inherit;
+    text-decoration: none;
+  }
+  .iconBox {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+    flex: none;
+  }
+  .amber {
+    background: var(--color-attention-soft);
+    color: var(--color-attention);
+  }
+  .blue {
+    background: var(--color-accent-soft);
+    color: var(--color-accent);
+  }
+  .chevron {
+    color: var(--color-ink-muted);
+  }
+
+  /* AP2 / AP4 sheet: bottom, radius 28 28 0 0, padding 12 20 34, scrim 45% */
+  .dialog {
+    margin: auto 0 0;
+    width: 100%;
+    max-width: none;
+    max-height: calc(100dvh - 40px);
+    padding: 0;
+    border: 0;
+    border-radius: 28px 28px 0 0;
+    background: var(--color-surface);
+    color: var(--color-ink);
+  }
+  .dialog::backdrop {
+    background: rgb(32 37 47 / 0.45);
+  }
+  .form {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 12px 20px calc(34px + env(safe-area-inset-bottom, 0px));
+  }
+  .handle {
+    align-self: center;
+    width: 40px;
+    height: 5px;
+    border-radius: 3px;
+    background: var(--color-border-strong);
+  }
+  .sheetTitle {
+    outline: none;
+    font: 800 26px/32px var(--font-sans);
+    letter-spacing: -0.025em;
+  }
+
+  /* Radio cards: padding 14 16, radius 16; chosen is accent-soft with a 2px edge */
+  .options {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .option {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 70px;
+    padding: 14px 16px;
+    border: 1px solid var(--color-border);
+    border-radius: 16px;
+    background: var(--color-surface);
+    cursor: pointer;
+  }
+  .option:has(input:checked) {
+    min-height: 72px;
+    padding: 13px 15px;
+    border: 2px solid var(--color-accent);
+    background: var(--color-accent-soft);
+  }
+  .disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .option input {
+    appearance: none;
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    border: 2px solid var(--color-border-strong);
+    border-radius: 50%;
+    background: var(--color-surface);
+    flex: none;
+  }
+  .option input:checked {
+    border: 6px solid var(--color-accent);
+    background: var(--color-accent);
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .fieldLabel {
+    font: 600 13px/18px var(--font-sans);
+  }
+  .selectWrap {
+    position: relative;
+    display: block;
+  }
+  .select {
+    width: 100%;
+    height: 52px;
+    padding: 0 40px 0 16px;
+    border: 1px solid var(--color-border-strong);
+    border-radius: 14px;
+    background: var(--color-surface);
+    color: var(--color-ink);
+    font: 400 15px/22px var(--font-sans);
+    appearance: none;
+  }
+  .selectIcon {
+    position: absolute;
+    right: 16px;
+    top: 18px;
+    color: var(--color-ink-muted);
+    pointer-events: none;
+  }
+}

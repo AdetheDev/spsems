@@ -1,0 +1,115 @@
+/* C6 Admin / Students without a topic */
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.heading {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  max-width: 736px;
+  margin-right: auto;
+}
+/* C6b: no buttons, the description runs the full width */
+.headDone .heading {
+  max-width: none;
+}
+.title {
+  font: 800 30px/36px var(--font-sans);
+  letter-spacing: -0.025em;
+}
+.lede {
+  color: var(--color-ink-muted);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--color-ground);
+  font: 500 12px/16px var(--font-sans);
+  color: var(--color-ink-muted);
+  white-space: nowrap;
+}
+.accent {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+.done {
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* Two columns, 20 apart; cards white, radius 20, padding 24, 10 apart */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 24px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 20px;
+}
+.cardHead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.label {
+  flex: 1;
+  font: 700 18px/24px var(--font-sans);
+  letter-spacing: -0.01em;
+}
+.topic {
+  font: 800 26px/32px var(--font-sans);
+  letter-spacing: -0.025em;
+}
+.sup {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-ink-muted);
+}
+.members {
+  font: 600 15px/22px var(--font-sans);
+}
+
+@media (max-width: 1100px) {
+  .head {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 767px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .card {
+    padding: 20px;
+    border-radius: 22px;
+  }
+  .title {
+    font: 800 26px/32px var(--font-sans);
+  }
+}

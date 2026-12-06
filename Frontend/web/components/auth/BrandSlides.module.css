@@ -1,0 +1,105 @@
+/*
+ * E1k dark panel slideshow. Slide 1: the large crest on the panel colour
+ * (240 × 217 at left 160, top 150). Slides 2–5: a campus photo covering the
+ * panel under a tint of the panel colour, 55% → 72% (at 45%) → 94%.
+ * Slides cross-fade; the marks sit in the footer row, 48px from the bottom.
+ */
+.slides {
+  position: absolute;
+  inset: 0;
+}
+.slide {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 800ms ease;
+}
+.on {
+  opacity: 1;
+}
+.hero {
+  position: absolute;
+  left: 160px;
+  top: 150px;
+  width: 240px;
+  height: 217px;
+  object-fit: contain;
+}
+.photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.tint {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--night) 55%, transparent) 0%,
+    color-mix(in srgb, var(--night) 72%, transparent) 45%,
+    color-mix(in srgb, var(--night) 94%, transparent) 100%
+  );
+}
+.marks {
+  position: absolute;
+  left: 48px;
+  bottom: 48px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 16px;
+}
+.marks button {
+  width: 24px;
+  height: 3px;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 0.35);
+  cursor: pointer;
+}
+.marks button[aria-current="true"] {
+  background: #fff;
+}
+.marks button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .slide {
+    transition: none;
+  }
+}
+/*
+ * R1k (phone header, 286px under the status bar): the crest is a faint 150px
+ * watermark at the right (22%), the photo tint is 55% → 90%, and the marks
+ * (20px wide) sit 16px under the headline.
+ */
+@media (max-width: 899px) {
+  .hero {
+    left: 262px;
+    top: 74px;
+    width: 150px;
+    height: 135.6px;
+    opacity: 0.22;
+  }
+  .tint {
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--night) 55%, transparent) 0%,
+      color-mix(in srgb, var(--night) 90%, transparent) 100%
+    );
+  }
+  .marks {
+    left: 24px;
+    top: 218px;
+    bottom: auto;
+    height: 3px;
+  }
+  .marks button {
+    width: 20px;
+  }
+}

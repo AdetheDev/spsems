@@ -1,0 +1,139 @@
+/*
+ * SPSEMS design tokens, from the Figma "Read Me + Design System" page.
+ *
+ * Every colour scheme uses the same 15 colour token names; only the values
+ * change. Ledger is the default. Light and dark follow the device setting,
+ * and data-theme="light" | "dark" on <html> overrides it (Appearance screen).
+ * To add another scheme, add a [data-scheme="adire"] block with the same names.
+ */
+
+:root {
+  /* Ledger light */
+  --color-ink: #20252f;
+  --color-ink-muted: #5b6270;
+  --color-ground: #f2f4f7;
+  --color-surface: #ffffff;
+  --color-border: #e2e5e9;
+  --color-border-strong: #c9ced6;
+  --color-accent: #1d5fbf;
+  --color-accent-soft: #e8effa;
+  --color-success: #176b4c;
+  --color-success-soft: #e4f1ea;
+  --color-attention: #915b13;
+  --color-attention-soft: #f8eedc;
+  --color-error: #a64038;
+  --color-error-soft: #f8e8e6;
+  --color-on-ink: #ffffff;
+  --shadow-overlay: 0 8px 24px rgb(32 37 47 / 0.16);
+  color-scheme: light;
+
+  /* Type: family */
+  --font-sans: var(--font-jakarta), system-ui, sans-serif;
+
+  /* Space */
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-24: 24px;
+  --space-32: 32px;
+  --space-48: 48px;
+
+  /* Radius */
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 12px;
+  --radius-xl: 14px;
+  --radius-pill: 999px;
+
+  /* Motion */
+  --motion-hover: 100ms ease-out;
+  --motion-screen: 200ms;
+  --motion-push: 300ms ease-in-out;
+  --motion-toast-in: 300ms;
+  --motion-toast-out: 200ms ease-in;
+  --motion-dialog-in: 200ms;
+  --motion-dialog-out: 150ms;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --color-ink: #e7eaef;
+    --color-ink-muted: #a2a9b5;
+    --color-ground: #111418;
+    --color-surface: #191d24;
+    --color-border: #2a303a;
+    --color-border-strong: #3b4350;
+    --color-accent: #6ea2f2;
+    --color-accent-soft: #1a2940;
+    --color-success: #5dc594;
+    --color-success-soft: #13291f;
+    --color-attention: #e3a857;
+    --color-attention-soft: #2d2211;
+    --color-error: #f08b82;
+    --color-error-soft: #321a19;
+    --color-on-ink: #111418;
+    --shadow-overlay: 0 8px 24px rgb(0 0 0 / 0.45);
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --color-ink: #e7eaef;
+  --color-ink-muted: #a2a9b5;
+  --color-ground: #111418;
+  --color-surface: #191d24;
+  --color-border: #2a303a;
+  --color-border-strong: #3b4350;
+  --color-accent: #6ea2f2;
+  --color-accent-soft: #1a2940;
+  --color-success: #5dc594;
+  --color-success-soft: #13291f;
+  --color-attention: #e3a857;
+  --color-attention-soft: #2d2211;
+  --color-error: #f08b82;
+  --color-error-soft: #321a19;
+  --color-on-ink: #111418;
+  --shadow-overlay: 0 8px 24px rgb(0 0 0 / 0.45);
+  color-scheme: dark;
+}
+
+/*
+ * Light-only areas (sign-in and sign-up: Figma has no dark version).
+ * Re-declares the Ledger light values whatever the device setting.
+ */
+.theme-light {
+  --color-ink: #20252f;
+  --color-ink-muted: #5b6270;
+  --color-ground: #f2f4f7;
+  --color-surface: #ffffff;
+  --color-border: #e2e5e9;
+  --color-border-strong: #c9ced6;
+  --color-accent: #1d5fbf;
+  --color-accent-soft: #e8effa;
+  --color-success: #176b4c;
+  --color-success-soft: #e4f1ea;
+  --color-attention: #915b13;
+  --color-attention-soft: #f8eedc;
+  --color-error: #a64038;
+  --color-error-soft: #f8e8e6;
+  --color-on-ink: #ffffff;
+  --shadow-overlay: 0 8px 24px rgb(32 37 47 / 0.16);
+  color-scheme: light;
+  color: var(--color-ink);
+}
+
+/*
+ * Text styles. Values are the ones the Figma text styles actually use
+ * (the labels on the design system page are slightly out of date).
+ */
+.t-display { font: 800 40px/48px var(--font-sans); letter-spacing: -1px; }
+.t-title { font: 800 30px/36px var(--font-sans); letter-spacing: -0.75px; }
+.t-figure { font: 800 32px/38px var(--font-sans); letter-spacing: -0.64px; }
+.t-heading { font: 700 18px/24px var(--font-sans); letter-spacing: -0.18px; }
+.t-section { font: 600 15px/22px var(--font-sans); }
+.t-body { font: 400 15px/22px var(--font-sans); }
+.t-body-mobile { font: 400 15px/24px var(--font-sans); }
+.t-label { font: 600 13px/18px var(--font-sans); }
+.t-caption { font: 500 12px/16px var(--font-sans); }

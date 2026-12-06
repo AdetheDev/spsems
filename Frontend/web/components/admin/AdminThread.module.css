@@ -1,0 +1,266 @@
+/* AP16 Admin / Thread */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  max-width: 720px;
+  min-height: calc(100vh - 64px);
+}
+
+/* Nav bar: 60 tall, back 44, avatar 36, name and role */
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 60px;
+}
+.back {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-left: -12px;
+  border-radius: 50%;
+  color: var(--color-ink);
+}
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--color-success-soft);
+  color: var(--color-success);
+  font: 500 12px/16px var(--font-sans);
+  flex: none;
+}
+.who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+.name {
+  font: 600 15px/22px var(--font-sans);
+}
+.caption {
+  font: 500 12px/16px var(--font-sans);
+  color: var(--color-ink-muted);
+}
+
+/* Conversation: messages sit at the bottom, 8 apart */
+.conversation {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 8px;
+  flex: 1;
+  padding: 8px 0 16px;
+}
+.note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+  font: 500 12px/16px var(--font-sans);
+  color: var(--color-ink-muted);
+  text-align: center;
+}
+.system > span:last-child {
+  flex: 1;
+}
+.day {
+  padding: 8px 0;
+  font: 500 12px/16px var(--font-sans);
+  color: var(--color-ink-muted);
+  text-align: center;
+}
+.received,
+.sent {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 286px;
+}
+.sent {
+  align-self: flex-end;
+  align-items: flex-end;
+}
+.bubble {
+  padding: 10px 14px;
+  border-radius: 18px 18px 18px 6px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+.sent .bubble {
+  border: 0;
+  border-radius: 18px 18px 6px 18px;
+  background: var(--color-accent);
+  color: #fff;
+}
+
+/* Composer: white, line above, padding 12 16 */
+.composer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  background: var(--color-surface);
+}
+.attach,
+.send {
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  flex: none;
+}
+.attach {
+  width: 40px;
+  height: 40px;
+  background: none;
+  color: var(--color-ink-muted);
+}
+.send {
+  width: 44px;
+  height: 44px;
+  background: var(--color-accent);
+  color: #fff;
+}
+.input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--color-ground);
+  color: var(--color-ink);
+  font: 400 15px/22px var(--font-sans);
+}
+.input::placeholder {
+  color: var(--color-ink-muted);
+}
+
+/* Share a file: a sheet (a centred dialog on desktop) */
+.sheet {
+  width: min(420px, calc(100vw - 32px));
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+.sheet::backdrop {
+  background: rgb(32 37 47 / 0.45);
+}
+.sheetBody {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 12px 20px 24px;
+}
+.handle {
+  align-self: center;
+  width: 40px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--color-border-strong);
+}
+.sheetTitle {
+  outline: none;
+  font: 800 26px/32px var(--font-sans);
+  letter-spacing: -0.025em;
+}
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--color-ground);
+  cursor: pointer;
+}
+.option:focus-within {
+  outline: 2px solid var(--color-accent);
+}
+.optionIcon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  flex: none;
+}
+.chevron {
+  color: var(--color-ink-muted);
+}
+.limit {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  font: 500 12px/16px var(--font-sans);
+  color: var(--color-ink-muted);
+}
+.cancel {
+  min-height: 52px;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  font: 700 16px/20px var(--font-sans);
+  color: var(--color-accent);
+  cursor: pointer;
+}
+
+/* Phone: bar at the top, composer pinned to the bottom */
+@media (max-width: 767px) {
+  .page {
+    margin: -16px -16px 0;
+    min-height: 100dvh;
+    padding-bottom: 92px;
+  }
+  .bar {
+    padding: 0 16px 0 8px;
+  }
+  .back {
+    margin-left: 0;
+  }
+  .conversation {
+    padding: 8px 16px 16px;
+  }
+  .composer {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 25;
+    padding: 12px 16px calc(34px + env(safe-area-inset-bottom, 0px));
+    border: 0;
+    border-top: 1px solid var(--color-border);
+    border-radius: 0;
+  }
+  .sheet {
+    margin: auto 0 0;
+    width: 100%;
+    max-width: none;
+    border-radius: 28px 28px 0 0;
+  }
+  .sheetBody {
+    padding: 12px 20px calc(34px + env(safe-area-inset-bottom, 0px));
+  }
+}

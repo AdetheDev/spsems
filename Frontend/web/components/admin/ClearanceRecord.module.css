@@ -1,0 +1,252 @@
+/* C3 Admin / Clearance record */
+
+/* "Back": icon 16 + 600 13/18 accent, 4 apart */
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  align-self: flex-start;
+  font: 600 13px/18px var(--font-sans);
+  color: var(--color-accent);
+  text-decoration: none;
+}
+
+/* Header row: title column, status pill and the download button, 16 apart */
+.head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.heading {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+.title {
+  font: 800 30px/36px var(--font-sans);
+  letter-spacing: -0.025em;
+}
+.lede {
+  color: var(--color-ink-muted);
+}
+.phoneStatus,
+.phoneDescription,
+.phoneValue,
+.phoneDate,
+.phoneData {
+  display: none;
+}
+
+.columns {
+  display: flex;
+  align-items: flex-start;
+  gap: 24px;
+}
+.signatures {
+  flex: 1;
+}
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: 400px;
+  flex: none;
+}
+
+/* Signatures: rows 65 tall, padding 12 0, line under every row */
+.rows {
+  padding: 4px 24px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.stage {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 170px;
+  flex: none;
+}
+.check {
+  display: flex;
+  color: var(--color-success);
+}
+.stageName {
+  font: 600 13px/18px var(--font-sans);
+}
+.copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.who,
+.date {
+  font: 500 12px/16px var(--font-sans);
+  color: var(--color-ink-muted);
+}
+
+/* Project path: 24px green nodes, 16 apart */
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px 24px;
+}
+.step {
+  display: flex;
+  gap: 12px;
+}
+.node {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--color-success);
+  color: #fff;
+  flex: none;
+}
+.stepCopy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.stepTitle {
+  font: 600 13px/18px var(--font-sans);
+}
+
+.dataList {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 24px;
+}
+.dataList li::before {
+  content: "• ";
+}
+
+@media (max-width: 1100px) {
+  .columns {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .side {
+    width: auto;
+  }
+}
+
+/*
+ * AP6 (phone): no back link or path panel; a chip under the title; the
+ * signatures become one white card of tick rows; download pinned below.
+ */
+@media (max-width: 767px) {
+  .back,
+  .wideStatus,
+  .download,
+  .path,
+  .date,
+  .value,
+  .dataList {
+    display: none;
+  }
+  .head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+    margin: -4px 4px 0;
+  }
+  .heading {
+    gap: 16px;
+  }
+  .title {
+    font: 800 26px/32px var(--font-sans);
+  }
+  .phoneStatus {
+    display: flex;
+  }
+  .phoneStatus > span {
+    padding: 4px 10px;
+  }
+  .columns,
+  .side {
+    gap: 16px;
+  }
+  .columns {
+    margin: -4px 4px 0;
+  }
+  .signatures > header {
+    margin-bottom: 4px;
+  }
+
+  /* Cards: white, radius 22, padding 20; header 700 18/24 with no rule */
+  .signatures,
+  .data {
+    border-radius: 22px;
+    padding: 20px;
+  }
+  .signatures > header,
+  .data > header {
+    padding: 0;
+    border: 0;
+  }
+  .signatures > header h2,
+  .data > header h2 {
+    font: 700 18px/24px var(--font-sans);
+    letter-spacing: -0.01em;
+  }
+  .signatures > header p,
+  .data > header p {
+    display: none;
+  }
+  .phoneDescription {
+    display: block;
+    margin-top: 4px;
+    color: var(--color-ink-muted);
+  }
+  .data .phoneData {
+    display: block;
+    margin-top: 12px;
+    color: var(--color-ink-muted);
+  }
+  .rows {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 4px 0 0;
+  }
+  .row {
+    gap: 12px;
+    padding: 14px 0;
+    border: 0;
+  }
+  .stage {
+    width: auto;
+  }
+  .stageName {
+    display: none;
+  }
+  /* "Tick": 28 circle, success-soft, check 16 */
+  .check {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--color-success-soft);
+  }
+  .phoneValue {
+    display: block;
+    font: 600 15px/22px var(--font-sans);
+  }
+  .phoneDate {
+    display: inline;
+  }
+}
