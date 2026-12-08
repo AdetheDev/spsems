@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import ui from "@/components/console/console.module.css";
 import { PageHeader } from "@/components/console/PageHeader";
@@ -16,10 +17,9 @@ export default function ProjectsPage() {
         title="Projects"
         subtitle="Everything the team is building, and where it runs."
         actions={
-          // TODO: open the new-project flow once it's designed.
-          <button type="button" className={ui.primaryButton}>
+          <Link href="/projects/new" className={ui.primaryButton}>
             New project
-          </button>
+          </Link>
         }
       />
       <Suspense fallback={null}>

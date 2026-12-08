@@ -98,15 +98,22 @@ Edit the models, run `python manage.py makemigrations`, and commit the new migra
 table must be added to the RLS/revoke list: add a migration like `core/0002_lockdown.py` for it.
 `tests/test_schema.py` fails if any table is left open.
 
+## One sign-in for both apps
+
+Someone on both teams signs in once. The sidebar link ("Legend Labs" in the console, "SPSEMS
+Console" in Labs) calls `POST /{app}/auth/handoff {to}`, which needs a full session (two-step
+done) and membership of the other app. It returns a link to the other app's `/handoff` page with
+a one-time code in the URL fragment, so it never reaches a server log. The code lasts 60 seconds,
+works once and only for that app, and the database keeps only its SHA-256 hash. The other app
+posts it to `/{to}/auth/handoff/redeem`, which starts a new session there. Two-step carries over
+only if it was done in the first app. Each app keeps its own session, sign-out and idle timeout;
+**Sign out everywhere** on the account page ends both.
+
 ## Not built yet
 
-These wait for their screens:
-
-- SPSEMS console: overview, institutions, setup codes, inviting teammates, console access
-  requests, and emailing support replies to project offices.
-- Labs: new project, add person, reminders to turn on two-step sign-in, and recording deploys.
-- Both: the two-step setup screen. The API exists (`POST /{app}/auth/two-step/enroll` and
-  `/enroll/verify`), and sign-in sends people to `/two-step/setup` when they need it.
+- Emailing support replies to project offices (replies are saved, not sent).
+- Reminders to turn on two-step sign-in (Labs shows who has it off).
+- Recording deploys is manual (the Environments page): nothing reports them from CI yet.
 
 ## Production notes
 

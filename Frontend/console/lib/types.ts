@@ -1,6 +1,6 @@
 // Shapes the console components render. lib/data.ts builds them from backend responses.
 
-export type CurrentUser = { id?: string; name: string; initials: string; role: string };
+export type CurrentUser = { id?: string; name: string; initials: string; role: string; isLead?: boolean; labsAccess?: boolean };
 
 export type Institution = { id: string; name: string; shortName: string };
 
@@ -52,3 +52,23 @@ export const roleLabel = (role: string): TeamRole => (role === "team_lead" ? "Te
 
 export const statusLabel = (status: string): SupportStatus =>
   status === "solved" ? "Solved" : status === "open" ? "Open" : "New";
+
+export type SetupCodeStatus = "active" | "used" | "revoked" | "expired";
+
+export type SetupCode = {
+  id: string;
+  institutionId: string;
+  institutionName: string;
+  lastFour: string;
+  createdByName: string;
+  createdAt: string;
+  expiresAt: string;
+  usedAt: string | null;
+  status: SetupCodeStatus;
+};
+
+export type SessionInfo = {
+  email: string;
+  twoStep: { required: boolean; done: boolean; enrolled: boolean; recoveryCodesLeft: number };
+  member: { name: string; initials: string; role: string } | null;
+};

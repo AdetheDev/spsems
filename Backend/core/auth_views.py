@@ -23,10 +23,11 @@ from .http import ApiError, methods, ok, read_json
 from .members import audit, audit_sign_in, find_member, initials, totp_factor_ids
 from .models import AppSession, RecoveryCode
 from .session import clear_session_cookies, read_tokens, require_session, signed_out, write_session_cookies
-from .supabase import Tokens, get_gateway
+from .supabase import Claims, Tokens, get_gateway
 
 log = logging.getLogger("spsems")
 MIN, HOUR = 60, 3600
+APP_NAMES = {"console": "the SPSEMS console", "labs": "Legend Labs"}
 
 
 def _email(value: str) -> str:
@@ -89,6 +90,37 @@ def _code_limit(session_user: str) -> None:
 # ---- Sign in --------------------------------------------------------------------------------
 
 
+def start_session(app: str, claims: Claims, *, from_app: str | None, mfa_verified: bool = False) -> str:
+    """
+    Records a new Supabase session for this app and says where the person goes next. Used by
+    password sign-in and by the handoff from the other app (`from_app`), which may carry over a
+    second step already done there (`mfa_verified`).
+    """
+    factors = totp_factor_ids(claims.user_id)
+    member = find_member(app, claims.user_id)
+    # Console accounts can change every university, so they always need the second step.
+    needs_mfa = app == "console" or bool(factors)
+    AppSession.objects.update_or_create(
+        session_id=claims.session_id,
+        defaults={
+            "user_id": claims.user_id,
+            "app": app,
+            "needs_mfa": needs_mfa,
+            "mfa_verified": mfa_verified,
+            "last_seen_at": timezone.now(),
+        },
+    )
+    if member is None:
+        return "no-access"
+    if needs_mfa and not mfa_verified:
+        return "verify" if factors else "enroll"
+    if from_app:
+        audit(app, member, f"Signed in from {APP_NAMES[from_app]}")
+    else:
+        audit_sign_in(app, member)
+    return "done"
+
+
 @methods("POST")
 def sign_in(request: HttpRequest, app: str) -> HttpResponse:
     body = read_json(request, SignInBody)
@@ -104,31 +136,7 @@ def sign_in(request: HttpRequest, app: str) -> HttpResponse:
     if claims is None:
         raise RuntimeError("Supabase issued a token that doesn't verify")
 
-    factors = totp_factor_ids(claims.user_id)
-    member = find_member(app, claims.user_id)
-    # Console accounts can change every university, so they always need the second step.
-    needs_mfa = app == "console" or bool(factors)
-    AppSession.objects.update_or_create(
-        session_id=claims.session_id,
-        defaults={
-            "user_id": claims.user_id,
-            "app": app,
-            "needs_mfa": needs_mfa,
-            "last_seen_at": timezone.now(),
-        },
-    )
-
-    if member is None:
-        next_step = "no-access"
-    elif factors:
-        next_step = "verify"
-    elif needs_mfa:
-        next_step = "enroll"
-    else:
-        next_step = "done"
-        audit_sign_in(app, member)
-
-    response = ok({"next": next_step})
+    response = ok({"next": start_session(app, claims, from_app=None)})
     write_session_cookies(response, app, tokens)
     return response
 
@@ -217,12 +225,8 @@ def enroll_verify(request: HttpRequest, app: str) -> HttpResponse:
     if upgraded is None:
         raise _invalid_code()
 
-    codes = recovery.generate()
     with transaction.atomic():
-        RecoveryCode.objects.filter(user_id=session.user_id).delete()
-        RecoveryCode.objects.bulk_create(
-            RecoveryCode(user_id=session.user_id, code_hash=recovery.hash_code(c)) for c in codes
-        )
+        codes = _replace_recovery_codes(session.user_id)
         AppSession.objects.filter(session_id=session.session_id).update(needs_mfa=True)
 
     member = find_member(app, session.user_id)
@@ -243,7 +247,14 @@ def session_info(request: HttpRequest, app: str) -> HttpResponse:
     return ok(
         {
             "email": s.email,
-            "twoStep": {"required": s.needs_mfa, "done": s.aal == "aal2"},
+            "twoStep": {
+                "required": s.needs_mfa,
+                "done": s.two_step_done,
+                "enrolled": bool(totp_factor_ids(s.user_id)),
+                "recoveryCodesLeft": RecoveryCode.objects.filter(
+                    user_id=s.user_id, used_at__isnull=True
+                ).count(),
+            },
             "member": {"name": member.name, "initials": initials(member.name), "role": member.role}
             if member
             else None,
@@ -322,3 +333,52 @@ def reset_password(request: HttpRequest, app: str) -> HttpResponse:
     action = "Set their password and joined" if body.type == "invite" else "Reset their password"
     audit(app, find_member(app, user_id), action)
     return ok({"next": "sign-in"})
+
+
+# ---- Account ----------------------------------------------------------------------------------
+
+
+def _replace_recovery_codes(user_id: str) -> list[str]:
+    codes = recovery.generate()
+    with transaction.atomic():
+        RecoveryCode.objects.filter(user_id=user_id).delete()
+        RecoveryCode.objects.bulk_create(
+            RecoveryCode(user_id=user_id, code_hash=recovery.hash_code(c)) for c in codes
+        )
+    return codes
+
+
+@methods("POST")
+def new_recovery_codes(request: HttpRequest, app: str) -> HttpResponse:
+    """Replaces every recovery code. Needs a current authenticator code, so a stolen session can't."""
+    body = read_json(request, CodeBody)
+    session = require_session(request, app)
+    _code_limit(session.user_id)
+    factors = totp_factor_ids(session.user_id)
+    if not factors:
+        raise ApiError(409, "not_enrolled", "Two-step sign-in isn't set up on this account yet.")
+    upgraded = None
+    for factor_id in factors:
+        upgraded = get_gateway().verify_totp(session.tokens(), factor_id, body.code)
+        if upgraded:
+            break
+    if upgraded is None:
+        raise _invalid_code()
+    codes = _replace_recovery_codes(session.user_id)
+    audit(app, find_member(app, session.user_id), "Made new recovery codes")
+    response = ok({"recoveryCodes": codes})
+    write_session_cookies(response, app, upgraded)
+    return response
+
+
+@methods("POST")
+def sign_out_everywhere(request: HttpRequest, app: str) -> HttpResponse:
+    """Ends every session this person has, in both apps and on every device."""
+    session = require_session(request, app)
+    AppSession.objects.filter(user_id=session.user_id).delete()
+    with contextlib.suppress(Exception):  # the rows are gone, so the backend refuses them anyway
+        get_gateway().sign_out(session.access_token, "global")
+    audit(app, find_member(app, session.user_id), "Signed out everywhere")
+    response = HttpResponse(status=204)
+    clear_session_cookies(response, app)
+    return response

@@ -81,7 +81,7 @@ export type AuthNext = "verify" | "enroll" | "done" | "no-access" | "sign-in";
 
 /**
  * The page for an auth step's `next`. "done" goes back to the page in ?next= (same-site only)
- * or to `home`. Two-step setup ("enroll") has no screen yet.
+ * or to `home`. "enroll" goes to two-step setup.
  */
 export function pageAfterAuth(next: AuthNext, home: string): string {
   switch (next) {

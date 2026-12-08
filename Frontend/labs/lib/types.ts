@@ -54,7 +54,7 @@ export type AuditEntry = {
   what: string;
 };
 
-export type CurrentUser = { name: string; initials: string; role: Role };
+export type CurrentUser = { id?: string; name: string; initials: string; role: Role; consoleAccess?: boolean };
 
 /** What each role can do, shown on Team and access and in the invite form. */
 export const roleDescriptions: Record<Role, { summary: string; inviteHint: string }> = {

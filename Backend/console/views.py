@@ -2,7 +2,7 @@
 The SPSEMS console API, mounted at /console/. Every view needs a fully signed-in member of the
 SPSEMS team (two-step sign-in included).
 
-Not built yet, with their screens: overview, institutions and setup codes.
+Team leads manage institutions, setup codes and the team; support members answer requests.
 """
 
 from typing import Annotated
@@ -13,7 +13,7 @@ from django.http import HttpRequest, HttpResponse
 from django.utils import timezone
 from pydantic import BaseModel, StringConstraints
 
-from core.http import ApiError, camel, camel_all, methods, not_found, ok, parse_uuid, read_json
+from core.http import ApiError, camel, camel_all, forbidden, methods, not_found, ok, parse_uuid, read_json
 from core.members import Member, audit, find_member, initials, touch_member, two_step_on
 from core.session import require_session
 
@@ -22,19 +22,34 @@ from .models import ConsoleAuditEntry, ConsoleMember, SupportMessage, SupportReq
 APP = "console"
 
 
-def require_member(request: HttpRequest) -> Member:
+def require_member(request: HttpRequest, *roles: str) -> Member:
     session = require_session(request, APP)
     member = find_member(APP, session.user_id)
     if member is None:
         raise ApiError(403, "no_access", "Your account isn't on the SPSEMS team.")
+    if roles and member.role not in roles:
+        raise forbidden("Only a team lead can do that.")
     touch_member(APP, member.user_id)
     return member
+
+
+def require_lead(request: HttpRequest) -> Member:
+    return require_member(request, "team_lead")
 
 
 @methods("GET")
 def me(request: HttpRequest) -> HttpResponse:
     m = require_member(request)
-    return ok({"id": m.user_id, "name": m.name, "initials": initials(m.name), "role": m.role})
+    return ok(
+        {
+            "id": m.user_id,
+            "name": m.name,
+            "initials": initials(m.name),
+            "role": m.role,
+            # Shows the "Legend Labs" link in the sidebar (one sign-in for both apps).
+            "labsAccess": find_member("labs", m.user_id) is not None,
+        }
+    )
 
 
 # ---- Support ------------------------------------------------------------------------------------

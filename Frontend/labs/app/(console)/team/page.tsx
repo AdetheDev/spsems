@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import ui from "@/components/console/console.module.css";
 import { PageHeader } from "@/components/console/PageHeader";
 import { TeamTable } from "@/components/console/TeamTable";
-import { getMembers } from "@/lib/data";
+import { getMe, getMembers } from "@/lib/data";
 import { roleDescriptions, type Role } from "@/lib/types";
 import styles from "./page.module.css";
 
@@ -53,5 +53,6 @@ export default function TeamPage() {
 }
 
 async function Members() {
-  return <TeamTable members={await getMembers()} />;
+  const [me, members] = await Promise.all([getMe(), getMembers()]);
+  return <TeamTable members={members} manage={me.role === "Owner"} />;
 }

@@ -3,8 +3,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { MouseEvent } from "react";
-import { api } from "@/lib/api/client";
+import { useState, type MouseEvent } from "react";
+import { api, redirectForAuthError } from "@/lib/api/client";
 import type { CurrentUser } from "@/lib/types";
 import styles from "./ConsoleNav.module.css";
 
@@ -22,6 +22,7 @@ type Props = { user: CurrentUser | null; pending: number };
 
 export function ConsoleNav({ user, pending }: Props) {
   const pathname = usePathname();
+  const [opening, setOpening] = useState(false);
 
   async function signOut(event: MouseEvent<HTMLAnchorElement>) {
     event.preventDefault();
@@ -30,6 +31,19 @@ export function ConsoleNav({ user, pending }: Props) {
     // Full page load on purpose: drops anything cached for the old session.
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.assign("/sign-in");
+  }
+
+  /** One sign-in for both consoles: the SPSEMS console opens without asking for a password again. */
+  async function openConsole(event: MouseEvent<HTMLAnchorElement>) {
+    event.preventDefault();
+    setOpening(true);
+    try {
+      const { url } = await api<{ url: string }>("/auth/handoff", { body: { to: "console" } });
+      window.location.assign(url);
+    } catch (err) {
+      setOpening(false);
+      redirectForAuthError(err);
+    }
   }
 
   return (
@@ -65,14 +79,21 @@ export function ConsoleNav({ user, pending }: Props) {
         })}
       </ul>
 
+      {user?.consoleAccess ? (
+        <a href="#spsems-console" className={`${styles.item} ${styles.switch}`} onClick={openConsole} aria-busy={opening}>
+          <span className={styles.label}>{opening ? "Opening…" : "SPSEMS Console"}</span>
+          <span aria-hidden="true">↗</span>
+        </a>
+      ) : null}
+
       <div className={styles.user}>
         <span className={styles.avatar} aria-hidden="true">
           {user?.initials ?? ""}
         </span>
-        <span className={styles.who}>
+        <Link href="/account" className={styles.who} aria-label={`Your account: ${user?.name ?? ""}`}>
           <span className={styles.name}>{user?.name ?? ""}</span>
           <span className={styles.role}>{user?.role ?? ""}</span>
-        </span>
+        </Link>
         <Link href="/sign-in" className={styles.signOut} onClick={signOut}>
           Sign out
         </Link>

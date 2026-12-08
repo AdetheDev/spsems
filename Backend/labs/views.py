@@ -28,7 +28,7 @@ from core.http import (
 )
 from core.members import Member, audit, display_name, find_member, initials, touch_member, two_step_on
 from core.models import AuthUser
-from core.session import require_session
+from core.session import Session, require_session
 from core.supabase import get_gateway
 
 from .models import (
@@ -47,7 +47,7 @@ ROLE_LABEL = {"owner": "Owner", "admin": "Admin", "developer": "Developer"}
 PRODUCTION_ROLES = {"owner", "admin"}
 
 
-def require_member(request: HttpRequest, *roles: str) -> Member:
+def require_member_session(request: HttpRequest, *roles: str) -> tuple[Member, Session]:
     session = require_session(request, APP)
     member = find_member(APP, session.user_id)
     if member is None:
@@ -55,13 +55,47 @@ def require_member(request: HttpRequest, *roles: str) -> Member:
     if roles and member.role not in roles:
         raise forbidden()
     touch_member(APP, member.user_id)
-    return member
+    return member, session
+
+
+def require_member(request: HttpRequest, *roles: str) -> Member:
+    return require_member_session(request, *roles)[0]
+
+
+def deploy_roles(kind: str) -> list[str]:
+    return ["owner", "admin"] if kind == "production" else ["owner", "admin", "developer"]
+
+
+def my_project_ids(member: Member) -> set[str]:
+    return set(ProjectMember.objects.filter(member_id=member.user_id).values_list("project_id", flat=True))
+
+
+def deploy_blocker(
+    member: Member, session: Session, env: Environment, require_two_step: bool, my_projects: set[str]
+) -> str | None:
+    """Why this person can't record a deploy to `env`, or None if they can."""
+    if member.role not in deploy_roles(env.kind):
+        return "Only owners and admins can deploy to production."
+    if env.project_id not in my_projects and member.role not in PRODUCTION_ROLES:
+        return "You're not on this project."
+    if env.kind == "production" and require_two_step and not session.two_step_done:
+        return "Turn on two-step sign-in and sign in with it to deploy to production."
+    return None
 
 
 @methods("GET")
 def me(request: HttpRequest) -> HttpResponse:
     m = require_member(request)
-    return ok({"id": m.user_id, "name": m.name, "initials": initials(m.name), "role": m.role})
+    return ok(
+        {
+            "id": m.user_id,
+            "name": m.name,
+            "initials": initials(m.name),
+            "role": m.role,
+            # Shows the "SPSEMS Console" link in the sidebar (one sign-in for both apps).
+            "consoleAccess": find_member("console", m.user_id) is not None,
+        }
+    )
 
 
 # ---- Team ---------------------------------------------------------------------------------------
@@ -313,27 +347,31 @@ def project_detail(request: HttpRequest, project_id: str) -> HttpResponse:
 
 @methods("GET")
 def environments(request: HttpRequest) -> HttpResponse:
-    me_ = require_member(request)
+    me_, session = require_member_session(request)
     require_two_step = Settings.load().require_two_step_for_production
-    rows = (
-        Environment.objects.annotate(
-            project_name=F("project__name"),
-            last_deploy_at=_last_deploy("at"),
-            last_deploy_by=_last_deploy("by_name"),
-        )
-        .order_by("project__name", "kind", "name")
-        .values(
-            "id", "name", "kind", "healthy", "project_id", "project_name", "last_deploy_at", "last_deploy_by"
-        )
-    )
+    rows = Environment.objects.annotate(
+        project_name=F("project__name"),
+        last_deploy_at=_last_deploy("at"),
+        last_deploy_by=_last_deploy("by_name"),
+    ).order_by("project__name", "kind", "name")
+    mine = my_project_ids(me_)
     out = []
-    for r in rows:
-        production = r["kind"] == "production"
+    for env in rows:
+        blocker = deploy_blocker(me_, session, env, require_two_step, mine)
         out.append(
             {
-                **camel(r),
-                "canDeploy": me_.role in PRODUCTION_ROLES if production else True,
-                "requiresTwoStep": production and require_two_step,
+                "id": env.id,
+                "name": env.name,
+                "kind": env.kind,
+                "healthy": env.healthy,
+                "projectId": env.project_id,
+                "projectName": env.project_name,
+                "lastDeployAt": env.last_deploy_at,
+                "lastDeployBy": env.last_deploy_by,
+                "canDeploy": deploy_roles(env.kind),
+                "requiresTwoStep": env.kind == "production" and require_two_step,
+                "youCanDeploy": blocker is None,
+                "deployBlocker": blocker,
             }
         )
     return ok({"environments": out})

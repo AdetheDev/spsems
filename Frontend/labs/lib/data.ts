@@ -30,6 +30,8 @@ type ApiEnv = {
   lastDeployBy: string | null;
   canDeploy: string[];
   requiresTwoStep: boolean;
+  youCanDeploy: boolean;
+  deployBlocker: string | null;
 };
 
 const initialsOf = (name: string) =>
@@ -45,8 +47,16 @@ function listRoles(roles: string[]): string {
 }
 
 export async function getMe(): Promise<CurrentUser> {
-  const me = await serverGet<{ name: string; initials: string; role: string }>("/me");
+  const me = await serverGet<{ id: string; name: string; initials: string; role: string; consoleAccess: boolean }>("/me");
   return { ...me, role: roleLabel(me.role) };
+}
+
+/** Who is signed in and their two-step state, for the account page. */
+export async function getSession() {
+  return serverGet<{
+    email: string;
+    twoStep: { required: boolean; done: boolean; enrolled: boolean; recoveryCodesLeft: number };
+  }>("/auth/session");
 }
 
 export async function getMembers(): Promise<Member[]> {
@@ -107,6 +117,8 @@ export async function getEnvironmentCards() {
     lastDeploy: e.lastDeployAt ? `${formatAgo(e.lastDeployAt)}, by ${e.lastDeployBy}` : "No deploys yet",
     whoCanDeploy: listRoles(e.canDeploy),
     rule: e.requiresTwoStep ? "Two-step sign-in must be on" : "None",
+    youCanDeploy: e.youCanDeploy,
+    deployBlocker: e.deployBlocker,
   }));
 }
 

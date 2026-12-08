@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import ui from "@/components/console/console.module.css";
+import { RecordDeploy } from "@/components/console/Controls";
 import { PageHeader } from "@/components/console/PageHeader";
 import { getEnvironmentCards, getRecentDeploys } from "@/lib/data";
 import styles from "./page.module.css";
@@ -72,6 +73,7 @@ async function Environments() {
                   </div>
                 </dl>
               ) : null}
+              <RecordDeploy environmentId={env.id} blocker={env.youCanDeploy ? null : env.deployBlocker} />
             </section>
           );
         })}

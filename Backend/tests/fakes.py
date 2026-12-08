@@ -89,6 +89,10 @@ class FakeAuth:
         user = AuthUser.objects.get(email=token_hash.removeprefix("hash-"))
         return "ok", str(user.id)
 
+    def session_for(self, email):
+        user = AuthUser.objects.filter(email=email).first()
+        return self._issue(str(user.id), email, str(uuid.uuid4()), "aal1") if user else None
+
     def invite(self, email, name, redirect_to):
         if AuthUser.objects.filter(email=email).exists():
             return None

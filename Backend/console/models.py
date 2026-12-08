@@ -34,6 +34,11 @@ class Institution(models.Model):
 
     class Meta:
         db_table = "institutions"
+        constraints = [
+            models.UniqueConstraint(
+                models.functions.Lower("short_name"), name="institutions_short_name_unique"
+            ),
+        ]
 
 
 class SupportRequest(models.Model):
@@ -88,3 +93,54 @@ class ConsoleAuditEntry(models.Model):
     class Meta:
         db_table = "console_audit_log"
         indexes = [models.Index(fields=["-at"], name="console_audit_log_at_idx")]
+
+
+class SetupCode(models.Model):
+    """
+    A one-time code a university's project office uses to set up SPSEMS for their institution.
+    Shown once when issued; only a keyed hash is stored. Redeemed by the university-facing app.
+    """
+
+    id = models.UUIDField(primary_key=True, db_default=models.Func(function="gen_random_uuid"))
+    institution = models.ForeignKey(Institution, on_delete=models.DB_CASCADE, related_name="setup_codes")
+    code_hash = models.TextField(unique=True)
+    # The last four characters, so people can tell codes apart without the code itself.
+    last_four = models.CharField(max_length=4)
+    created_by = models.ForeignKey(AuthUser, null=True, on_delete=models.DB_SET_NULL, related_name="+")
+    created_by_name = models.TextField()
+    created_at = models.DateTimeField(db_default=Now())
+    expires_at = models.DateTimeField()
+    used_at = models.DateTimeField(null=True)
+    revoked_at = models.DateTimeField(null=True)
+
+    class Meta:
+        db_table = "console_setup_codes"
+        indexes = [models.Index(fields=["-created_at"], name="setup_codes_created_idx")]
+
+
+class ConsoleAccessRequest(models.Model):
+    """Someone signed in without console access asking the team lead for it."""
+
+    class Status(models.TextChoices):
+        WAITING = "waiting"
+        APPROVED = "approved"
+        DECLINED = "declined"
+
+    id = models.UUIDField(primary_key=True, db_default=models.Func(function="gen_random_uuid"))
+    user = models.ForeignKey(AuthUser, on_delete=models.DB_CASCADE, related_name="+")
+    name = models.TextField()
+    email = models.TextField()
+    status = models.TextField(choices=Status.choices, db_default="waiting")
+    created_at = models.DateTimeField(db_default=Now())
+    decided_at = models.DateTimeField(null=True)
+    decided_by = models.ForeignKey(AuthUser, null=True, on_delete=models.DB_SET_NULL, related_name="+")
+
+    class Meta:
+        db_table = "console_access_requests"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user"],
+                condition=models.Q(status="waiting"),
+                name="console_access_requests_one_waiting",
+            ),
+        ]

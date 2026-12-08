@@ -3,6 +3,7 @@
 from django.urls import path
 
 from . import auth_views as v
+from . import handoff
 
 
 def auth_urls(app: str) -> list:
@@ -18,4 +19,8 @@ def auth_urls(app: str) -> list:
         path("sign-out", v.sign_out, kw),
         path("forgot-password", v.forgot_password, kw),
         path("reset-password", v.reset_password, kw),
+        path("handoff", handoff.start, kw),
+        path("handoff/redeem", handoff.redeem, kw),
+        path("two-step/recovery-codes", v.new_recovery_codes, kw),
+        path("sign-out-everywhere", v.sign_out_everywhere, kw),
     ]

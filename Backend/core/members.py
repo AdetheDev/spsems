@@ -92,3 +92,34 @@ def audit(
 
 def audit_sign_in(app: str, member: Member) -> None:
     audit(app, member, "Signed in to the console" if app == "console" else "Signed in")
+
+
+def change_member(app: str, actor: Member, target_id: str, *, role: str | None, top_role: str) -> Member:
+    """
+    Changes a teammate's role, or removes them (role=None). Nobody changes their own access this
+    way, and the team always keeps at least one `top_role` (team lead or owner). Removing someone
+    ends their sessions in this app at once.
+    """
+    from django.db import transaction
+
+    from .http import ApiError, not_found
+    from .models import AppSession
+
+    model = _member_model(app)
+    if str(target_id) == actor.user_id:
+        raise ApiError(400, "invalid_input", "You can't change your own access. Ask another teammate.")
+    with transaction.atomic():
+        target = model.objects.select_for_update().filter(user_id=target_id).first()
+        if target is None:
+            raise not_found("That teammate")
+        before = Member(str(target.user_id), target.name, target.role)
+        losing_top = target.role == top_role and role != top_role
+        if losing_top and model.objects.filter(role=top_role).count() <= 1:
+            raise ApiError(409, "last_lead", "The team needs at least one. Give someone else the role first.")
+        if role is None:
+            target.delete()
+            AppSession.objects.filter(user_id=target_id, app=app).delete()
+        else:
+            target.role = role
+            target.save(update_fields=["role"])
+    return before

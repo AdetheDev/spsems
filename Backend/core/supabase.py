@@ -56,6 +56,7 @@ class AuthGateway(Protocol):
         self, token_hash: str, link_type: Literal["recovery", "invite"], password: str
     ) -> tuple[ResetStatus, str | None]: ...
     def invite(self, email: str, name: str, redirect_to: str) -> str | None: ...
+    def session_for(self, email: str) -> Tokens | None: ...
 
 
 class SupabaseError(Exception):
@@ -229,6 +230,26 @@ class SupabaseAuth:
         if status == 422 or self._error_code(data) == "email_exists":
             return None
         raise SupabaseError(f"invite failed: {self._error_code(data)}")
+
+    def session_for(self, email: str) -> Tokens | None:
+        """
+        A fresh session for someone already signed in elsewhere (the cross-app handoff). Makes an
+        admin magic-link token and redeems it here, so no email is sent and the token never
+        leaves the server. Note: this replaces any magic or recovery link already emailed to them.
+        """
+        status, link = self._call(
+            "POST", "/admin/generate_link", admin=True, body={"type": "magiclink", "email": email}
+        )
+        token_hash = link.get("hashed_token") or link.get("properties", {}).get("hashed_token")
+        if status != 200 or not token_hash:
+            raise SupabaseError(f"generate_link failed: {self._error_code(link)}")
+        link_type = (
+            link.get("verification_type")
+            or link.get("properties", {}).get("verification_type")
+            or "magiclink"
+        )
+        status, data = self._call("POST", "/verify", body={"type": link_type, "token_hash": token_hash})
+        return _tokens(data) if status == 200 and "access_token" in data else None
 
 
 _gateway: AuthGateway | None = None

@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import ui from "@/components/console/console.module.css";
+import { AddPerson, RemovePerson } from "@/components/console/Controls";
 import { EnvironmentList } from "@/components/console/EnvironmentList";
 import { PageHeader } from "@/components/console/PageHeader";
-import { getProject } from "@/lib/data";
+import { getMe, getMembers, getProject } from "@/lib/data";
 import type { Role } from "@/lib/types";
 import styles from "./page.module.css";
 
@@ -12,7 +13,13 @@ export const metadata: Metadata = { title: "Project — Legend Labs" };
 export default function ProjectPage({ params }: PageProps<"/projects/[id]">) {
   return (
     <Suspense fallback={null}>
-      {params.then(async ({ id }) => <ProjectDetail project={await getProject(id)} />)}
+      {params.then(async ({ id }) => {
+        const [project, me, members] = await Promise.all([getProject(id), getMe(), getMembers()]);
+        const canManage = me.role === "Owner" || me.role === "Admin";
+        const onProject = new Set(project.people.map((p) => p.id));
+        const candidates = canManage ? members.filter((m) => !onProject.has(m.id)).map((m) => ({ id: m.id, name: m.name })) : [];
+        return <ProjectDetail project={project} canManage={canManage} candidates={candidates} />;
+      })}
     </Suspense>
   );
 }
@@ -31,7 +38,13 @@ function describeRoles(roles: Role[]) {
   return parts.charAt(0).toUpperCase() + parts.slice(1);
 }
 
-function ProjectDetail({ project }: { project: Awaited<ReturnType<typeof getProject>> }) {
+type DetailProps = {
+  project: Awaited<ReturnType<typeof getProject>>;
+  canManage: boolean;
+  candidates: { id: string; name: string }[];
+};
+
+function ProjectDetail({ project, canManage, candidates }: DetailProps) {
   const people = project.people;
   const healthy = project.environments.filter((e) => e.healthy).length;
   const allHealthy = healthy === project.environments.length;
@@ -44,10 +57,7 @@ function ProjectDetail({ project }: { project: Awaited<ReturnType<typeof getProj
         breadcrumb={[{ href: "/projects", label: "Projects" }]}
         actions={
           <>
-            {/* TODO: open the add-person flow once it's designed. */}
-            <button type="button" className={ui.secondaryButton}>
-              Add person
-            </button>
+            {canManage ? <AddPerson projectId={project.id} candidates={candidates} /> : null}
             {project.repoUrl ? (
               <a
                 href={project.repoUrl}
@@ -104,6 +114,11 @@ function ProjectDetail({ project }: { project: Awaited<ReturnType<typeof getProj
                 <th scope="col" style={{ width: 252 }}>
                   Can reach
                 </th>
+                {canManage ? (
+                  <th scope="col" style={{ width: 110 }}>
+                    <span className={ui.muted}>Change</span>
+                  </th>
+                ) : null}
               </tr>
             </thead>
             <tbody>
@@ -123,6 +138,9 @@ function ProjectDetail({ project }: { project: Awaited<ReturnType<typeof getProj
                       </span>
                     )}
                   </td>
+                  {canManage ? (
+                    <td>{p.isYou ? null : <RemovePerson projectId={project.id} userId={p.id} name={p.name} />}</td>
+                  ) : null}
                 </tr>
               ))}
             </tbody>

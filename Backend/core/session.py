@@ -62,6 +62,9 @@ class Session:
     needs_mfa: bool
     access_token: str
     refresh_token: str
+    # The second step is proven: by this session's token (aal2), or by a handoff from the other
+    # app where it was proven (see core/handoff.py).
+    two_step_done: bool = False
 
     def tokens(self) -> Tokens:
         return Tokens(self.access_token, self.refresh_token, 0)
@@ -114,12 +117,20 @@ def require_session(request: HttpRequest, app: str, allow_partial: bool = False)
             clear_session=app,
         )
 
-    if not allow_partial and row.needs_mfa and claims.aal != "aal2":
+    two_step_done = claims.aal == "aal2" or row.mfa_verified
+    if not allow_partial and row.needs_mfa and not two_step_done:
         raise ApiError(401, "mfa_required", "Enter the code from your authenticator app to continue.")
 
     if idle > TOUCH_EVERY:
         AppSession.objects.filter(session_id=claims.session_id).update(last_seen_at=now)
 
     return Session(
-        claims.user_id, claims.email, claims.session_id, claims.aal, row.needs_mfa, access, refresh or ""
+        claims.user_id,
+        claims.email,
+        claims.session_id,
+        claims.aal,
+        row.needs_mfa,
+        access,
+        refresh or "",
+        two_step_done,
     )

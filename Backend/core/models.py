@@ -43,6 +43,8 @@ class AppSession(models.Model):
     user = models.ForeignKey(AuthUser, on_delete=models.DB_CASCADE, related_name="+")
     app = models.TextField(choices=App.choices)
     needs_mfa = models.BooleanField()
+    # Second step proven in the other app and carried over by a handoff (the token stays aal1).
+    mfa_verified = models.BooleanField(db_default=False)
     created_at = models.DateTimeField(db_default=Now())
     last_seen_at = models.DateTimeField(db_default=Now())
 
@@ -65,3 +67,21 @@ class RecoveryCode(models.Model):
 
     class Meta:
         db_table = "mfa_recovery_codes"
+
+
+class Handoff(models.Model):
+    """
+    A one-time code that moves a signed-in person from one app to the other without signing in
+    again. Only a hash is stored; it lasts a minute and works once.
+    """
+
+    code_hash = models.TextField(primary_key=True)
+    user = models.ForeignKey(AuthUser, on_delete=models.DB_CASCADE, related_name="+")
+    to_app = models.TextField(choices=AppSession.App.choices)
+    # The second step was done in the app the person came from.
+    mfa_verified = models.BooleanField()
+    created_at = models.DateTimeField(db_default=Now())
+    used_at = models.DateTimeField(null=True)
+
+    class Meta:
+        db_table = "auth_handoffs"

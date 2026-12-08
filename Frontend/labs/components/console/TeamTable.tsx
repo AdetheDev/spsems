@@ -1,8 +1,12 @@
 import type { Member } from "@/lib/types";
 import ui from "./console.module.css";
+import { MemberActions } from "./Controls";
 
-/** Name / Role / Two-step sign-in / Last active table, used on Overview and Team and access. */
-export function TeamTable({ members }: { members: Member[] }) {
+/**
+ * Name / Role / Two-step sign-in / Last active table, used on Overview and Team and access.
+ * With `manage` (owners), each row gets role and remove controls.
+ */
+export function TeamTable({ members, manage = false }: { members: Member[]; manage?: boolean }) {
   return (
     <table className={ui.table}>
       <thead>
@@ -17,6 +21,11 @@ export function TeamTable({ members }: { members: Member[] }) {
           <th scope="col" style={{ width: 146 }}>
             Last active
           </th>
+          {manage ? (
+            <th scope="col" style={{ width: 250 }}>
+              <span className={ui.muted}>Change</span>
+            </th>
+          ) : null}
         </tr>
       </thead>
       <tbody>
@@ -31,13 +40,11 @@ export function TeamTable({ members }: { members: Member[] }) {
               {m.twoStep ? (
                 <span className={ui.success}>On</span>
               ) : (
-                // TODO: send a reminder to turn on two-step sign-in once the API exists.
-                <button type="button" className={ui.warningPill}>
-                  Off: remind
-                </button>
+                <span className={ui.warningPill}>Off</span>
               )}
             </td>
             <td className={ui.muted}>{m.lastActive}</td>
+            {manage ? <td>{m.isYou ? null : <MemberActions id={m.id} name={m.name} role={m.role} />}</td> : null}
           </tr>
         ))}
       </tbody>
