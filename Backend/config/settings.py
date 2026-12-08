@@ -58,9 +58,14 @@ TEMPLATES: list = []
 
 _db_host = urlparse(os.environ["DATABASE_URL"]).hostname or ""
 _local_db = _db_host in {"localhost", "127.0.0.1"}
+# Persistent connections suit long-lived workers (gunicorn). The dev server runs each request on a
+# new thread, and a kept connection outlives its thread, so there it would leak pooler slots.
 DATABASES = {
     "default": dj_database_url.parse(
-        os.environ["DATABASE_URL"], conn_max_age=60, conn_health_checks=True, ssl_require=not _local_db
+        os.environ["DATABASE_URL"],
+        conn_max_age=60 if PRODUCTION else 0,
+        conn_health_checks=True,
+        ssl_require=not _local_db,
     )
 }
 DATABASES["default"].setdefault("OPTIONS", {})
