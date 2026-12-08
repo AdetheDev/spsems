@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { api, pageAfterAuth, type AuthNext } from "@/lib/api/client";
 import styles from "./AuthForm.module.css";
 import { BackLink, Notice } from "./AuthFormParts";
 
@@ -12,8 +13,9 @@ function normalize(code: string) {
 export function RecoveryForm() {
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const normalized = normalize(code);
     if (!normalized) {
@@ -25,7 +27,14 @@ export function RecoveryForm() {
       return;
     }
     setError(null);
-    // TODO: send `normalized` to the auth API once the Legend Labs backend endpoint exists.
+    setLoading(true);
+    try {
+      const { next } = await api<{ next: AuthNext }>("/auth/recover", { body: { code: normalized } });
+      window.location.assign(pageAfterAuth(next, "/overview"));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't check that code. Try again.");
+      setLoading(false);
+    }
   }
 
   return (
@@ -77,7 +86,7 @@ export function RecoveryForm() {
         )}
       </div>
 
-      <button type="submit" className={styles.submit}>
+      <button type="submit" className={styles.submit} disabled={loading}>
         Verify and sign in
       </button>
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { AuditEntry } from "@/lib/sample-data";
+import type { AuditEntry } from "@/lib/types";
 import ui from "./console.module.css";
 import { FilterSelect } from "./FilterSelect";
 import { PageHeader } from "./PageHeader";

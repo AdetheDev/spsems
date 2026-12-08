@@ -1,9 +1,6 @@
 # Created by venv; see https://docs.python.org/3/library/venv.html
-
-include/
-lib/
-Scripts/
-pyvenv.cfg
-
-# The Python rules above must not hide the Next.js apps' lib/ folders
-!Frontend/**/lib/
+# Anchored to the repo root so they don't hide app folders such as Backend/src/lib or Frontend/*/lib.
+/include/
+/lib/
+/Scripts/
+/pyvenv.cfg

@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import type { ConsoleSettings } from "@/lib/sample-data";
+import { api, redirectForAuthError } from "@/lib/api/client";
+import type { ConsoleSettings } from "@/lib/types";
 import field from "../auth/AuthForm.module.css";
 import ui from "./console.module.css";
 import { PageHeader } from "./PageHeader";
@@ -42,7 +43,7 @@ export function SettingsForm({ initial }: { initial: ConsoleSettings }) {
     if (error) setError(null);
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!dirty) {
       setStatus("No changes to save.");
@@ -57,12 +58,18 @@ export function SettingsForm({ initial }: { initial: ConsoleSettings }) {
       setError("Enter a domain like example.com, without the @.");
       return;
     }
-    // TODO: save to the backend once the endpoint exists.
-    const next = { ...draft, workspaceName: draft.workspaceName.trim(), allowedEmailDomain: domain };
-    setDraft(next);
-    setSaved(next);
-    setError(null);
-    setStatus("Changes saved (sample data, not stored).");
+    try {
+      const { settings } = await api<{ settings: ConsoleSettings }>("/settings", {
+        method: "PUT",
+        body: { ...draft, workspaceName: draft.workspaceName.trim(), allowedEmailDomain: domain },
+      });
+      setDraft(settings);
+      setSaved(settings);
+      setError(null);
+      setStatus("Changes saved.");
+    } catch (err) {
+      if (!redirectForAuthError(err)) setError(err instanceof Error ? err.message : "Couldn't save the settings.");
+    }
   }
 
   return (

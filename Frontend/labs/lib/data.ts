@@ -1,0 +1,169 @@
+// Server-side loaders: fetch from the backend and shape the answers for the console's
+// components. Only used from server components (it reads the session cookies).
+
+import { serverApi, serverGet } from "./api/server";
+import { daysAgo, formatAgo, formatAgoShort, formatWhen } from "./format";
+import {
+  roleDescriptions,
+  roleLabel,
+  type AccessRequest,
+  type AuditEntry,
+  type ConsoleSettings,
+  type CurrentUser,
+  type Environment,
+  type Member,
+  type ProjectRow,
+  type Role,
+} from "./types";
+
+type ApiMember = { id: string; name: string; role: string; lastActiveAt: string | null; twoStepOn: boolean; isYou: boolean };
+type ApiRequest = { id: string; name: string; email: string; requestedRole: string; createdAt: string };
+type ApiDecided = { id: string; name: string; status: "approved" | "declined"; decidedAt: string };
+type ApiEnv = {
+  id: string;
+  name: string;
+  kind: "staging" | "production";
+  healthy: boolean;
+  projectId: string;
+  projectName: string;
+  lastDeployAt: string | null;
+  lastDeployBy: string | null;
+  canDeploy: string[];
+  requiresTwoStep: boolean;
+};
+
+const initialsOf = (name: string) =>
+  name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "?";
+
+const lastDeployLine = (at: string | null) => (at ? `Last deploy ${formatAgo(at)}` : "No deploys yet");
+
+/** "Owners, admins and developers" from ["owner", "admin", "developer"]. */
+function listRoles(roles: string[]): string {
+  const words = roles.map((r) => `${r}s`);
+  const text = words.length > 1 ? `${words.slice(0, -1).join(", ")} and ${words.at(-1)}` : (words[0] ?? "Nobody");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+export async function getMe(): Promise<CurrentUser> {
+  const me = await serverGet<{ name: string; initials: string; role: string }>("/me");
+  return { ...me, role: roleLabel(me.role) };
+}
+
+export async function getMembers(): Promise<Member[]> {
+  const { members } = await serverGet<{ members: ApiMember[] }>("/members");
+  return members.map((m) => ({
+    id: m.id,
+    name: m.name,
+    role: roleLabel(m.role),
+    isYou: m.isYou,
+    twoStep: m.twoStepOn,
+    lastActive: m.isYou ? "Now" : formatAgo(m.lastActiveAt),
+  }));
+}
+
+/** Waiting and recently decided requests, or null when the viewer's role can't see them. */
+export async function getAccessRequests(): Promise<{
+  waiting: AccessRequest[];
+  decided: { id: string; name: string; outcome: "Approved" | "Declined" }[];
+} | null> {
+  const data = await serverApi<{ waiting: ApiRequest[]; decided: ApiDecided[] }>("/access-requests", { optional: true });
+  if (!data) return null;
+  return {
+    waiting: data.waiting.map((r) => {
+      const role = roleLabel(r.requestedRole);
+      const scope = roleDescriptions[role].summary.replace(/\.$/, "").toLowerCase();
+      return {
+        id: r.id,
+        name: r.name,
+        initials: initialsOf(r.name),
+        email: r.email,
+        summary: `Asked for ${role} access: ${scope}. ${formatWhen(r.createdAt)}.`,
+      };
+    }),
+    decided: data.decided.map((d) => ({ id: d.id, name: d.name, outcome: d.status === "approved" ? "Approved" : "Declined" })),
+  };
+}
+
+async function getApiEnvironments() {
+  return (await serverGet<{ environments: ApiEnv[] }>("/environments")).environments;
+}
+
+export async function getEnvironments(): Promise<Environment[]> {
+  return (await getApiEnvironments()).map((e) => ({
+    id: e.id,
+    name: e.name,
+    detail: lastDeployLine(e.lastDeployAt),
+    healthy: e.healthy,
+  }));
+}
+
+/** Environment cards with their deploy rules, for the Environments page. */
+export async function getEnvironmentCards() {
+  return (await getApiEnvironments()).map((e) => ({
+    id: e.id,
+    name: e.name,
+    healthy: e.healthy,
+    project: { id: e.projectId, name: e.projectName },
+    lastDeploy: e.lastDeployAt ? `${formatAgo(e.lastDeployAt)}, by ${e.lastDeployBy}` : "No deploys yet",
+    whoCanDeploy: listRoles(e.canDeploy),
+    rule: e.requiresTwoStep ? "Two-step sign-in must be on" : "None",
+  }));
+}
+
+export async function getRecentDeploys() {
+  const { deploys } = await serverGet<{
+    deploys: { id: string; at: string; result: "succeeded" | "failed"; byName: string; environmentName: string; projectName: string }[];
+  }>("/deploys");
+  return deploys.map((d) => ({
+    id: d.id,
+    when: formatWhen(d.at),
+    environment: d.environmentName,
+    project: d.projectName,
+    by: d.byName,
+    result: d.result === "succeeded" ? ("Succeeded" as const) : ("Failed" as const),
+  }));
+}
+
+export async function getProjects(): Promise<ProjectRow[]> {
+  const { projects } = await serverGet<{
+    projects: (Omit<ProjectRow, "lastDeployAgo"> & { lastDeployAt: string | null })[];
+  }>("/projects");
+  return projects.map(({ lastDeployAt, ...p }) => ({ ...p, lastDeployAgo: lastDeployAt ? formatAgo(lastDeployAt) : "No deploys yet" }));
+}
+
+export async function getProject(id: string) {
+  const data = await serverGet<{
+    project: { id: string; name: string; description: string; summary: string; repoUrl: string | null; stack: string[]; parts: { name: string; tech: string }[] };
+    environments: { id: string; name: string; healthy: boolean; lastDeployAt: string | null }[];
+    people: { id: string; name: string; role: string; twoStepOn: boolean; canReachProduction: boolean; isYou: boolean }[];
+    lastDeploy: { at: string; byName: string; environmentName: string } | null;
+  }>(`/projects/${encodeURIComponent(id)}`);
+
+  return {
+    ...data.project,
+    environments: data.environments.map((e) => ({ id: e.id, name: e.name, healthy: e.healthy, detail: lastDeployLine(e.lastDeployAt) })),
+    people: data.people.map((p) => ({
+      id: p.id,
+      name: p.name,
+      role: roleLabel(p.role) as Role,
+      twoStep: p.twoStepOn,
+      isYou: p.isYou,
+      reach: p.canReachProduction ? "Staging and production" : "Staging",
+    })),
+    lastDeploy: data.lastDeploy
+      ? { short: formatAgoShort(data.lastDeploy.at), detail: `${data.lastDeploy.environmentName}, by ${data.lastDeploy.byName}` }
+      : { short: "None", detail: "No deploys yet" },
+  };
+}
+
+/** Null when the viewer's role can't see settings. */
+export async function getSettings(): Promise<ConsoleSettings | null> {
+  return (await serverApi<{ settings: ConsoleSettings }>("/settings", { optional: true }))?.settings ?? null;
+}
+
+/** Null when the viewer's role can't see the audit log. */
+export async function getAuditLog(): Promise<AuditEntry[] | null> {
+  const data = await serverApi<{ entries: { id: string; at: string; who: string; what: string }[] }>("/audit-log", { optional: true });
+  if (!data) return null;
+  return data.entries.map((e) => ({ id: e.id, when: formatWhen(e.at), daysAgo: daysAgo(e.at), who: e.who, what: e.what }));
+}

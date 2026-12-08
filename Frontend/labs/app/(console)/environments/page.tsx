@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import ui from "@/components/console/console.module.css";
 import { PageHeader } from "@/components/console/PageHeader";
-import { environmentDetails, environments, getProject, recentDeploys } from "@/lib/sample-data";
+import { getEnvironmentCards, getRecentDeploys } from "@/lib/data";
 import styles from "./page.module.css";
 
 export const metadata: Metadata = {
@@ -10,7 +11,15 @@ export const metadata: Metadata = {
 };
 
 export default function EnvironmentsPage() {
-  const envName = (id: string) => environments.find((e) => e.id === id)?.name ?? id;
+  return (
+    <Suspense fallback={null}>
+      <Environments />
+    </Suspense>
+  );
+}
+
+async function Environments() {
+  const [environments, recentDeploys] = await Promise.all([getEnvironmentCards(), getRecentDeploys()]);
 
   return (
     <div className={ui.page}>
@@ -21,8 +30,8 @@ export default function EnvironmentsPage() {
 
       <div className={styles.envGrid}>
         {environments.map((env) => {
-          const detail = environmentDetails[env.id];
-          const project = detail ? getProject(detail.projectId) : undefined;
+          const detail = env;
+          const project = env.project;
           return (
             // id lets other pages link straight to a card: /environments#staging
             <section
@@ -48,13 +57,9 @@ export default function EnvironmentsPage() {
                   <div>
                     <dt>Project</dt>
                     <dd>
-                      {project ? (
-                        <Link href={`/projects/${project.id}`} className={styles.inlineLink}>
-                          {project.name}
-                        </Link>
-                      ) : (
-                        detail.projectId
-                      )}
+                      <Link href={`/projects/${project.id}`} className={styles.inlineLink}>
+                        {project.name}
+                      </Link>
                     </dd>
                   </div>
                   <div>
@@ -100,8 +105,8 @@ export default function EnvironmentsPage() {
             {recentDeploys.map((d) => (
               <tr key={d.id}>
                 <td className={ui.muted}>{d.when}</td>
-                <td>{envName(d.environmentId)}</td>
-                <td>{getProject(d.projectId)?.name ?? d.projectId}</td>
+                <td>{d.environment}</td>
+                <td>{d.project}</td>
                 <td>{d.by}</td>
                 <td className={d.result === "Succeeded" ? ui.success : ui.warning}>{d.result}</td>
               </tr>

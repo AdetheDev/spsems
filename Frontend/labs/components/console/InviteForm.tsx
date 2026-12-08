@@ -3,7 +3,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
-import type { Role } from "@/lib/sample-data";
+import { api, redirectForAuthError } from "@/lib/api/client";
+import type { Role } from "@/lib/types";
 import field from "../auth/AuthForm.module.css";
 import ui from "./console.module.css";
 import styles from "./InviteForm.module.css";
@@ -22,12 +23,14 @@ export function InviteForm({ projects, roleHints }: Props) {
   const [projectIds, setProjectIds] = useState<string[]>(projects.map((p) => p.id));
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [emailSent, setEmailSent] = useState(true);
 
   function toggleProject(id: string) {
     setProjectIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!name.trim() || !email.trim()) {
       setError("Enter their name and work email.");
@@ -42,15 +45,27 @@ export function InviteForm({ projects, roleHints }: Props) {
       return;
     }
     setError(null);
-    // TODO: send the invite to the backend once the endpoint exists.
-    setSent(true);
+    setSending(true);
+    try {
+      const result = await api<{ emailSent: boolean }>("/invites", {
+        body: { name: name.trim(), email: email.trim(), role: role.toLowerCase(), projectIds },
+      });
+      setEmailSent(result.emailSent);
+      setSent(true);
+    } catch (err) {
+      if (!redirectForAuthError(err)) setError(err instanceof Error ? err.message : "Couldn't send the invite.");
+    } finally {
+      setSending(false);
+    }
   }
 
   if (sent) {
     return (
       <div className={`${ui.card} ${styles.card}`} role="status">
         <p>
-          Invite ready for <strong>{email.trim()}</strong> as {role} (sample data, not sent).
+          {emailSent ? "Invite sent to " : "Added "}
+          <strong>{email.trim()}</strong> as {role}
+          {emailSent ? "." : ". They already had an account, so they can sign in with it now."}
         </p>
         <div className={styles.actions}>
           <Link href="/team" className={ui.primaryButton}>
@@ -162,8 +177,8 @@ export function InviteForm({ projects, roleHints }: Props) {
       ) : null}
 
       <div className={styles.actions}>
-        <button type="submit" className={ui.primaryButton}>
-          Send invite
+        <button type="submit" className={ui.primaryButton} disabled={sending}>
+          {sending ? "Sending…" : "Send invite"}
         </button>
         <Link href="/team" className={ui.secondaryButton}>
           Cancel

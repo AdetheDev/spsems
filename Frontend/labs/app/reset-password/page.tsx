@@ -9,13 +9,14 @@ export const metadata: Metadata = {
 
 type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
 
-// The emailed link looks like /reset-password?token=…&email=…
-// TODO: once the backend exists, look the email up from the token instead of trusting the URL.
+// The emailed link looks like /reset-password?type=recovery&token=…&email=… (or type=invite).
+// The email is only shown, never trusted: the backend works out the account from the token.
 async function ResetPasswordContent({ searchParams }: { searchParams: SearchParams }) {
-  const { token, email } = await searchParams;
+  const { token, email, type } = await searchParams;
   return (
     <ResetPasswordForm
       token={typeof token === "string" ? token : undefined}
+      type={type === "invite" ? "invite" : "recovery"}
       email={typeof email === "string" ? email : undefined}
     />
   );

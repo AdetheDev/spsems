@@ -1,40 +1,47 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { CheckIcon, DotIcon } from "@/components/Icons";
+import { api, ApiError } from "@/lib/api/client";
 import { PasswordField } from "./PasswordField";
 import styles from "./auth.module.css";
 
 const MIN_LENGTH = 12;
 
-type Props = { token: string; email: string };
+type Props = { token: string; email: string; type?: "recovery" | "invite" };
 
-export function ResetPasswordForm({ token, email }: Props) {
-  const router = useRouter();
+export function ResetPasswordForm({ token, email, type = "recovery" }: Props) {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [attempted, setAttempted] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [reused, setReused] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const rules = [
     { label: `At least ${MIN_LENGTH} characters`, met: password.length >= MIN_LENGTH },
     { label: "Both passwords match", met: password.length > 0 && password === confirm },
     // Only the server knows past passwords, so this one is checked when saving.
-    { label: "Not used on this account before", met: null },
+    { label: "Not used on this account before", met: reused ? false : null },
   ];
   const ready = rules.every((r) => r.met !== false);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setAttempted(true);
     if (!ready) return;
     setSaving(true);
-    // TODO: send `token` and `password` to the auth API. If it rejects a reused password,
-    // mark the third rule as failed and clear `saving`.
-    void token;
-    router.push("/sign-in");
+    setError(null);
+    try {
+      await api("/auth/reset-password", { body: { token, type, password } });
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- full load after a password change
+      window.location.assign("/sign-in");
+    } catch (err) {
+      if (err instanceof ApiError && err.code === "password_reused") setReused(true);
+      else setError(err instanceof Error ? err.message : "Couldn't save the password. Try again.");
+      setSaving(false);
+    }
   }
 
   return (
@@ -51,7 +58,10 @@ export function ResetPasswordForm({ token, email }: Props) {
         id="new-password"
         label="New password"
         value={password}
-        onChange={setPassword}
+        onChange={(v) => {
+          setPassword(v);
+          setReused(false);
+        }}
         autoComplete="new-password"
         invalid={attempted && !rules[0].met}
         describedBy="password-rules"
@@ -82,6 +92,12 @@ export function ResetPasswordForm({ token, email }: Props) {
           </li>
         ))}
       </ul>
+
+      {error ? (
+        <p className={styles.error} role="alert">
+          {error}
+        </p>
+      ) : null}
 
       <button type="submit" className={styles.submit} disabled={saving}>
         {saving ? "Saving…" : "Save new password"}

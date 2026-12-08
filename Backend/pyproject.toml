@@ -1,0 +1,24 @@
+[project]
+name = "spsems-backend"
+version = "0.2.0"
+requires-python = ">=3.12"
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+extend-exclude = [".venv", "node_modules"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "DJ", "SIM", "RUF"]
+# DJ001/DJ008: nullable text columns are deliberate, and there is no admin to need __str__.
+ignore = ["RUF012", "DJ001", "DJ008"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "S105", "S106"]
+# Migrations build SQL only from constants in the file.
+"*/migrations/*" = ["E501", "S608"]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "tests.settings"
+testpaths = ["tests"]
+addopts = "-q"

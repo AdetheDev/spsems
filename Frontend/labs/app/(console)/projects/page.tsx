@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import ui from "@/components/console/console.module.css";
 import { PageHeader } from "@/components/console/PageHeader";
 import { ProjectsTable } from "@/components/console/ProjectsTable";
-import { projects } from "@/lib/sample-data";
+import { getProjects } from "@/lib/data";
 
 export const metadata: Metadata = {
   title: "Projects — Legend Labs",
@@ -21,7 +22,13 @@ export default function ProjectsPage() {
           </button>
         }
       />
-      <ProjectsTable projects={projects} />
+      <Suspense fallback={null}>
+        <Projects />
+      </Suspense>
     </div>
   );
+}
+
+async function Projects() {
+  return <ProjectsTable projects={await getProjects()} />;
 }

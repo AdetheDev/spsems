@@ -1,11 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type MouseEvent } from "react";
+import { api } from "@/lib/api/client";
 import styles from "./NoAccessCard.module.css";
 
 export function NoAccessCard({ email }: { email: string }) {
   const [requested, setRequested] = useState(false);
+
+  async function signOut(event: MouseEvent<HTMLAnchorElement>) {
+    event.preventDefault();
+    await api("/auth/sign-out", { method: "POST" }).catch(() => {});
+    // Full page load on purpose: drops anything cached for the old session.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign("/sign-in");
+  }
 
   return (
     <section className={styles.card} aria-labelledby="no-access-title">
@@ -35,8 +44,7 @@ export function NoAccessCard({ email }: { email: string }) {
         >
           {requested ? "Request sent" : "Request access"}
         </button>
-        {/* TODO: end the session server-side once auth exists. */}
-        <Link href="/sign-in" className={styles.secondary}>
+        <Link href="/sign-in" className={styles.secondary} onClick={signOut}>
           Sign out
         </Link>
       </div>

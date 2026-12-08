@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { api, pageAfterAuth, type AuthNext } from "@/lib/api/client";
 import styles from "./AuthForm.module.css";
 import { BackLink } from "./AuthFormParts";
 import { OtpInput } from "./OtpInput";
@@ -11,19 +11,25 @@ import own from "./VerifyForm.module.css";
 const CODE_LENGTH = 6;
 
 export function VerifyForm() {
-  const router = useRouter();
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (code.length !== CODE_LENGTH) {
       setError(`Enter all ${CODE_LENGTH} digits from your authenticator app.`);
       return;
     }
     setError(null);
-    // TODO: verify the code against the auth API once the Legend Labs backend endpoint exists.
-    router.push("/overview");
+    setLoading(true);
+    try {
+      const { next } = await api<{ next: AuthNext }>("/auth/verify", { body: { code } });
+      window.location.assign(pageAfterAuth(next, "/overview"));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't check that code. Try again.");
+      setLoading(false);
+    }
   }
 
   return (
@@ -62,8 +68,8 @@ export function VerifyForm() {
         )}
       </div>
 
-      <button type="submit" className={styles.submit}>
-        Verify and sign in
+      <button type="submit" className={styles.submit} disabled={loading}>
+        {loading ? "Verifying…" : "Verify and sign in"}
       </button>
 
       <div className={own.help}>

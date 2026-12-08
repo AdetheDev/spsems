@@ -3,22 +3,34 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { accessRequests, currentUser } from "@/lib/sample-data";
+import type { MouseEvent } from "react";
+import { api } from "@/lib/api/client";
+import type { CurrentUser } from "@/lib/types";
 import styles from "./ConsoleNav.module.css";
 
-// Only /overview exists so far; the other routes are placeholders for upcoming screens.
 const ITEMS = [
   { href: "/overview", label: "Overview" },
   { href: "/projects", label: "Projects" },
   { href: "/environments", label: "Environments" },
   { href: "/team", label: "Team and access" },
-  { href: "/access-requests", label: "Access requests", count: accessRequests.length },
+  { href: "/access-requests", label: "Access requests", countsRequests: true },
   { href: "/audit-log", label: "Audit log" },
   { href: "/settings", label: "Settings" },
 ];
 
-export function ConsoleNav() {
+type Props = { user: CurrentUser | null; pending: number };
+
+export function ConsoleNav({ user, pending }: Props) {
   const pathname = usePathname();
+
+  async function signOut(event: MouseEvent<HTMLAnchorElement>) {
+    event.preventDefault();
+    // Ends the session on the server too; go to sign-in whatever happens.
+    await api("/auth/sign-out", { method: "POST" }).catch(() => {});
+    // Full page load on purpose: drops anything cached for the old session.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign("/sign-in");
+  }
 
   return (
     <nav className={styles.nav} aria-label="Console">
@@ -29,6 +41,7 @@ export function ConsoleNav() {
 
       <ul className={styles.menu}>
         {ITEMS.map((item) => {
+          const count = item.countsRequests ? pending : 0;
           const current = pathname === item.href || pathname.startsWith(`${item.href}/`);
           return (
             <li key={item.href}>
@@ -41,9 +54,9 @@ export function ConsoleNav() {
                   <Image src="/icons/nav-current.svg" alt="" width={6} height={6} />
                 ) : null}
                 <span className={styles.label}>{item.label}</span>
-                {item.count ? (
-                  <span className={styles.count} aria-label={`${item.count} pending`}>
-                    {item.count}
+                {count ? (
+                  <span className={styles.count} aria-label={`${count} pending`}>
+                    {count}
                   </span>
                 ) : null}
               </Link>
@@ -54,14 +67,13 @@ export function ConsoleNav() {
 
       <div className={styles.user}>
         <span className={styles.avatar} aria-hidden="true">
-          {currentUser.initials}
+          {user?.initials ?? ""}
         </span>
         <span className={styles.who}>
-          <span className={styles.name}>{currentUser.name}</span>
-          <span className={styles.role}>{currentUser.role}</span>
+          <span className={styles.name}>{user?.name ?? ""}</span>
+          <span className={styles.role}>{user?.role ?? ""}</span>
         </span>
-        {/* TODO: end the session server-side once auth exists. */}
-        <Link href="/sign-in" className={styles.signOut}>
+        <Link href="/sign-in" className={styles.signOut} onClick={signOut}>
           Sign out
         </Link>
       </div>

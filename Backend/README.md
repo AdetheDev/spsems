@@ -1,0 +1,120 @@
+# SPSEMS backend
+
+One API for both frontends: the **SPSEMS console** (`Frontend/console`) and the **Legend Labs
+console** (`Frontend/labs`). Supabase provides the accounts, two-step sign-in and the Postgres
+database.
+
+- **Stack:** Python 3.12+, Django 6.1 (plain JSON views, no DRF), psycopg 3, Pydantic for request
+  bodies, httpx for Supabase Auth, PyJWT for token checks.
+- **Routes:** `/console/auth/*` and `/console/*` for the SPSEMS console; `/labs/auth/*` and `/labs/*`
+  for Labs. `GET /health` for uptime checks.
+
+## Layout
+
+```
+config/       settings, root URLs, WSGI entry point
+core/         shared: sessions, Supabase Auth client, auth views, rate limits, middleware
+console/      SPSEMS console models, views, URLs
+labs/         Legend Labs models, views, URLs
+*/migrations  the database schema (core/migrations/0002_lockdown.py holds RLS, grants, triggers)
+supabase/     seed.example.sql, first-run data
+tests/        pytest suite (real Postgres, faked Supabase Auth)
+```
+
+## How it fits together
+
+```
+browser ──/api/*──▶ Next.js app (rewrite, same origin) ──▶ backend :4000 ──▶ Supabase Auth
+                                                                    └──────▶ Supabase Postgres
+```
+
+- **Sessions.** Supabase issues the tokens and the backend keeps them in `httpOnly`,
+  `SameSite=Strict` cookies (`__Host-` prefixed in production). Page scripts never see a token.
+  Each sign-in also gets a row in `app_sessions`, so sign-out and the 30-minute idle rule
+  take effect immediately rather than when the token expires.
+- **Two-step sign-in.** Authenticator apps (TOTP) through Supabase MFA. Console accounts always
+  need it. Labs accounts need it once they have turned it on. Recovery codes are generated here,
+  stored as HMACs, and each works once: using one removes the lost authenticator so the person
+  can set up a new one.
+- **Database access.** Only the backend touches the tables, through the Django ORM (parameterised
+  queries). Row level security is on for every table with no policies, and the
+  `anon`/`authenticated` roles have no grants, so the public Supabase API can't read any of it.
+  Audit logs are append-only, enforced by triggers. Supabase's own `auth.users` and
+  `auth.mfa_factors` are read through unmanaged models and never migrated or written by Django.
+- **CSRF and CORS.** State-changing requests must carry the app's own `Origin`, cookies are
+  `SameSite=Strict`, and bodies must be JSON (64 KB max). CORS is off: browsers only reach the API
+  through their own app's origin. This replaces Django's cookie-based CSRF middleware.
+- **Abuse limits.** Sign-in, code entry and password-reset requests are rate-limited per IP and
+  per account, using Django's cache.
+- **Errors.** Every error is JSON, `{"error": {"code", "message"}}`, with a stable `code` the
+  frontends switch on. Unexpected errors return a bare 500 and log only the exception type, never
+  request bodies or tokens.
+
+## Setup
+
+1. **Install** (from `Backend/`):
+   ```
+   python -m venv .venv
+   .venv\Scripts\activate          # Windows; on macOS/Linux: source .venv/bin/activate
+   pip install -r requirements-dev.txt
+   ```
+2. **Environment:** copy `.env.example` to `.env` and fill it in. Generate `DJANGO_SECRET_KEY` and
+   `RECOVERY_CODE_PEPPER` with the commands in that file. The service-role key, database URL and
+   pepper are secrets: never commit them, and never put them in a frontend. The app refuses to
+   start if any required value is missing.
+3. **Database:** `python manage.py migrate` creates the tables in your Supabase database, then run
+   a filled-in copy of `supabase/seed.example.sql` in the Supabase SQL editor.
+4. **Supabase Auth settings** (dashboard → Authentication):
+   - *Multi-Factor:* enable TOTP (authenticator app).
+   - *URL configuration → Redirect URLs:* add `http://localhost:3000/reset-password` and
+     `http://localhost:3001/reset-password` (plus the production URLs).
+   - *Email templates:* the frontends read the token from the link, so point the links at them:
+     - Reset password: `{{ .RedirectTo }}?type=recovery&token={{ .TokenHash }}&email={{ .Email }}`
+     - Invite user: `{{ .RedirectTo }}?type=invite&token={{ .TokenHash }}&email={{ .Email }}`
+   - *Sessions:* an access-token lifetime of 10–15 minutes is a good fit for admin consoles.
+   - *Passwords:* set the minimum length to 12 to match the forms.
+   - *JWT signing keys:* asymmetric signing keys are checked against the project's public JWKS.
+     Only a project still on the legacy shared secret needs `SUPABASE_JWT_SECRET`.
+5. **Run:** `python manage.py runserver 4000`. Then in `Frontend/labs` run `npm run dev` (port 3000)
+   and in `Frontend/console` run `npm run dev` (port 3001). Each app reads `BACKEND_URL` (default
+   `http://localhost:4000`).
+
+## Checks
+
+The tests run against a real Postgres, with Supabase's `auth` schema stubbed and Supabase Auth
+faked. They never touch the database in `.env`. Point `TEST_DATABASE_URL` at any local Postgres
+the tests may create a `test_*` database on (default `postgresql://postgres@127.0.0.1:55432/spsems`).
+
+```
+ruff check .
+ruff format --check .
+pytest
+python manage.py makemigrations --check --dry-run
+```
+
+## Changing the schema
+
+Edit the models, run `python manage.py makemigrations`, and commit the new migration. Every new
+table must be added to the RLS/revoke list: add a migration like `core/0002_lockdown.py` for it.
+`tests/test_schema.py` fails if any table is left open.
+
+## Not built yet
+
+These wait for their screens:
+
+- SPSEMS console: overview, institutions, setup codes, inviting teammates, console access
+  requests, and emailing support replies to project offices.
+- Labs: new project, add person, reminders to turn on two-step sign-in, and recording deploys.
+- Both: the two-step setup screen. The API exists (`POST /{app}/auth/two-step/enroll` and
+  `/enroll/verify`), and sign-in sends people to `/two-step/setup` when they need it.
+
+## Production notes
+
+- Set `DJANGO_ENV=production` (Secure `__Host-` cookies, HSTS) and serve everything over HTTPS.
+  Set `ALLOWED_HOSTS` to the backend's hostname.
+- Run with a WSGI server, e.g. `gunicorn config.wsgi --workers 3 --bind 0.0.0.0:4000` (Linux).
+  `python manage.py check --deploy` should report nothing but the optional HSTS preload.
+- Keep the backend off the public internet. Only the Next.js servers need to reach it. With
+  that in place, set `TRUST_PROXY=true`.
+- Rate-limit counters live in local memory, so they are per process. With more than one worker or
+  instance, switch `CACHES` to a shared store such as Redis.

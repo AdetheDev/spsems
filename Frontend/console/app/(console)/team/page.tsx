@@ -1,19 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { roleDescriptions, teamMembers } from "@/components/team/sample-members";
+import { Suspense } from "react";
 import styles from "@/components/team/Team.module.css";
+import { getTeam } from "@/lib/data";
+import { roleDescriptions } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Team — SPSEMS Console" };
 
 export default function TeamPage() {
-  // TODO: load the team from the API.
   return (
     <div className={styles.page}>
       <header className={styles.header}>
         <div className={styles.title}>
           <div className={styles.titleRow}>
             <h1>Team</h1>
-            <span className={styles.pill}>Sample data</span>
           </div>
           <p className={styles.subtitle}>People who can sign in to the SPSEMS console.</p>
         </div>
@@ -40,16 +40,9 @@ export default function TeamPage() {
               </tr>
             </thead>
             <tbody>
-              {teamMembers.map((m) => (
-                <tr key={m.id}>
-                  <th scope="row" className={styles.name}>
-                    {m.isYou ? `${m.name} (you)` : m.name}
-                  </th>
-                  <td>{m.role}</td>
-                  <td className={m.twoStepOn ? styles.on : styles.off}>{m.twoStepOn ? "On" : "Off"}</td>
-                  <td className={styles.muted}>{m.lastActive}</td>
-                </tr>
-              ))}
+              <Suspense fallback={null}>
+                <Members />
+              </Suspense>
             </tbody>
           </table>
         </div>
@@ -68,4 +61,18 @@ export default function TeamPage() {
       </div>
     </div>
   );
+}
+
+async function Members() {
+  const members = await getTeam();
+  return members.map((m) => (
+    <tr key={m.id}>
+      <th scope="row" className={styles.name}>
+        {m.isYou ? `${m.name} (you)` : m.name}
+      </th>
+      <td>{m.role}</td>
+      <td className={m.twoStepOn ? styles.on : styles.off}>{m.twoStepOn ? "On" : "Off"}</td>
+      <td className={styles.muted}>{m.lastActive}</td>
+    </tr>
+  ));
 }

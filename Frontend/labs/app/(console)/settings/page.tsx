@@ -1,11 +1,23 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { SettingsForm } from "@/components/console/SettingsForm";
-import { consoleSettings } from "@/lib/sample-data";
+import { OwnersOnly } from "@/components/console/OwnersOnly";
+import { getSettings } from "@/lib/data";
 
 export const metadata: Metadata = {
   title: "Settings — Legend Labs",
 };
 
 export default function SettingsPage() {
-  return <SettingsForm initial={consoleSettings} />;
+  return (
+    <Suspense fallback={null}>
+      <Settings />
+    </Suspense>
+  );
+}
+
+async function Settings() {
+  const settings = await getSettings();
+  if (!settings) return <OwnersOnly title="Settings" />;
+  return <SettingsForm initial={settings} />;
 }

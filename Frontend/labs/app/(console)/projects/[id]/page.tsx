@@ -1,29 +1,18 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import ui from "@/components/console/console.module.css";
 import { EnvironmentList } from "@/components/console/EnvironmentList";
 import { PageHeader } from "@/components/console/PageHeader";
-import { getProject, members, projects, type Project, type Role } from "@/lib/sample-data";
+import { getProject } from "@/lib/data";
+import type { Role } from "@/lib/types";
 import styles from "./page.module.css";
 
-export function generateStaticParams() {
-  return projects.map((p) => ({ id: p.id }));
-}
-
-export async function generateMetadata({ params }: PageProps<"/projects/[id]">): Promise<Metadata> {
-  const project = getProject((await params).id);
-  return { title: `${project?.name ?? "Project"} — Legend Labs` };
-}
+export const metadata: Metadata = { title: "Project — Legend Labs" };
 
 export default function ProjectPage({ params }: PageProps<"/projects/[id]">) {
   return (
     <Suspense fallback={null}>
-      {params.then(({ id }) => {
-        const project = getProject(id);
-        if (!project) notFound();
-        return <ProjectDetail project={project} />;
-      })}
+      {params.then(async ({ id }) => <ProjectDetail project={await getProject(id)} />)}
     </Suspense>
   );
 }
@@ -42,11 +31,8 @@ function describeRoles(roles: Role[]) {
   return parts.charAt(0).toUpperCase() + parts.slice(1);
 }
 
-function ProjectDetail({ project }: { project: Project }) {
-  const people = project.people.flatMap(({ memberId, reach }) => {
-    const member = members.find((m) => m.id === memberId);
-    return member ? [{ ...member, reach }] : [];
-  });
+function ProjectDetail({ project }: { project: Awaited<ReturnType<typeof getProject>> }) {
+  const people = project.people;
   const healthy = project.environments.filter((e) => e.healthy).length;
   const allHealthy = healthy === project.environments.length;
 

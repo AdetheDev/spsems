@@ -1,0 +1,94 @@
+"""Team membership, two-step status and audit entries, shared by both apps."""
+
+from dataclasses import dataclass
+from datetime import timedelta
+
+from django.db.models import Exists, OuterRef, Q
+from django.utils import timezone
+
+from .models import AuthUser, MfaFactor
+
+
+@dataclass(frozen=True)
+class Member:
+    user_id: str
+    name: str
+    role: str
+
+
+def _member_model(app: str):
+    if app == "console":
+        from console.models import ConsoleMember
+
+        return ConsoleMember
+    from labs.models import LabsMember
+
+    return LabsMember
+
+
+def find_member(app: str, user_id: str) -> Member | None:
+    """The person's membership in this app's team, or None."""
+    row = _member_model(app).objects.filter(user_id=user_id).values("name", "role").first()
+    return Member(str(user_id), row["name"], row["role"]) if row else None
+
+
+def touch_member(app: str, user_id: str) -> None:
+    """Marks the member active now. Throttled to once a minute to keep writes down."""
+    now = timezone.now()
+    _member_model(app).objects.filter(user_id=user_id).filter(
+        Q(last_active_at__isnull=True) | Q(last_active_at__lt=now - timedelta(minutes=1))
+    ).update(last_active_at=now)
+
+
+def totp_factor_ids(user_id: str, status: str = "verified") -> list[str]:
+    """Authenticator-app factors, read straight from Supabase's auth schema."""
+    return [
+        str(f)
+        for f in MfaFactor.objects.filter(user_id=user_id, factor_type="totp", status=status).values_list(
+            "id", flat=True
+        )
+    ]
+
+
+def two_step_on(user_field: str = "user_id") -> Exists:
+    """Annotation: does this row's user have a verified authenticator?"""
+    return Exists(
+        MfaFactor.objects.filter(user_id=OuterRef(user_field), factor_type="totp", status="verified")
+    )
+
+
+def display_name(user_id: str, email: str) -> str:
+    """A name for someone who may not be a member yet: their invite name, else their email."""
+    meta = AuthUser.objects.filter(id=user_id).values_list("raw_user_meta_data", flat=True).first() or {}
+    name = str(meta.get("full_name") or "").strip()
+    return (name or email)[:120]
+
+
+def initials(name: str) -> str:
+    return "".join(w[0].upper() for w in name.split()[:2]) or "?"
+
+
+def audit(
+    app: str, member: Member | None, action: str, *, subject: str | None = None, institution_id=None
+) -> None:
+    """Appends to the app's audit log. Entries can't be edited or deleted afterwards."""
+    if member is None:
+        return
+    if app == "console":
+        from console.models import ConsoleAuditEntry
+
+        ConsoleAuditEntry.objects.create(
+            actor_id=member.user_id,
+            actor_name=member.name,
+            action=action,
+            subject=subject,
+            institution_id=institution_id,
+        )
+    else:
+        from labs.models import LabsAuditEntry
+
+        LabsAuditEntry.objects.create(actor_id=member.user_id, actor_name=member.name, action=action)
+
+
+def audit_sign_in(app: str, member: Member) -> None:
+    audit(app, member, "Signed in to the console" if app == "console" else "Signed in")

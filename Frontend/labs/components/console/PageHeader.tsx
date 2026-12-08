@@ -10,13 +10,13 @@ type Props = {
   subtitle: string;
   /** Parent pages shown above the title; the current page (title) is added at the end. */
   breadcrumb?: Crumb[];
-  /** Shows the "Sample data" pill while pages run on lib/sample-data. */
+  /** Shows a "Sample data" pill, for a page that isn't on live data yet. */
   sample?: boolean;
   /** Action buttons on the right, e.g. "New project". */
   actions?: ReactNode;
 };
 
-export function PageHeader({ title, subtitle, breadcrumb, sample = true, actions }: Props) {
+export function PageHeader({ title, subtitle, breadcrumb, sample = false, actions }: Props) {
   return (
     <header className={styles.header}>
       <div className={styles.titleBlock}>

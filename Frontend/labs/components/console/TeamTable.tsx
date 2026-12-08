@@ -1,4 +1,4 @@
-import type { Member } from "@/lib/sample-data";
+import type { Member } from "@/lib/types";
 import ui from "./console.module.css";
 
 /** Name / Role / Two-step sign-in / Last active table, used on Overview and Team and access. */

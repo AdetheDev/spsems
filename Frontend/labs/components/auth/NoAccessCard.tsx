@@ -2,24 +2,42 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type MouseEvent } from "react";
+import { api } from "@/lib/api/client";
 import styles from "./AuthForm.module.css";
 import own from "./NoAccessCard.module.css";
 import { StatusCard, statusStyles } from "./StatusCard";
 
-// TODO: load the real list of console roles from the backend once it exists.
+// The roles someone can ask for. Owners are only ever made by another owner.
 const ROLES = [
   { value: "developer", label: "Developer: projects and staging" },
-  { value: "viewer", label: "Viewer: read-only" },
   { value: "admin", label: "Admin: production and team" },
 ];
 
 export function NoAccessCard({ email }: { email?: string }) {
   const [role, setRole] = useState(ROLES[0].value);
+  const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
+  const [sending, setSending] = useState(false);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    // TODO: send the access request (`role`) to the backend once the endpoint exists.
+    setSending(true);
+    try {
+      await api("/access-requests", { body: { role } });
+      setStatus({ ok: true, text: "Request sent. An owner will review it." });
+    } catch (err) {
+      setStatus({ ok: false, text: err instanceof Error ? err.message : "Couldn't send the request." });
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function signOut(event: MouseEvent<HTMLAnchorElement>) {
+    event.preventDefault();
+    await api("/auth/sign-out", { method: "POST" }).catch(() => {});
+    // Full page load on purpose: drops anything cached for the old session.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign("/sign-in");
   }
 
   return (
@@ -56,14 +74,18 @@ export function NoAccessCard({ email }: { email?: string }) {
         </div>
 
         <div className={statusStyles.actions}>
-          <button type="submit" className={`${styles.submit} ${own.primary}`}>
+          <button type="submit" className={`${styles.submit} ${own.primary}`} disabled={sending || status?.ok}>
             Request access
           </button>
-          {/* TODO: end the session server-side once auth exists; for now this just returns to sign-in. */}
-          <Link href="/sign-in" className={own.secondary}>
+          <Link href="/sign-in" className={own.secondary} onClick={signOut}>
             Sign out
           </Link>
         </div>
+        {status ? (
+          <p className={status.ok ? statusStyles.body : styles.error} role={status.ok ? "status" : "alert"}>
+            {status.text}
+          </p>
+        ) : null}
       </form>
     </StatusCard>
   );

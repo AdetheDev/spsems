@@ -1,27 +1,34 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { api, pageAfterAuth, type AuthNext } from "@/lib/api/client";
 import styles from "./AuthForm.module.css";
 import { Notice } from "./AuthFormParts";
 import { PasswordInput } from "./PasswordInput";
 
 export function SignInForm() {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!email.trim() || !password) {
       setError("Enter your work email and password to continue.");
       return;
     }
     setError(null);
-    // TODO: call the auth API once the Legend Labs backend endpoint exists.
-    router.push("/verify");
+    setLoading(true);
+    try {
+      const { next } = await api<{ next: AuthNext }>("/auth/sign-in", { body: { email: email.trim(), password } });
+      // A full navigation, so every page renders with the new session.
+      window.location.assign(pageAfterAuth(next, "/overview"));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't sign you in. Try again.");
+      setLoading(false);
+    }
   }
 
   return (
@@ -76,8 +83,8 @@ export function SignInForm() {
         />
       </div>
 
-      <button type="submit" className={styles.submit}>
-        Continue
+      <button type="submit" className={styles.submit} disabled={loading}>
+        {loading ? "Signing in…" : "Continue"}
       </button>
 
       <Notice>For the Legend Labs team only. Every sign-in and change is logged.</Notice>
