@@ -1,0 +1,24 @@
+// Cloudflare Worker for the labs app, built with OpenNext (npm run deploy).
+// Set BACKEND_URL in the Cloudflare dashboard: as a build variable (the /api rewrite is
+// fixed at build time) and as a runtime variable (server rendering and proxy.ts read it).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "spsems-labs",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "services": [
+    {
+      // Lets the worker call itself (used by OpenNext for caching).
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "spsems-labs"
+    }
+  ],
+  // Keep variables set in the dashboard (BACKEND_URL) when deploying from here.
+  "keep_vars": true,
+  "observability": { "enabled": true }
+}
