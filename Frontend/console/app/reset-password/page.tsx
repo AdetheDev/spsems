@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { AuthPanel } from "@/components/auth/AuthPanel";
-import { ResetLinkBroken, ResetPasswordForm } from "@/components/auth/ResetPasswordForm";
+import { ResetFromLink } from "@/components/auth/ResetFromLink";
+import { ResetPasswordForm } from "@/components/auth/ResetPasswordForm";
 import styles from "@/components/auth/auth.module.css";
 
 export const metadata: Metadata = { title: "Set a new password — SPSEMS Console" };
@@ -9,6 +10,7 @@ export const metadata: Metadata = { title: "Set a new password — SPSEMS Consol
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value) ?? "";
 
 // The emailed link looks like /reset-password?type=recovery&token=…&email=… (or type=invite).
+// Supabase's default emails put a session after the # instead; ResetFromLink handles those.
 // The email is only shown, never trusted: the backend works out the account from the token.
 export default function ResetPasswordPage({ searchParams }: PageProps<"/reset-password">) {
   return (
@@ -23,7 +25,7 @@ export default function ResetPasswordPage({ searchParams }: PageProps<"/reset-pa
             return token ? (
               <ResetPasswordForm token={token} email={first(params.email)} type={first(params.type) === "invite" ? "invite" : "recovery"} />
             ) : (
-              <ResetLinkBroken />
+              <ResetFromLink />
             );
           })}
         </Suspense>

@@ -9,7 +9,7 @@ import styles from "./auth.module.css";
 
 const MIN_LENGTH = 12;
 
-type Props = { token: string; email: string; type?: "recovery" | "invite" };
+type Props = { token: string; email: string; type?: "recovery" | "invite" | "session" };
 
 export function ResetPasswordForm({ token, email, type = "recovery" }: Props) {
   const [password, setPassword] = useState("");
@@ -106,16 +106,20 @@ export function ResetPasswordForm({ token, email, type = "recovery" }: Props) {
   );
 }
 
-/** Shown when the page is opened without a reset token, e.g. a cut-off link. */
-export function ResetLinkBroken() {
+/** Shown when the page is opened with an expired link, or without a token, e.g. a cut-off link. */
+export function ResetLinkBroken({ expired = false }: { expired?: boolean }) {
   return (
     <div className={`${styles.form} ${styles.formTight}`}>
       <div className={styles.heading}>
         <h1>This link doesn&apos;t work</h1>
-        <p>The reset link is incomplete. Ask for a new one and use the link in that email.</p>
+        <p>
+          {expired
+            ? "It has expired or was already used. Ask for a new one and open it soon."
+            : "The link is incomplete. Ask for a new one and use the link in that email."}
+        </p>
       </div>
       <Link href="/forgot-password" className={styles.submit}>
-        Send a new reset link
+        Send a new link
       </Link>
     </div>
   );

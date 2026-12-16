@@ -74,8 +74,9 @@ class EmailBody(BaseModel):
 
 
 class ResetBody(BaseModel):
-    token: Annotated[str, StringConstraints(min_length=8, max_length=512)]
-    type: Literal["recovery", "invite"] = "recovery"
+    # A one-time token hash, or for "session" the access token Supabase's default email link ends in.
+    token: Annotated[str, StringConstraints(min_length=8, max_length=4096)]
+    type: Literal["recovery", "invite", "session"] = "recovery"
     password: Annotated[str, AfterValidator(_password)] = Field(...)
 
 

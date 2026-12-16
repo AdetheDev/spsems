@@ -19,6 +19,9 @@ from django.conf import settings
 # future" by a clock running slightly ahead is refused and sign-in fails.
 CLOCK_LEEWAY = 10
 
+# How long after opening an emailed link its session may still set a password.
+LINK_SESSION_SECONDS = 60 * 60
+
 
 @dataclass(frozen=True)
 class Tokens:
@@ -213,19 +216,49 @@ class SupabaseAuth:
     def set_password_with_link(
         self, token_hash: str, link_type: str, password: str
     ) -> tuple[ResetStatus, str | None]:
-        status, session = self._call("POST", "/verify", body={"type": link_type, "token_hash": token_hash})
-        if status != 200 or "access_token" not in session:
-            return "invalid_link", None
-        access = session["access_token"]
+        if link_type == "session":
+            # Supabase already checked the link and sent the browser back with a session.
+            claims = self.verify_access_token(token_hash).claims
+            if claims is None or not self._from_emailed_link(token_hash):
+                return "invalid_link", None
+            access, user_id = token_hash, claims.user_id
+        else:
+            status, session = self._call(
+                "POST", "/verify", body={"type": link_type, "token_hash": token_hash}
+            )
+            if status != 200 or "access_token" not in session:
+                return "invalid_link", None
+            access, user_id = session["access_token"], session["user"]["id"]
         status, data = self._call("PUT", "/user", body={"password": password}, token=access)
         if status != 200:
             code = self._error_code(data)
             if code in ("same_password", "weak_password"):
                 return code, None  # type: ignore[return-value]
+            if code in ("session_not_found", "session_expired", "bad_jwt"):
+                return "invalid_link", None
             raise SupabaseError(f"password update failed: {code}")
         # "Saving it signs you out on every other device."
         self.sign_out(access, "global")
-        return "ok", session["user"]["id"]
+        return "ok", user_id
+
+    @staticmethod
+    def _from_emailed_link(token: str) -> bool:
+        """
+        True for a session that began, recently, with an emailed link. An ordinary sign-in's token
+        is refused, so one that leaked couldn't be used to change the password. Call it only with
+        a token that has already been verified.
+        """
+        methods = jwt.decode(token, options={"verify_signature": False}).get("amr")
+        if not isinstance(methods, list) or not methods:
+            return False
+        oldest = time.time() - LINK_SESSION_SECONDS
+        return all(
+            isinstance(m, dict)
+            and m.get("method") in ("otp", "recovery", "invite", "magiclink")
+            and isinstance(m.get("timestamp"), int)
+            and m["timestamp"] >= oldest
+            for m in methods
+        )
 
     def invite(self, email: str, name: str, redirect_to: str) -> str | None:
         status, data = self._call(

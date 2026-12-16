@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { api } from "@/lib/api/client";
 import styles from "./AuthForm.module.css";
@@ -14,8 +15,8 @@ type Props = {
   email?: string;
   /** One-time token from the reset link. */
   token?: string;
-  /** "invite" when the link came from an invite email: the person is setting a first password. */
-  type?: "recovery" | "invite";
+  /** "invite" when it came from an invite email; "session" for Supabase's default links. */
+  type?: "recovery" | "invite" | "session";
 };
 
 export function ResetPasswordForm({ email, token, type = "recovery" }: Props) {
@@ -123,6 +124,25 @@ export function ResetPasswordForm({ email, token, type = "recovery" }: Props) {
         Save new password
       </button>
     </form>
+  );
+}
+
+/** Shown when the page is opened with an expired link, or without a token, e.g. a cut-off link. */
+export function ResetLinkBroken({ expired = false }: { expired?: boolean }) {
+  return (
+    <div className={`${styles.form} ${styles.formTight}`}>
+      <div className={styles.heading}>
+        <h1 className={styles.title}>This link doesn&apos;t work</h1>
+        <p className={styles.subtitle}>
+          {expired
+            ? "It has expired or was already used. Ask for a new one and open it soon."
+            : "The link is incomplete. Ask for a new one and use the link in that email."}
+        </p>
+      </div>
+      <Link href="/forgot-password" className={styles.submit}>
+        Send a new link
+      </Link>
+    </div>
   );
 }
 
