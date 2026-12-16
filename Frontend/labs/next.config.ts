@@ -1,7 +1,5 @@
 import type { NextConfig } from "next";
-
-/** The shared backend (../../Backend). Server-side only: the browser never sees this URL. */
-const backendUrl = process.env.BACKEND_URL ?? "http://localhost:4000";
+import { backendUrl } from "./lib/backend-url";
 
 const nextConfig: NextConfig = {
   cacheComponents: true,

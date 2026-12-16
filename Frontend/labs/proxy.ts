@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { backendUrl } from "./lib/backend-url";
 
 const APP = "labs";
-const backendUrl = process.env.BACKEND_URL ?? "http://localhost:4000";
 const ACCESS = [`${APP}_at`, `__Host-${APP}-at`];
 const REFRESH = [`${APP}_rt`, `__Host-${APP}-rt`];
 

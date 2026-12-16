@@ -1,8 +1,8 @@
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
+import { backendUrl } from "../backend-url";
 
 const APP = "labs";
-const backendUrl = process.env.BACKEND_URL ?? "http://localhost:4000";
 
 /**
  * Reads from the backend during a server render, passing the visitor's session cookies along.
