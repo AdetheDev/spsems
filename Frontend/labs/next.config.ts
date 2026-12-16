@@ -4,8 +4,8 @@ import type { NextConfig } from "next";
 const backendUrl = process.env.BACKEND_URL ?? "http://localhost:4000";
 
 const nextConfig: NextConfig = {
-  // Cache Components are off: every page is per-user (it reads the session cookies), so there is
-  // nothing to cache, and OpenNext on Cloudflare doesn't support them yet (pages hang).
+  cacheComponents: true,
+  partialPrefetching: true,
   turbopack: {
     root: __dirname,
   },

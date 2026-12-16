@@ -45,7 +45,7 @@ browser ──/api/*──▶ Next.js app (rewrite, same origin) ──▶ backe
   `SameSite=Strict`, and bodies must be JSON (64 KB max). CORS is off: browsers only reach the API
   through their own app's origin. This replaces Django's cookie-based CSRF middleware.
 - **Abuse limits.** Sign-in, code entry and password-reset requests are rate-limited per IP and
-  per account, using Django's cache.
+  per account. The counters live in Postgres (`rate_limits`, hashed keys), shared by every instance.
 - **Errors.** Every error is JSON, `{"error": {"code", "message"}}`, with a stable `code` the
   frontends switch on. Unexpected errors return a bare 500 and log only the exception type, never
   request bodies or tokens.
@@ -117,11 +117,13 @@ only if it was done in the first app. Each app keeps its own session, sign-out a
 
 ## Production notes
 
-- Set `DJANGO_ENV=production` (Secure `__Host-` cookies, HSTS) and serve everything over HTTPS.
-  Set `ALLOWED_HOSTS` to the backend's hostname.
-- Run with a WSGI server, e.g. `gunicorn config.wsgi --workers 3 --bind 0.0.0.0:4000` (Linux).
-  `python manage.py check --deploy` should report nothing but the optional HSTS preload.
-- Keep the backend off the public internet. Only the Next.js servers need to reach it. With
-  that in place, set `TRUST_PROXY=true`.
-- Rate-limit counters live in local memory, so they are per process. With more than one worker or
-  instance, switch `CACHES` to a shared store such as Redis.
+- Hosting on Vercel is covered in `../DEPLOY.md`. Production mode (Secure `__Host-` cookies, HSTS)
+  is always on there; on any other host set `DJANGO_ENV=production`.
+- Set `ALLOWED_HOSTS` to the backend's hostname. `python manage.py check --deploy` should report
+  nothing but the optional HSTS preload.
+- The backend has a public URL on Vercel. Changes need the right `Origin`, and everything but
+  sign-in needs a session.
+- Set `TRUST_PROXY=true` only where `X-Forwarded-For` can't be forged: on Vercel, or when only a
+  proxy you run can reach the backend.
+- Packages are listed in both `pyproject.toml` (used by Vercel) and `requirements.txt` (used by
+  pip). Change both together.

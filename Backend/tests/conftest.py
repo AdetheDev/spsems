@@ -4,7 +4,6 @@ stubbed with just the columns the backend reads, and Supabase Auth itself is fak
 """
 
 import pytest
-from django.core.cache import cache
 from django.db.models.signals import pre_migrate
 
 STUB_AUTH = """
@@ -43,7 +42,6 @@ def _reset():
 
     from .fakes import FakeAuth
 
-    cache.clear()
     fake = FakeAuth()
     set_gateway(fake)
     yield fake

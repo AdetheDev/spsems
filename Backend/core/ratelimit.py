@@ -1,21 +1,39 @@
-"""Fixed-window rate limits on Django's cache."""
+"""
+Fixed-window rate limits, counted in Postgres so every server instance shares them.
+"""
 
+import hashlib
 import math
 import time
+from datetime import UTC, datetime
 
 from django.conf import settings
-from django.core.cache import cache
+from django.db import connection
 from django.http import HttpRequest
 
 from .http import ApiError
+from .models import RateLimit
+
+# One statement, so simultaneous attempts can't slip past the limit.
+COUNT_ATTEMPT = """
+insert into rate_limits (key_hash, count, expires_at) values (%s, 1, %s)
+on conflict (key_hash) do update set count = rate_limits.count + 1
+returning count
+"""
 
 
 def hit(scope: str, key: str, limit: int, window_seconds: int) -> None:
     """Counts one attempt for `key` and raises 429 once the window's limit is passed."""
     window = int(time.time() // window_seconds)
-    cache_key = f"rl:{scope}:{window}:{key}"
-    cache.add(cache_key, 0, timeout=window_seconds + 5)
-    count = cache.incr(cache_key)
+    # Hashed, so the table holds no plain email or IP addresses.
+    key_hash = hashlib.sha256(f"{scope}:{window}:{key}".encode()).hexdigest()
+    expires_at = datetime.fromtimestamp((window + 1) * window_seconds, UTC)
+    with connection.cursor() as cur:
+        cur.execute(COUNT_ATTEMPT, [key_hash, expires_at])
+        count = cur.fetchone()[0]
+    if count == 1:
+        # A new window just started: clear out the finished ones.
+        RateLimit.objects.filter(expires_at__lt=datetime.now(UTC)).delete()
     if count > limit:
         seconds_left = window_seconds - (time.time() % window_seconds)
         minutes = max(1, math.ceil(seconds_left / 60))

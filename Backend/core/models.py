@@ -85,3 +85,14 @@ class Handoff(models.Model):
 
     class Meta:
         db_table = "auth_handoffs"
+
+
+class RateLimit(models.Model):
+    """Attempts counted in one rate-limit window (core/ratelimit.py). Expired rows are deleted."""
+
+    key_hash = models.TextField(primary_key=True)
+    count = models.IntegerField()
+    expires_at = models.DateTimeField(db_index=True)
+
+    class Meta:
+        db_table = "rate_limits"

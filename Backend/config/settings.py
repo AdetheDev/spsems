@@ -33,7 +33,10 @@ if _missing:
 if len(os.environ["RECOVERY_CODE_PEPPER"]) < 32:
     raise ImproperlyConfigured("RECOVERY_CODE_PEPPER must be at least 32 characters")
 
-PRODUCTION = os.environ.get("DJANGO_ENV", "development") == "production"
+# Vercel sets VERCEL=1. A deployment is always production, so a forgotten DJANGO_ENV can't turn off
+# Secure cookies.
+ON_VERCEL = os.environ.get("VERCEL") == "1"
+PRODUCTION = ON_VERCEL or os.environ.get("DJANGO_ENV", "development") == "production"
 DEBUG = not PRODUCTION and os.environ.get("DJANGO_DEBUG", "false") == "true"
 SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
 ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
@@ -59,11 +62,12 @@ TEMPLATES: list = []
 _db_host = urlparse(os.environ["DATABASE_URL"]).hostname or ""
 _local_db = _db_host in {"localhost", "127.0.0.1"}
 # Persistent connections suit long-lived workers (gunicorn). The dev server runs each request on a
-# new thread, and a kept connection outlives its thread, so there it would leak pooler slots.
+# new thread, and a kept connection outlives its thread, so there it would leak pooler slots. On
+# Vercel, idle instances are paused and would hold theirs open too.
 DATABASES = {
     "default": dj_database_url.parse(
         os.environ["DATABASE_URL"],
-        conn_max_age=60 if PRODUCTION else 0,
+        conn_max_age=60 if PRODUCTION and not ON_VERCEL else 0,
         conn_health_checks=True,
         ssl_require=not _local_db,
     )
@@ -78,10 +82,6 @@ USE_TZ = True
 TIME_ZONE = "UTC"
 APPEND_SLASH = False
 DATA_UPLOAD_MAX_MEMORY_SIZE = 64 * 1024
-
-# Rate-limit counters. Local memory is per process: use a shared cache (e.g. Redis) when
-# running more than one worker or instance.
-CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
 
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = "no-referrer"
@@ -112,7 +112,8 @@ APP_URLS = {
     "labs": os.environ["LABS_APP_URL"].rstrip("/"),
 }
 RECOVERY_CODE_PEPPER = os.environ["RECOVERY_CODE_PEPPER"]
-# True when only a proxy you control (the Next.js apps) can reach the backend.
+# True when X-Forwarded-For can be believed: on Vercel, which overwrites whatever the client sent, or
+# when only a proxy you control (the Next.js apps) can reach the backend.
 TRUST_PROXY = os.environ.get("TRUST_PROXY", "false") == "true"
 SECURE_COOKIES = PRODUCTION
 
