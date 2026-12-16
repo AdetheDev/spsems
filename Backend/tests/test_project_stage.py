@@ -1,5 +1,6 @@
 """The stage a project has reached, and what an invite says when the email can't go out."""
 
+import httpx
 import pytest
 
 from core import supabase
@@ -71,3 +72,21 @@ def test_invites_say_why_they_were_not_sent(monkeypatch, status, code, expected)
     with pytest.raises(ApiError) as refused:
         gateway.invite("a@example.com", "A", "https://x.example/reset-password")
     assert refused.value.code == expected
+
+
+@pytest.mark.parametrize("failure", [supabase.SupabaseError("answered 500"), httpx.ReadTimeout("slow")])
+def test_a_broken_email_server_is_named(monkeypatch, failure):
+    """A wrong SMTP password makes Supabase answer 500; that isn't a sign-in problem."""
+    gateway = supabase.SupabaseAuth()
+
+    def fail(*a, **k):
+        raise failure
+
+    monkeypatch.setattr(gateway, "_call", fail)
+    for send in (
+        lambda: gateway.invite("a@example.com", "A", "https://x.example/reset-password"),
+        lambda: gateway.send_password_reset("a@example.com", "https://x.example/reset-password"),
+    ):
+        with pytest.raises(ApiError) as refused:
+            send()
+        assert refused.value.code == "email_failed"

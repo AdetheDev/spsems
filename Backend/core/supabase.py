@@ -7,6 +7,8 @@ Talks to Supabase Auth's REST API directly (the same endpoints supabase-js uses)
 
 import logging
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Literal, Protocol
@@ -73,6 +75,20 @@ class AuthGateway(Protocol):
 
 class SupabaseError(Exception):
     """Supabase answered with something unexpected (5xx, or a 4xx we didn't plan for)."""
+
+
+@contextmanager
+def _email_errors(what: str) -> Iterator[None]:
+    """Supabase answers 5xx, or not in time, when its SMTP server refuses or can't be reached."""
+    try:
+        yield
+    except (SupabaseError, httpx.TimeoutException) as err:
+        log.error("%s email not sent: %s", what, err or type(err).__name__)
+        raise ApiError(
+            502,
+            "email_failed",
+            "The email couldn't be sent. Check the SMTP settings in Supabase, then try again.",
+        ) from err
 
 
 def _tokens(data: dict) -> Tokens:
@@ -212,9 +228,10 @@ class SupabaseAuth:
             raise SupabaseError(f"delete factor failed: {self._error_code(data)}")
 
     def send_password_reset(self, email: str, redirect_to: str) -> None:
-        status, data = self._call(
-            "POST", "/recover", params={"redirect_to": redirect_to}, body={"email": email}
-        )
+        with _email_errors("recover"):
+            status, data = self._call(
+                "POST", "/recover", params={"redirect_to": redirect_to}, body={"email": email}
+            )
         if status != 200:
             raise SupabaseError(f"recover failed: {self._error_code(data)}")
 
@@ -266,13 +283,14 @@ class SupabaseAuth:
         )
 
     def invite(self, email: str, name: str, redirect_to: str) -> str | None:
-        status, data = self._call(
-            "POST",
-            "/invite",
-            admin=True,
-            params={"redirect_to": redirect_to},
-            body={"email": email, "data": {"full_name": name}},
-        )
+        with _email_errors("invite"):
+            status, data = self._call(
+                "POST",
+                "/invite",
+                admin=True,
+                params={"redirect_to": redirect_to},
+                body={"email": email, "data": {"full_name": name}},
+            )
         if status == 200:
             return data["id"]
         if status == 422 or self._error_code(data) == "email_exists":
