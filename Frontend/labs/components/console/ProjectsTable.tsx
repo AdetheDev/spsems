@@ -3,12 +3,12 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import type { Project } from "@/lib/sample-data";
+import type { ProjectRow } from "@/lib/types";
 import ui from "./console.module.css";
 import styles from "./ProjectsTable.module.css";
 import { SearchBox } from "./SearchBox";
 
-export function ProjectsTable({ projects }: { projects: Project[] }) {
+export function ProjectsTable({ projects }: { projects: ProjectRow[] }) {
   const [query, setQuery] = useState("");
 
   const visible = useMemo(() => {
@@ -58,8 +58,8 @@ export function ProjectsTable({ projects }: { projects: Project[] }) {
                 </td>
                 <td data-label="Built with" data-wide>{p.stack.join(", ")}</td>
                 <td data-label="Environments">{p.environments.map((e) => e.name).join(", ")}</td>
-                <td data-label="People">{p.people.length}</td>
-                <td className={ui.muted} data-label="Last deploy">{p.lastDeploy.ago}</td>
+                <td data-label="People">{p.peopleCount}</td>
+                <td className={ui.muted} data-label="Last deploy">{p.lastDeployAgo}</td>
                 <td className={ui.hideOnPhone}>
                   <span className={styles.chevron} aria-hidden="true">
                     <Image src="/icons/chevron-right.svg" alt="" width={7.33333} height={13.1667} />

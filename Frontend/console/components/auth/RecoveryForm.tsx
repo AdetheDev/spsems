@@ -1,21 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { BackIcon } from "@/components/Icons";
+import { api, pageAfterAuth, type AuthNext } from "@/lib/api/client";
 import styles from "./auth.module.css";
 
 // Recovery codes look like K7QM-2XPA-91RT: 12 letters and numbers, dashes optional.
 const normalize = (raw: string) => raw.replace(/[\s-]/g, "").toUpperCase();
 
 export function RecoveryForm() {
-  const router = useRouter();
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const clean = normalize(code);
     if (!clean) {
@@ -28,8 +27,13 @@ export function RecoveryForm() {
     }
     setError(null);
     setLoading(true);
-    // TODO: send `clean` to the auth API; show its error and clear loading on failure.
-    router.push("/");
+    try {
+      const { next } = await api<{ next: AuthNext }>("/auth/recover", { body: { code: clean } });
+      window.location.assign(pageAfterAuth(next, "/"));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't check that code. Try again.");
+      setLoading(false);
+    }
   }
 
   return (

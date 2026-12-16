@@ -1,0 +1,36 @@
+[project]
+name = "spsems-backend"
+version = "0.2.0"
+requires-python = ">=3.12"
+# Vercel installs from this list and ignores requirements.txt. Keep the two the same
+# (tests/test_deploy.py checks).
+dependencies = [
+    "Django>=6.1,<6.2",
+    "psycopg[binary]>=3.2",
+    "dj-database-url>=3.0",
+    "httpx>=0.28",
+    "PyJWT[crypto]>=2.10",
+    "pydantic>=2.10",
+    "gunicorn>=23",
+    "python-dotenv>=1.0",
+]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+extend-exclude = [".venv", "node_modules"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "DJ", "SIM", "RUF"]
+# DJ001/DJ008: nullable text columns are deliberate, and there is no admin to need __str__.
+ignore = ["RUF012", "DJ001", "DJ008"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "S105", "S106"]
+# Migrations build SQL only from constants in the file.
+"*/migrations/*" = ["E501", "S608"]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "tests.settings"
+testpaths = ["tests"]
+addopts = "-q"

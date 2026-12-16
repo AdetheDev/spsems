@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import { AccessRequestCard } from "@/components/console/AccessRequestCard";
 import ui from "@/components/console/console.module.css";
 import { EnvironmentList } from "@/components/console/EnvironmentList";
 import { PageHeader } from "@/components/console/PageHeader";
 import { TeamTable } from "@/components/console/TeamTable";
-import { accessRequests, environments, members } from "@/lib/sample-data";
+import { getAccessRequests, getEnvironments, getMembers } from "@/lib/data";
 
 export const metadata: Metadata = {
   title: "Overview — Legend Labs",
@@ -20,6 +21,17 @@ function plural(n: number, word: string) {
 }
 
 export default function OverviewPage() {
+  return (
+    <Suspense fallback={null}>
+      <Overview />
+    </Suspense>
+  );
+}
+
+async function Overview() {
+  const [members, environments, requests] = await Promise.all([getMembers(), getEnvironments(), getAccessRequests()]);
+  // Null when the viewer's role can't see access requests.
+  const accessRequests = requests?.waiting ?? [];
   const owners = countBy(members, (m) => m.role === "Owner");
   const admins = countBy(members, (m) => m.role === "Admin");
   const developers = countBy(members, (m) => m.role === "Developer");

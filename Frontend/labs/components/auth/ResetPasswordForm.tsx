@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useState, type FormEvent } from "react";
+import { api } from "@/lib/api/client";
 import styles from "./AuthForm.module.css";
 import { PasswordInput } from "./PasswordInput";
 import own from "./ResetPasswordForm.module.css";
@@ -13,17 +14,20 @@ type Props = {
   email?: string;
   /** One-time token from the reset link. */
   token?: string;
+  /** "invite" when the link came from an invite email: the person is setting a first password. */
+  type?: "recovery" | "invite";
 };
 
-export function ResetPasswordForm({ email, token }: Props) {
+export function ResetPasswordForm({ email, token, type = "recovery" }: Props) {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   const longEnough = password.length >= MIN_LENGTH;
   const matches = password.length > 0 && password === confirm;
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!token) {
       setError("This reset link is missing its token. Request a new link and try again.");
@@ -38,8 +42,16 @@ export function ResetPasswordForm({ email, token }: Props) {
       return;
     }
     setError(null);
-    // TODO: send `token` and `password` to the auth API once the Legend Labs backend endpoint
-    // exists. The server checks "Not used on this account before" and reports it as an error.
+    setSaving(true);
+    try {
+      await api("/auth/reset-password", { body: { token, type, password } });
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- full load after a password change
+      window.location.assign("/sign-in");
+    } catch (err) {
+      // Includes "used on this account before", which only the server can check.
+      setError(err instanceof Error ? err.message : "Couldn't save the password. Try again.");
+      setSaving(false);
+    }
   }
 
   function clearError() {
@@ -107,7 +119,7 @@ export function ResetPasswordForm({ email, token }: Props) {
         </p>
       ) : null}
 
-      <button type="submit" className={styles.submit}>
+      <button type="submit" className={styles.submit} disabled={saving}>
         Save new password
       </button>
     </form>

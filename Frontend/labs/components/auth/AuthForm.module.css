@@ -208,3 +208,11 @@
   outline: 2px solid var(--color-text);
   outline-offset: 2px;
 }
+
+/* The primary button used as a link. */
+a.submit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}

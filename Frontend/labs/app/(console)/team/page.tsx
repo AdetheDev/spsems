@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import ui from "@/components/console/console.module.css";
 import { PageHeader } from "@/components/console/PageHeader";
 import { TeamTable } from "@/components/console/TeamTable";
-import { members, roleDescriptions, type Role } from "@/lib/sample-data";
+import { getMe, getMembers } from "@/lib/data";
+import { roleDescriptions, type Role } from "@/lib/types";
 import styles from "./page.module.css";
 
 export const metadata: Metadata = {
@@ -27,7 +29,9 @@ export default function TeamPage() {
 
       <div className={ui.columns}>
         <section className={`${ui.card} ${ui.tableCard} ${ui.mainColumn}`} aria-label="Team members">
-          <TeamTable members={members} />
+          <Suspense fallback={null}>
+            <Members />
+          </Suspense>
         </section>
 
         <section className={`${ui.card} ${styles.roles}`} aria-labelledby="roles-heading">
@@ -46,4 +50,9 @@ export default function TeamPage() {
       </div>
     </div>
   );
+}
+
+async function Members() {
+  const [me, members] = await Promise.all([getMe(), getMembers()]);
+  return <TeamTable members={members} manage={me.role === "Owner"} />;
 }

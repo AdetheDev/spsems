@@ -1,0 +1,74 @@
+// Shapes the console components render. lib/data.ts builds them from backend responses.
+
+export type Role = "Owner" | "Admin" | "Developer";
+
+export type Member = {
+  id: string;
+  name: string;
+  role: Role;
+  isYou?: boolean;
+  twoStep: boolean;
+  lastActive: string;
+};
+
+export type AccessRequest = {
+  id: string;
+  name: string;
+  initials: string;
+  email: string;
+  summary: string;
+};
+
+export type Environment = {
+  id: string;
+  name: string;
+  detail: string;
+  healthy: boolean;
+};
+
+/** A row in the Projects table. */
+export type ProjectRow = {
+  id: string;
+  name: string;
+  description: string;
+  stack: string[];
+  environments: { id: string; name: string }[];
+  peopleCount: number;
+  lastDeployAgo: string;
+};
+
+export type ConsoleSettings = {
+  requireTwoStepForProduction: boolean;
+  signOutAfterIdle: boolean;
+  weeklyAccessSummary: boolean;
+  workspaceName: string;
+  allowedEmailDomain: string;
+};
+
+export type AuditEntry = {
+  id: string;
+  when: string;
+  /** Whole days before today, for the period filter. */
+  daysAgo: number;
+  who: string;
+  what: string;
+};
+
+export type CurrentUser = { id?: string; name: string; initials: string; role: Role; consoleAccess?: boolean };
+
+/** What each role can do, shown on Team and access and in the invite form. */
+export const roleDescriptions: Record<Role, { summary: string; inviteHint: string }> = {
+  Owner: {
+    summary: "Everything, including adding owners and removing people.",
+    inviteHint: "Only an owner can make someone an owner.",
+  },
+  Admin: {
+    summary: "Production, team access and settings.",
+    inviteHint: "Also production, team access and settings.",
+  },
+  Developer: { summary: "Projects and staging.", inviteHint: "Projects and staging." },
+};
+
+/** Backend roles are lower-case; the console shows them capitalised. */
+export const roleLabel = (role: string): Role =>
+  role === "owner" ? "Owner" : role === "admin" ? "Admin" : "Developer";

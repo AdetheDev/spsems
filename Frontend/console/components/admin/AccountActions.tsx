@@ -1,0 +1,190 @@
+"use client";
+
+import Link from "next/link";
+import { useState, type FormEvent } from "react";
+import { OtpInput } from "@/components/OtpInput";
+import ui from "@/components/ui/ui.module.css";
+import { useAction } from "@/components/ui/useAction";
+import { api } from "@/lib/api/client";
+
+type Props = { email: string; enrolled: boolean; recoveryCodesLeft: number };
+
+/** Two-step sign-in, password and sessions, for the signed-in person. */
+export function AccountActions({ email, enrolled, recoveryCodesLeft }: Props) {
+  return (
+    <div className={ui.page}>
+      <TwoStepCard enrolled={enrolled} recoveryCodesLeft={recoveryCodesLeft} />
+      <PasswordCard email={email} />
+      <SessionsCard />
+    </div>
+  );
+}
+
+function TwoStepCard({ enrolled, recoveryCodesLeft }: { enrolled: boolean; recoveryCodesLeft: number }) {
+  const { run, busy, error, setError } = useAction();
+  const [open, setOpen] = useState(false);
+  const [code, setCode] = useState("");
+  const [codes, setCodes] = useState<string[] | null>(null);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (code.length !== 6) {
+      setError("Enter all 6 digits from your authenticator app.");
+      return;
+    }
+    const res = await run(() => api<{ recoveryCodes: string[] }>("/auth/two-step/recovery-codes", { body: { code } }));
+    if (res) {
+      setCodes(res.recoveryCodes);
+      setOpen(false);
+      setCode("");
+    }
+  }
+
+  return (
+    <section className={ui.card} aria-labelledby="two-step-heading">
+      <div className={ui.cardHeader}>
+        <h2 id="two-step-heading" className={ui.cardTitle}>
+          Two-step sign-in
+        </h2>
+        <span className={`${ui.pill} ${enrolled ? ui.pillSuccess : ui.pillWarning}`}>{enrolled ? "On" : "Off"}</span>
+      </div>
+      <div className={ui.padded}>
+        {!enrolled ? (
+          <>
+            <p>Console accounts need a code from your phone at every sign-in.</p>
+            <div className={ui.actions}>
+              <Link href="/two-step/setup?next=/account" className={ui.button}>
+                Turn on two-step sign-in
+              </Link>
+            </div>
+          </>
+        ) : codes ? (
+          <div className={ui.secret} role="status">
+            <span className={ui.label}>Your new recovery codes. Your old ones no longer work.</span>
+            <ul className={ui.codeList}>
+              {codes.map((c) => (
+                <li key={c}>{c}</li>
+              ))}
+            </ul>
+            <span className={ui.hint}>This is the only time they&apos;re shown. Keep them somewhere safe.</span>
+            <div className={ui.actions}>
+              <button
+                type="button"
+                className={`${ui.secondary} ${ui.small}`}
+                onClick={() => void navigator.clipboard.writeText(codes.join("\n"))}
+              >
+                Copy
+              </button>
+              <button type="button" className={`${ui.secondary} ${ui.small}`} onClick={() => setCodes(null)}>
+                I&apos;ve saved them
+              </button>
+            </div>
+          </div>
+        ) : open ? (
+          <form className={ui.field} onSubmit={submit} noValidate>
+            <span id="regen-label" className={ui.label}>
+              Code from your authenticator app
+            </span>
+            <OtpInput value={code} onChange={setCode} disabled={busy} invalid={Boolean(error)} labelledBy="regen-label" />
+            {error ? (
+              <p className={ui.error} role="alert">
+                {error}
+              </p>
+            ) : null}
+            <div className={ui.actions}>
+              <button type="submit" className={ui.button} disabled={busy}>
+                {busy ? "Checking…" : "Make new codes"}
+              </button>
+              <button type="button" className={ui.secondary} onClick={() => setOpen(false)}>
+                Cancel
+              </button>
+            </div>
+          </form>
+        ) : (
+          <>
+            <p>
+              You have <strong>{recoveryCodesLeft}</strong> unused recovery code{recoveryCodesLeft === 1 ? "" : "s"}.
+              {recoveryCodesLeft <= 3 ? " Make new ones before you run out." : ""}
+            </p>
+            <div className={ui.actions}>
+              <button type="button" className={ui.secondary} onClick={() => setOpen(true)}>
+                Make new recovery codes
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function PasswordCard({ email }: { email: string }) {
+  const { run, busy, error } = useAction();
+  const [sent, setSent] = useState(false);
+  return (
+    <section className={ui.card} aria-labelledby="password-heading">
+      <div className={ui.cardHeader}>
+        <h2 id="password-heading" className={ui.cardTitle}>
+          Password
+        </h2>
+      </div>
+      <div className={ui.padded}>
+        <p>
+          To change your password, we email a link to <strong>{email}</strong>. Saving a new password signs
+          you out everywhere.
+        </p>
+        {sent ? (
+          <p className={ui.success} role="status">
+            Check your email for the link.
+          </p>
+        ) : (
+          <div className={ui.actions}>
+            <button
+              type="button"
+              className={ui.secondary}
+              disabled={busy}
+              onClick={async () => {
+                if (await run(() => api("/auth/forgot-password", { body: { email } }), { refresh: false })) setSent(true);
+              }}
+            >
+              {busy ? "Sending…" : "Email me a link"}
+            </button>
+          </div>
+        )}
+        {error ? <p className={ui.error}>{error}</p> : null}
+      </div>
+    </section>
+  );
+}
+
+function SessionsCard() {
+  const { run, busy, error } = useAction();
+  return (
+    <section className={ui.card} aria-labelledby="sessions-heading">
+      <div className={ui.cardHeader}>
+        <h2 id="sessions-heading" className={ui.cardTitle}>
+          Sessions
+        </h2>
+      </div>
+      <div className={ui.padded}>
+        <p>Lost a device, or signed in somewhere you shouldn&apos;t have? End every session, in the console and in Legend Labs.</p>
+        <div className={ui.actions}>
+          <button
+            type="button"
+            className={ui.danger}
+            disabled={busy}
+            onClick={async () => {
+              if (!window.confirm("Sign out of every device, including this one?")) return;
+              const done = await run(() => api("/auth/sign-out-everywhere", { method: "POST" }).then(() => true), { refresh: false });
+              // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+              if (done) window.location.assign("/sign-in");
+            }}
+          >
+            {busy ? "Signing out…" : "Sign out everywhere"}
+          </button>
+        </div>
+        {error ? <p className={ui.error}>{error}</p> : null}
+      </div>
+    </section>
+  );
+}

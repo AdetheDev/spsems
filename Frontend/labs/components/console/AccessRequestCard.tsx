@@ -2,13 +2,28 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import type { AccessRequest } from "@/lib/sample-data";
+import { api, redirectForAuthError } from "@/lib/api/client";
+import type { AccessRequest } from "@/lib/types";
 import styles from "./AccessRequestCard.module.css";
 
 export function AccessRequestCard({ request }: { request: AccessRequest }) {
   const [decision, setDecision] = useState<"approved" | "declined" | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  // TODO: send the decision to the backend once the endpoint exists.
+  async function decide(outcome: "approved" | "declined") {
+    setBusy(true);
+    setError(null);
+    try {
+      await api(`/access-requests/${request.id}/decision`, { body: { outcome } });
+      setDecision(outcome);
+    } catch (err) {
+      if (!redirectForAuthError(err)) setError(err instanceof Error ? err.message : "Couldn't save that decision.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <section className={styles.card} aria-labelledby="request-heading">
       <h2 id="request-heading" className={styles.title}>
@@ -20,18 +35,23 @@ export function AccessRequestCard({ request }: { request: AccessRequest }) {
       </Link>
       {decision ? (
         <p className={styles.result} role="status">
-          {decision === "approved" ? "Approved" : "Declined"} (sample data, not saved).
+          {decision === "approved" ? "Approved" : "Declined"}.
         </p>
       ) : (
         <div className={styles.decide}>
-          <button type="button" className={styles.approve} onClick={() => setDecision("approved")}>
+          <button type="button" className={styles.approve} onClick={() => decide("approved")} disabled={busy}>
             Approve
           </button>
-          <button type="button" className={styles.decline} onClick={() => setDecision("declined")}>
+          <button type="button" className={styles.decline} onClick={() => decide("declined")} disabled={busy}>
             Decline
           </button>
         </div>
       )}
+      {error ? (
+        <p className={styles.result} role="alert">
+          {error}
+        </p>
+      ) : null}
     </section>
   );
 }

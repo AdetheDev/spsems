@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import ui from "@/components/console/console.module.css";
+import { RecordDeploy } from "@/components/console/Controls";
 import { PageHeader } from "@/components/console/PageHeader";
-import { environmentDetails, environments, getProject, recentDeploys } from "@/lib/sample-data";
+import { getEnvironmentCards, getRecentDeploys } from "@/lib/data";
 import styles from "./page.module.css";
 
 export const metadata: Metadata = {
@@ -10,7 +12,15 @@ export const metadata: Metadata = {
 };
 
 export default function EnvironmentsPage() {
-  const envName = (id: string) => environments.find((e) => e.id === id)?.name ?? id;
+  return (
+    <Suspense fallback={null}>
+      <Environments />
+    </Suspense>
+  );
+}
+
+async function Environments() {
+  const [environments, recentDeploys] = await Promise.all([getEnvironmentCards(), getRecentDeploys()]);
 
   return (
     <div className={ui.page}>
@@ -21,8 +31,8 @@ export default function EnvironmentsPage() {
 
       <div className={styles.envGrid}>
         {environments.map((env) => {
-          const detail = environmentDetails[env.id];
-          const project = detail ? getProject(detail.projectId) : undefined;
+          const detail = env;
+          const project = env.project;
           return (
             // id lets other pages link straight to a card: /environments#staging
             <section
@@ -48,13 +58,9 @@ export default function EnvironmentsPage() {
                   <div>
                     <dt>Project</dt>
                     <dd>
-                      {project ? (
-                        <Link href={`/projects/${project.id}`} className={styles.inlineLink}>
-                          {project.name}
-                        </Link>
-                      ) : (
-                        detail.projectId
-                      )}
+                      <Link href={`/projects/${project.id}`} className={styles.inlineLink}>
+                        {project.name}
+                      </Link>
                     </dd>
                   </div>
                   <div>
@@ -67,6 +73,7 @@ export default function EnvironmentsPage() {
                   </div>
                 </dl>
               ) : null}
+              <RecordDeploy environmentId={env.id} blocker={env.youCanDeploy ? null : env.deployBlocker} />
             </section>
           );
         })}
@@ -100,8 +107,8 @@ export default function EnvironmentsPage() {
             {recentDeploys.map((d) => (
               <tr key={d.id}>
                 <td className={ui.muted} data-label="When">{d.when}</td>
-                <td data-label="Environment">{envName(d.environmentId)}</td>
-                <td data-label="Project">{getProject(d.projectId)?.name ?? d.projectId}</td>
+                <td data-label="Environment">{d.environment}</td>
+                <td data-label="Project">{d.project}</td>
                 <td data-label="By">{d.by}</td>
                 <td className={d.result === "Succeeded" ? ui.success : ui.warning} data-label="Result">{d.result}</td>
               </tr>

@@ -237,3 +237,19 @@
     min-width: 0;
   }
 }
+
+/* The name and role link to the account page. */
+a.who {
+  color: inherit;
+  text-decoration: none;
+  border-radius: 6px;
+}
+
+a.who:hover .name {
+  text-decoration: underline;
+}
+
+a.who:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}

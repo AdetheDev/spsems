@@ -8,7 +8,8 @@ export const metadata: Metadata = { title: "Set a new password — SPSEMS Consol
 
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value) ?? "";
 
-// The emailed link looks like /reset-password?token=…&email=…
+// The emailed link looks like /reset-password?type=recovery&token=…&email=… (or type=invite).
+// The email is only shown, never trusted: the backend works out the account from the token.
 export default function ResetPasswordPage({ searchParams }: PageProps<"/reset-password">) {
   return (
     <div className={`${styles.page} ${styles.muted}`}>
@@ -20,7 +21,7 @@ export default function ResetPasswordPage({ searchParams }: PageProps<"/reset-pa
           {searchParams.then((params) => {
             const token = first(params.token);
             return token ? (
-              <ResetPasswordForm token={token} email={first(params.email)} />
+              <ResetPasswordForm token={token} email={first(params.email)} type={first(params.type) === "invite" ? "invite" : "recovery"} />
             ) : (
               <ResetLinkBroken />
             );

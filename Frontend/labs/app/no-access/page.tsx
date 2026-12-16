@@ -2,24 +2,23 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { NoAccessCard } from "@/components/auth/NoAccessCard";
 import { StatusPage } from "@/components/auth/StatusCard";
+import { serverGet } from "@/lib/api/server";
 
 export const metadata: Metadata = {
   title: "No access — Legend Labs",
 };
 
-type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
-
-// TODO: read the signed-in email from the session once auth exists, not from ?email=.
-async function NoAccessContent({ searchParams }: { searchParams: SearchParams }) {
-  const { email } = await searchParams;
-  return <NoAccessCard email={typeof email === "string" ? email : undefined} />;
+/** The signed-in email comes from the session, never from the URL. */
+async function NoAccessContent() {
+  const { email } = await serverGet<{ email: string }>("/auth/session");
+  return <NoAccessCard email={email} />;
 }
 
-export default function NoAccessPage({ searchParams }: { searchParams: SearchParams }) {
+export default function NoAccessPage() {
   return (
     <StatusPage>
       <Suspense fallback={<NoAccessCard />}>
-        <NoAccessContent searchParams={searchParams} />
+        <NoAccessContent />
       </Suspense>
     </StatusPage>
   );

@@ -1,0 +1,268 @@
+"""
+Everything the backend asks of Supabase Auth, in one place. Views depend on the AuthGateway
+protocol through get_gateway(), so tests can swap in a fake.
+
+Talks to Supabase Auth's REST API directly (the same endpoints supabase-js uses).
+"""
+
+import time
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import Literal, Protocol
+from urllib.parse import quote
+
+import httpx
+import jwt
+from django.conf import settings
+
+
+@dataclass(frozen=True)
+class Tokens:
+    """Supabase session tokens, kept in httpOnly cookies and never handed to page scripts."""
+
+    access_token: str
+    refresh_token: str
+    expires_at: int
+
+
+@dataclass(frozen=True)
+class Claims:
+    user_id: str
+    email: str
+    session_id: str
+    aal: Literal["aal1", "aal2"]
+    exp: int
+
+
+@dataclass(frozen=True)
+class ClaimsResult:
+    claims: Claims | None
+    reason: Literal["ok", "expired", "invalid"]
+
+
+ResetStatus = Literal["ok", "invalid_link", "same_password", "weak_password"]
+
+
+class AuthGateway(Protocol):
+    def sign_in(self, email: str, password: str) -> Tokens | None: ...
+    def verify_access_token(self, token: str, allow_expired: bool = False) -> ClaimsResult: ...
+    def refresh(self, refresh_token: str) -> Tokens | None: ...
+    def sign_out(self, access_token: str, scope: Literal["local", "global"]) -> None: ...
+    def verify_totp(self, tokens: Tokens, factor_id: str, code: str) -> Tokens | None: ...
+    def enroll_totp(self, tokens: Tokens) -> dict[str, str]: ...
+    def delete_factor(self, user_id: str, factor_id: str) -> None: ...
+    def send_password_reset(self, email: str, redirect_to: str) -> None: ...
+    def set_password_with_link(
+        self, token_hash: str, link_type: Literal["recovery", "invite"], password: str
+    ) -> tuple[ResetStatus, str | None]: ...
+    def invite(self, email: str, name: str, redirect_to: str) -> str | None: ...
+    def session_for(self, email: str) -> Tokens | None: ...
+
+
+class SupabaseError(Exception):
+    """Supabase answered with something unexpected (5xx, or a 4xx we didn't plan for)."""
+
+
+def _tokens(data: dict) -> Tokens:
+    expires_at = data.get("expires_at") or int(time.time()) + int(data["expires_in"])
+    return Tokens(data["access_token"], data["refresh_token"], int(expires_at))
+
+
+class SupabaseAuth:
+    def __init__(self) -> None:
+        self.base = f"{settings.SUPABASE_URL}/auth/v1"
+        self.http = httpx.Client(timeout=10.0)
+        # Caches the project's public signing keys.
+        self.jwks = jwt.PyJWKClient(f"{self.base}/.well-known/jwks.json", cache_keys=True, lifespan=600)
+
+    def _call(
+        self,
+        method: str,
+        path: str,
+        *,
+        body: dict | None = None,
+        token: str | None = None,
+        admin: bool = False,
+        params: dict | None = None,
+    ) -> tuple[int, dict]:
+        key = settings.SUPABASE_SERVICE_ROLE_KEY if admin else settings.SUPABASE_ANON_KEY
+        headers = {"apikey": key, "Authorization": f"Bearer {token or key}"}
+        res = self.http.request(method, f"{self.base}{path}", json=body, headers=headers, params=params)
+        if res.status_code >= 500:
+            raise SupabaseError(f"Supabase Auth {method} {path} answered {res.status_code}")
+        try:
+            data = res.json() if res.content else {}
+        except ValueError:
+            data = {}
+        return res.status_code, data if isinstance(data, dict) else {}
+
+    @staticmethod
+    def _error_code(data: dict) -> str | None:
+        code = data.get("error_code") or data.get("code")
+        return code if isinstance(code, str) else None
+
+    def sign_in(self, email: str, password: str) -> Tokens | None:
+        status, data = self._call(
+            "POST", "/token", params={"grant_type": "password"}, body={"email": email, "password": password}
+        )
+        return _tokens(data) if status == 200 else None
+
+    def verify_access_token(self, token: str, allow_expired: bool = False) -> ClaimsResult:
+        try:
+            header = jwt.get_unverified_header(token)
+            options = {"require": ["exp", "sub"], "verify_exp": not allow_expired}
+            if header.get("alg") == "HS256":
+                # Legacy projects only. Never accept HS256 unless that secret is configured,
+                # so a public key can't be used as an HMAC secret.
+                if not settings.SUPABASE_JWT_SECRET:
+                    return ClaimsResult(None, "invalid")
+                claims = jwt.decode(
+                    token,
+                    settings.SUPABASE_JWT_SECRET,
+                    algorithms=["HS256"],
+                    audience="authenticated",
+                    options=options,
+                )
+            else:
+                key = self.jwks.get_signing_key_from_jwt(token).key
+                claims = jwt.decode(
+                    token, key, algorithms=["ES256", "RS256"], audience="authenticated", options=options
+                )
+        except jwt.ExpiredSignatureError:
+            return ClaimsResult(None, "expired")
+        except (jwt.PyJWTError, httpx.HTTPError):
+            return ClaimsResult(None, "invalid")
+
+        if (
+            claims.get("role") != "authenticated"
+            or not isinstance(claims.get("session_id"), str)
+            or not isinstance(claims.get("email"), str)
+        ):
+            return ClaimsResult(None, "invalid")
+        aal = "aal2" if claims.get("aal") == "aal2" else "aal1"
+        return ClaimsResult(
+            Claims(claims["sub"], claims["email"], claims["session_id"], aal, int(claims["exp"])), "ok"
+        )
+
+    def refresh(self, refresh_token: str) -> Tokens | None:
+        status, data = self._call(
+            "POST", "/token", params={"grant_type": "refresh_token"}, body={"refresh_token": refresh_token}
+        )
+        return _tokens(data) if status == 200 else None
+
+    def sign_out(self, access_token: str, scope: Literal["local", "global"]) -> None:
+        self._call("POST", "/logout", params={"scope": scope}, token=access_token)
+
+    def verify_totp(self, tokens: Tokens, factor_id: str, code: str) -> Tokens | None:
+        fid = quote(factor_id, safe="")
+        status, challenge = self._call(
+            "POST", f"/factors/{fid}/challenge", body={}, token=tokens.access_token
+        )
+        if status != 200:
+            return None
+        status, data = self._call(
+            "POST",
+            f"/factors/{fid}/verify",
+            body={"challenge_id": challenge["id"], "code": code},
+            token=tokens.access_token,
+        )
+        return _tokens(data) if status == 200 else None
+
+    def enroll_totp(self, tokens: Tokens) -> dict[str, str]:
+        # Names must be unique per user; abandoned attempts are cleaned up by the caller.
+        name = f"Authenticator {datetime.now(UTC).isoformat()}"
+        status, data = self._call(
+            "POST", "/factors", body={"factor_type": "totp", "friendly_name": name}, token=tokens.access_token
+        )
+        if status != 200:
+            raise SupabaseError(f"enroll failed: {self._error_code(data)}")
+        totp = data["totp"]
+        return {
+            "factorId": data["id"],
+            "qrCode": f"data:image/svg+xml;utf-8,{totp['qr_code']}",
+            "secret": totp["secret"],
+            "uri": totp["uri"],
+        }
+
+    def delete_factor(self, user_id: str, factor_id: str) -> None:
+        status, data = self._call(
+            "DELETE",
+            f"/admin/users/{quote(user_id, safe='')}/factors/{quote(factor_id, safe='')}",
+            admin=True,
+        )
+        if status not in (200, 204, 404):
+            raise SupabaseError(f"delete factor failed: {self._error_code(data)}")
+
+    def send_password_reset(self, email: str, redirect_to: str) -> None:
+        status, data = self._call(
+            "POST", "/recover", params={"redirect_to": redirect_to}, body={"email": email}
+        )
+        if status != 200:
+            raise SupabaseError(f"recover failed: {self._error_code(data)}")
+
+    def set_password_with_link(
+        self, token_hash: str, link_type: str, password: str
+    ) -> tuple[ResetStatus, str | None]:
+        status, session = self._call("POST", "/verify", body={"type": link_type, "token_hash": token_hash})
+        if status != 200 or "access_token" not in session:
+            return "invalid_link", None
+        access = session["access_token"]
+        status, data = self._call("PUT", "/user", body={"password": password}, token=access)
+        if status != 200:
+            code = self._error_code(data)
+            if code in ("same_password", "weak_password"):
+                return code, None  # type: ignore[return-value]
+            raise SupabaseError(f"password update failed: {code}")
+        # "Saving it signs you out on every other device."
+        self.sign_out(access, "global")
+        return "ok", session["user"]["id"]
+
+    def invite(self, email: str, name: str, redirect_to: str) -> str | None:
+        status, data = self._call(
+            "POST",
+            "/invite",
+            admin=True,
+            params={"redirect_to": redirect_to},
+            body={"email": email, "data": {"full_name": name}},
+        )
+        if status == 200:
+            return data["id"]
+        if status == 422 or self._error_code(data) == "email_exists":
+            return None
+        raise SupabaseError(f"invite failed: {self._error_code(data)}")
+
+    def session_for(self, email: str) -> Tokens | None:
+        """
+        A fresh session for someone already signed in elsewhere (the cross-app handoff). Makes an
+        admin magic-link token and redeems it here, so no email is sent and the token never
+        leaves the server. Note: this replaces any magic or recovery link already emailed to them.
+        """
+        status, link = self._call(
+            "POST", "/admin/generate_link", admin=True, body={"type": "magiclink", "email": email}
+        )
+        token_hash = link.get("hashed_token") or link.get("properties", {}).get("hashed_token")
+        if status != 200 or not token_hash:
+            raise SupabaseError(f"generate_link failed: {self._error_code(link)}")
+        link_type = (
+            link.get("verification_type")
+            or link.get("properties", {}).get("verification_type")
+            or "magiclink"
+        )
+        status, data = self._call("POST", "/verify", body={"type": link_type, "token_hash": token_hash})
+        return _tokens(data) if status == 200 and "access_token" in data else None
+
+
+_gateway: AuthGateway | None = None
+
+
+def get_gateway() -> AuthGateway:
+    global _gateway
+    if _gateway is None:
+        _gateway = SupabaseAuth()
+    return _gateway
+
+
+def set_gateway(gateway: AuthGateway | None) -> None:
+    """For tests."""
+    global _gateway
+    _gateway = gateway

@@ -3,30 +3,53 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { ChevronRightIcon } from "@/components/Icons";
-import {
-  currentUser,
-  type Institution,
-  type SupportRequest,
-  type SupportStatus,
-} from "@/lib/sample-data";
+import { api, redirectForAuthError } from "@/lib/api/client";
+import type { CurrentUser, Institution, SupportMessage, SupportRequest, SupportStatus } from "@/lib/types";
 import styles from "./SupportRequestView.module.css";
 
-type Props = { request: SupportRequest; institution: Institution };
+type Props = { request: SupportRequest; institution: Institution; me: CurrentUser };
 
-export function SupportRequestView({ request, institution }: Props) {
+export function SupportRequestView({ request, institution, me }: Props) {
   const [status, setStatus] = useState<SupportStatus>(request.status);
   const [assignedTo, setAssignedTo] = useState(request.assignedTo);
+  const [assignedToId, setAssignedToId] = useState(request.assignedToId);
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [messages, setMessages] = useState(request.messages);
   const [reply, setReply] = useState("");
   const [replyError, setReplyError] = useState<string | null>(null);
 
   const solved = status === "Solved";
-  const assignedToMe = assignedTo === currentUser.name;
+  const assignedToMe = assignedToId !== null && assignedToId === me.id;
 
-  // TODO: call the support API for assign, solve and reply once it exists.
+  /** Runs one action against the API; shows its error unless the session needs attention. */
+  async function run(action: () => Promise<void>, onError: (message: string) => void) {
+    setBusy(true);
+    try {
+      await action();
+    } catch (err) {
+      if (!redirectForAuthError(err)) onError(err instanceof Error ? err.message : "That didn't work. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function assignToMe() {
-    setAssignedTo(currentUser.name);
-    if (status === "New") setStatus("Open");
+    setActionError(null);
+    void run(async () => {
+      await api(`/support/${request.id}/assign`, { method: "POST" });
+      setAssignedTo(me.name);
+      setAssignedToId(me.id ?? null);
+      if (status === "New") setStatus("Open");
+    }, setActionError);
+  }
+
+  function markSolved() {
+    setActionError(null);
+    void run(async () => {
+      await api(`/support/${request.id}/solve`, { method: "POST" });
+      setStatus("Solved");
+    }, setActionError);
   }
 
   function sendReply(event: FormEvent<HTMLFormElement>) {
@@ -36,10 +59,17 @@ export function SupportRequestView({ request, institution }: Props) {
       setReplyError("Write a reply before sending.");
       return;
     }
-    setMessages((m) => [...m, { author: `${currentUser.name}, SPSEMS`, sentAt: "Just now", body }]);
-    setReply("");
     setReplyError(null);
-    if (status === "New") setStatus("Open");
+    void run(async () => {
+      const { message } = await api<{ message: { id: string; authorName: string; body: string } }>(
+        `/support/${request.id}/replies`,
+        { body: { body } },
+      );
+      const sent: SupportMessage = { id: String(message.id), author: message.authorName, sentAt: "Just now", body: message.body };
+      setMessages((m) => [...m, sent]);
+      setReply("");
+      if (status === "New") setStatus("Open");
+    }, setReplyError);
   }
 
   return (
@@ -54,7 +84,6 @@ export function SupportRequestView({ request, institution }: Props) {
           <div className={styles.titleRow}>
             <h1>{request.subject}</h1>
             <StatusPill status={status} />
-            <span className={`${styles.pill} ${styles.pillSmall}`}>Sample data</span>
           </div>
           <p className={styles.subtitle}>
             From the {institution.shortName} project office, {request.openedAgo}.
@@ -66,20 +95,26 @@ export function SupportRequestView({ request, institution }: Props) {
             type="button"
             className={`${styles.button} ${styles.secondary}`}
             onClick={assignToMe}
-            disabled={assignedToMe || solved}
+            disabled={assignedToMe || solved || busy}
           >
             {assignedToMe ? "Assigned to you" : "Assign to me"}
           </button>
           <button
             type="button"
             className={`${styles.button} ${styles.primary}`}
-            onClick={() => setStatus("Solved")}
-            disabled={solved}
+            onClick={markSolved}
+            disabled={solved || busy}
           >
             {solved ? "Solved" : "Mark as solved"}
           </button>
         </div>
       </header>
+
+      {actionError ? (
+        <p className={styles.error} role="alert">
+          {actionError}
+        </p>
+      ) : null}
 
       <div className={styles.row}>
         <section className={`${styles.card} ${styles.conversation}`} aria-labelledby="conversation">
@@ -88,8 +123,8 @@ export function SupportRequestView({ request, institution }: Props) {
           </h2>
           <div className={styles.thread}>
             <ol className={styles.messages}>
-              {messages.map((m, i) => (
-                <li key={i} className={styles.message}>
+              {messages.map((m) => (
+                <li key={m.id} className={styles.message}>
                   <div className={styles.meta}>
                     <span className={styles.author}>{m.author}</span>
                     <span className={styles.time}>{m.sentAt}</span>
@@ -121,7 +156,7 @@ export function SupportRequestView({ request, institution }: Props) {
                 <p id="reply-hint" className={styles.hint}>
                   Replies are emailed to the project office.
                 </p>
-                <button type="submit" className={`${styles.button} ${styles.primary}`}>
+                <button type="submit" className={`${styles.button} ${styles.primary}`} disabled={busy}>
                   Send reply
                 </button>
               </div>

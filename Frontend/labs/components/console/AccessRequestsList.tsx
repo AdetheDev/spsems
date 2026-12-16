@@ -1,25 +1,44 @@
 "use client";
 
 import { useState } from "react";
-import type { AccessRequest } from "@/lib/sample-data";
+import { api, redirectForAuthError } from "@/lib/api/client";
+import type { AccessRequest } from "@/lib/types";
 import ui from "./console.module.css";
 import styles from "./AccessRequestsList.module.css";
 
-type Decision = { request: AccessRequest; outcome: "Approved" | "Declined" };
+type Decision = { id: string; name: string; outcome: "Approved" | "Declined" };
 type Tab = "waiting" | "decided";
 
-export function AccessRequestsList({ requests }: { requests: AccessRequest[] }) {
-  const [tab, setTab] = useState<Tab>("waiting");
-  const [decided, setDecided] = useState<Decision[]>([]);
-  const waiting = requests.filter((r) => !decided.some((d) => d.request.id === r.id));
+type Props = { requests: AccessRequest[]; recentlyDecided: Decision[] };
 
-  function decide(request: AccessRequest, outcome: Decision["outcome"]) {
-    // TODO: send the decision to the backend once the endpoint exists.
-    setDecided((list) => [{ request, outcome }, ...list]);
+export function AccessRequestsList({ requests, recentlyDecided }: Props) {
+  const [tab, setTab] = useState<Tab>("waiting");
+  const [decided, setDecided] = useState<Decision[]>(recentlyDecided);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const waiting = requests.filter((r) => !decided.some((d) => d.id === r.id));
+
+  async function decide(request: AccessRequest, outcome: Decision["outcome"]) {
+    setBusy(request.id);
+    setError(null);
+    try {
+      await api(`/access-requests/${request.id}/decision`, { body: { outcome: outcome.toLowerCase() } });
+      setDecided((list) => [{ id: request.id, name: request.name, outcome }, ...list]);
+    } catch (err) {
+      if (!redirectForAuthError(err)) setError(err instanceof Error ? err.message : "Couldn't save that decision.");
+    } finally {
+      setBusy(null);
+    }
   }
 
   return (
     <>
+      {error ? (
+        <p className={ui.warning} role="alert">
+          {error}
+        </p>
+      ) : null}
+
       <div className={styles.tabs} role="tablist" aria-label="Requests">
         <button
           type="button"
@@ -57,10 +76,10 @@ export function AccessRequestsList({ requests }: { requests: AccessRequest[] }) 
                 </div>
               </div>
               <div className={styles.decide}>
-                <button type="button" className={`${ui.primaryButton} ${styles.button}`} onClick={() => decide(r, "Approved")}>
+                <button type="button" className={`${ui.primaryButton} ${styles.button}`} onClick={() => decide(r, "Approved")} disabled={busy === r.id}>
                   Approve
                 </button>
-                <button type="button" className={`${ui.secondaryButton} ${styles.button}`} onClick={() => decide(r, "Declined")}>
+                <button type="button" className={`${ui.secondaryButton} ${styles.button}`} onClick={() => decide(r, "Declined")} disabled={busy === r.id}>
                   Decline
                 </button>
               </div>
@@ -82,9 +101,9 @@ export function AccessRequestsList({ requests }: { requests: AccessRequest[] }) 
         {decided.length ? (
           <ul className={styles.decidedList}>
             {decided.map((d) => (
-              <li key={d.request.id}>
+              <li key={d.id}>
                 <span className={d.outcome === "Approved" ? ui.success : ui.warning}>{d.outcome}</span>{" "}
-                {d.request.name} (sample data, not saved)
+                {d.name}
               </li>
             ))}
           </ul>

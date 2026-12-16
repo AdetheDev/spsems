@@ -1,11 +1,37 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type MouseEvent } from "react";
+import { ApiError, api } from "@/lib/api/client";
 import styles from "./NoAccessCard.module.css";
 
 export function NoAccessCard({ email }: { email: string }) {
   const [requested, setRequested] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function requestAccess() {
+    setSending(true);
+    setError(null);
+    try {
+      await api("/access-requests", { method: "POST" });
+      setRequested(true);
+    } catch (err) {
+      // Asking twice is fine: the first request is still with the team lead.
+      if (err instanceof ApiError && err.code === "already_requested") setRequested(true);
+      else setError(err instanceof Error ? err.message : "Couldn't send your request. Try again.");
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function signOut(event: MouseEvent<HTMLAnchorElement>) {
+    event.preventDefault();
+    await api("/auth/sign-out", { method: "POST" }).catch(() => {});
+    // Full page load on purpose: drops anything cached for the old session.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign("/sign-in");
+  }
 
   return (
     <section className={styles.card} aria-labelledby="no-access-title">
@@ -29,22 +55,22 @@ export function NoAccessCard({ email }: { email: string }) {
         <button
           type="button"
           className={styles.primary}
-          // TODO: send the request to the API so it shows up for the team lead.
-          onClick={() => setRequested(true)}
-          disabled={requested}
+          onClick={requestAccess}
+          disabled={requested || sending}
         >
-          {requested ? "Request sent" : "Request access"}
+          {requested ? "Request sent" : sending ? "Sending…" : "Request access"}
         </button>
-        {/* TODO: end the session server-side once auth exists. */}
-        <Link href="/sign-in" className={styles.secondary}>
+        <Link href="/sign-in" className={styles.secondary} onClick={signOut}>
           Sign out
         </Link>
       </div>
 
       <p className={styles.note} role="status">
-        {requested
-          ? "Your request is with the SPSEMS team lead. We'll email you when they decide."
-          : "Requests go to the SPSEMS team lead, who approves or declines them."}
+        {error
+          ? error
+          : requested
+            ? "Your request is with the SPSEMS team lead. Sign in again once they've approved it."
+            : "Requests go to the SPSEMS team lead, who approves or declines them."}
       </p>
     </section>
   );

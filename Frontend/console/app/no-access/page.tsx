@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { SpsemsMark } from "@/components/SpsemsMark";
 import { NoAccessCard } from "@/components/auth/NoAccessCard";
+import { serverGet } from "@/lib/api/server";
 import styles from "@/components/auth/NoAccessCard.module.css";
-
-// Sample data: someone signed in who isn't on the SPSEMS team.
-const signedInWithoutAccess = { email: "miriam.adebayo@kwasu.edu.ng" };
 
 export const metadata: Metadata = { title: "No console access — SPSEMS Console" };
 
@@ -17,9 +16,16 @@ export default function NoAccessPage() {
         <span className={styles.pill}>Console</span>
       </header>
       <main className={styles.main}>
-        {/* TODO: read the signed-in email from the session once auth exists. */}
-        <NoAccessCard email={signedInWithoutAccess.email} />
+        <Suspense fallback={null}>
+          <SignedInCard />
+        </Suspense>
       </main>
     </div>
   );
+}
+
+/** The signed-in email comes from the session, never from the URL. */
+async function SignedInCard() {
+  const { email } = await serverGet<{ email: string }>("/auth/session");
+  return <NoAccessCard email={email} />;
 }

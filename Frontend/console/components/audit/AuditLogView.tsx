@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { ChevronDownIcon, SearchIcon } from "@/components/Icons";
-import type { AuditEntry } from "./sample-entries";
+import type { AuditEntry } from "@/lib/types";
 import styles from "./AuditLogView.module.css";
 
 const RANGES = [
@@ -38,7 +38,7 @@ export function AuditLogView({ entries }: { entries: AuditEntry[] }) {
   }, [entries, query, who, range]);
 
   function exportCsv() {
-    // TODO: once the API exists, export from the server so it covers every page of results.
+    // Exports what is shown: the newest 1,000 entries, filtered.
     const blob = new Blob([toCsv(visible)], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -54,7 +54,6 @@ export function AuditLogView({ entries }: { entries: AuditEntry[] }) {
         <div className={styles.title}>
           <div className={styles.titleRow}>
             <h1>Audit log</h1>
-            <span className={styles.pill}>Sample data</span>
           </div>
           <p className={styles.subtitle}>
             Every change made in the console, newest first. Entries can&apos;t be edited or deleted.

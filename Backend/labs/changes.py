@@ -1,0 +1,164 @@
+"""Creating projects, choosing who works on them, recording deploys, and changing teammates."""
+
+from typing import Annotated, Literal
+
+from django.db import IntegrityError, transaction
+from django.http import HttpRequest, HttpResponse
+from pydantic import BaseModel, Field, StringConstraints, field_validator
+
+from core.http import ApiError, methods, not_found, ok, parse_slug, parse_uuid, read_json
+from core.members import audit, change_member
+
+from .models import Deploy, Environment, LabsMember, Project, ProjectMember, Settings
+from .views import APP, ROLE_LABEL, deploy_blocker, my_project_ids, require_member, require_member_session
+
+Text = Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)]
+Short = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
+
+
+class Part(BaseModel):
+    name: Short
+    tech: Short
+
+
+class ProjectBody(BaseModel):
+    id: Annotated[
+        str, StringConstraints(strip_whitespace=True, to_lower=True, pattern=r"^[a-z0-9][a-z0-9-]{0,40}$")
+    ]
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+    description: Text = ""
+    summary: Text = ""
+    repoUrl: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)] = ""
+    stack: list[Short] = Field(default_factory=list, max_length=12)
+    parts: list[Part] = Field(default_factory=list, max_length=12)
+
+    @field_validator("repoUrl")
+    @classmethod
+    def https_only(cls, value: str) -> str:
+        if value and not value.startswith("https://"):
+            raise ValueError("Use an https:// link.")
+        return value
+
+
+@methods("POST")
+def create_project(request: HttpRequest) -> HttpResponse:
+    """New project with a staging and a production environment. Whoever creates it is on it."""
+    me = require_member(request, "owner", "admin")
+    body = read_json(request, ProjectBody)
+    try:
+        with transaction.atomic():
+            project = Project.objects.create(
+                id=body.id,
+                name=body.name,
+                description=body.description,
+                summary=body.summary or body.description,
+                repo_url=body.repoUrl or None,
+                stack=body.stack,
+                parts=[p.model_dump() for p in body.parts],
+            )
+            Environment.objects.bulk_create(
+                [
+                    Environment(id=f"{body.id}-staging", project=project, name="Staging", kind="staging"),
+                    Environment(
+                        id=f"{body.id}-production", project=project, name="Production", kind="production"
+                    ),
+                ]
+            )
+            ProjectMember.objects.create(project=project, member_id=me.user_id)
+    except IntegrityError:
+        raise ApiError(409, "already_exists", "A project already uses that ID. Choose another.") from None
+    audit(APP, me, f"Created project {project.name}")
+    return ok({"project": {"id": project.id, "name": project.name}}, status=201)
+
+
+def _project(project_id: str) -> Project:
+    project = Project.objects.filter(id=parse_slug(project_id)).first()
+    if project is None:
+        raise not_found("That project")
+    return project
+
+
+class PersonBody(BaseModel):
+    userId: str
+
+
+@methods("POST")
+def add_person(request: HttpRequest, project_id: str) -> HttpResponse:
+    me = require_member(request, "owner", "admin")
+    body = read_json(request, PersonBody)
+    project = _project(project_id)
+    person = LabsMember.objects.filter(user_id=parse_uuid(body.userId)).first()
+    if person is None:
+        raise ApiError(400, "invalid_input", "Pick someone on the team.")
+    _, created = ProjectMember.objects.get_or_create(project=project, member=person)
+    if not created:
+        raise ApiError(409, "already_member", f"{person.name} is already on {project.name}.")
+    audit(APP, me, f"Added {person.name} to {project.name}")
+    return ok({"ok": True}, status=201)
+
+
+@methods("POST")
+def remove_person(request: HttpRequest, project_id: str, user_id: str) -> HttpResponse:
+    me = require_member(request, "owner", "admin")
+    project = _project(project_id)
+    row = (
+        ProjectMember.objects.select_related("member")
+        .filter(project=project, member_id=parse_uuid(user_id))
+        .first()
+    )
+    if row is None:
+        raise not_found("That person on this project")
+    name = row.member.name
+    row.delete()
+    audit(APP, me, f"Removed {name} from {project.name}")
+    return ok({"ok": True})
+
+
+class DeployBody(BaseModel):
+    result: Literal["succeeded", "failed"]
+
+
+@methods("POST")
+def record_deploy(request: HttpRequest, environment_id: str) -> HttpResponse:
+    """Records a deploy and its result. A failed deploy marks the environment as needing attention."""
+    me, session = require_member_session(request)
+    body = read_json(request, DeployBody)
+    env = Environment.objects.select_related("project").filter(id=parse_slug(environment_id)).first()
+    if env is None:
+        raise not_found("That environment")
+    blocker = deploy_blocker(
+        me, session, env, Settings.load().require_two_step_for_production, my_project_ids(me)
+    )
+    if blocker:
+        raise ApiError(403, "forbidden", blocker)
+    with transaction.atomic():
+        Deploy.objects.create(environment=env, by_id=me.user_id, by_name=me.name, result=body.result)
+        Environment.objects.filter(id=env.id).update(healthy=body.result == "succeeded")
+    outcome = "successful" if body.result == "succeeded" else "failed"
+    audit(APP, me, f"Recorded a {outcome} deploy to {env.project.name} {env.name}")
+    return ok({"ok": True}, status=201)
+
+
+# ---- Changing teammates (owners only) -----------------------------------------------------------
+
+
+class RoleBody(BaseModel):
+    role: Literal["owner", "admin", "developer"]
+
+
+@methods("POST")
+def change_role(request: HttpRequest, member_id: str) -> HttpResponse:
+    me = require_member(request, "owner")
+    body = read_json(request, RoleBody)
+    before = change_member(APP, me, str(parse_uuid(member_id)), role=body.role, top_role="owner")
+    if before.role != body.role:
+        audit(APP, me, f"Made {before.name} {ROLE_LABEL[body.role]}")
+    return ok({"ok": True})
+
+
+@methods("POST")
+def remove_member(request: HttpRequest, member_id: str) -> HttpResponse:
+    me = require_member(request, "owner")
+    before = change_member(APP, me, str(parse_uuid(member_id)), role=None, top_role="owner")
+    audit(APP, me, f"Removed {before.name} from the team")
+    return ok({"ok": True})

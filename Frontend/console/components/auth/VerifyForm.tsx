@@ -1,19 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { BackIcon } from "@/components/Icons";
 import { OtpInput } from "@/components/OtpInput";
+import { api, pageAfterAuth, type AuthNext } from "@/lib/api/client";
 import styles from "./auth.module.css";
 
 export function VerifyForm() {
-  const router = useRouter();
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (code.length !== 6) {
       setError("Enter all 6 digits of your code.");
@@ -21,8 +20,13 @@ export function VerifyForm() {
     }
     setError(null);
     setLoading(true);
-    // TODO: verify the code with the auth API; show its error and clear loading on failure.
-    router.push("/");
+    try {
+      const { next } = await api<{ next: AuthNext }>("/auth/verify", { body: { code } });
+      window.location.assign(pageAfterAuth(next, "/"));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't check that code. Try again.");
+      setLoading(false);
+    }
   }
 
   return (

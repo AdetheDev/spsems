@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { BackIcon } from "@/components/Icons";
+import { api } from "@/lib/api/client";
 import styles from "./auth.module.css";
 
 const looksLikeEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
@@ -12,7 +13,7 @@ export function ForgotPasswordForm() {
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const value = email.trim();
     if (!value) {
@@ -24,9 +25,14 @@ export function ForgotPasswordForm() {
       return;
     }
     setError(null);
-    // TODO: ask the auth API to send the reset link. Show the same message whether or not
-    // the account exists, so the form can't be used to find out who has one.
-    setSent(true);
+    try {
+      // The backend answers the same whether or not the account exists, so the form can't be
+      // used to find out who has one.
+      await api("/auth/forgot-password", { body: { email: value } });
+      setSent(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't send the link. Try again.");
+    }
   }
 
   return (
