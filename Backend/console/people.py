@@ -48,7 +48,12 @@ def invite(request: HttpRequest) -> HttpResponse:
         with transaction.atomic():
             ConsoleMember.objects.create(user_id=user_id, name=body.name, role=body.role)
     except IntegrityError:
-        raise ApiError(409, "already_member", "That person is already on the team.") from None
+        if not email_sent:
+            raise ApiError(409, "already_member", "That person is already on the team.") from None
+        # Invited before but never set a password (the link expired, say): Supabase has just
+        # emailed a new link. Their name, role and projects stay as they were.
+        audit(APP, me, f"Sent {body.email} a new invite link")
+        return ok({"ok": True, "emailSent": True})
     audit(APP, me, f"Invited {body.name} as {ROLE_LABEL[body.role]}")
     return ok({"ok": True, "emailSent": email_sent}, status=201)
 

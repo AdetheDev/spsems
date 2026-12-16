@@ -31,6 +31,7 @@ class ProjectBody(BaseModel):
     repoUrl: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)] = ""
     stack: list[Short] = Field(default_factory=list, max_length=12)
     parts: list[Part] = Field(default_factory=list, max_length=12)
+    stage: Project.Stage | None = None
 
     @field_validator("repoUrl")
     @classmethod
@@ -55,6 +56,7 @@ def create_project(request: HttpRequest) -> HttpResponse:
                 repo_url=body.repoUrl or None,
                 stack=body.stack,
                 parts=[p.model_dump() for p in body.parts],
+                stage=body.stage,
             )
             Environment.objects.bulk_create(
                 [
@@ -76,6 +78,22 @@ def _project(project_id: str) -> Project:
     if project is None:
         raise not_found("That project")
     return project
+
+
+class StageBody(BaseModel):
+    stage: Project.Stage
+
+
+@methods("POST")
+def change_stage(request: HttpRequest, project_id: str) -> HttpResponse:
+    me = require_member(request, "owner", "admin")
+    body = read_json(request, StageBody)
+    project = _project(project_id)
+    if project.stage != body.stage:
+        project.stage = body.stage
+        project.save(update_fields=["stage"])
+        audit(APP, me, f"Moved {project.name} to the {body.stage.value.replace('_', ' ')} stage")
+    return ok({"ok": True})
 
 
 class PersonBody(BaseModel):

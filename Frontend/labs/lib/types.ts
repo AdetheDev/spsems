@@ -26,11 +26,27 @@ export type Environment = {
   healthy: boolean;
 };
 
+/** How far along a project is, in order. The backend accepts exactly these (labs/models.py). */
+export const STAGES = [
+  { value: "planning", label: "Planning", hint: "Working out what to build. Nothing designed yet." },
+  { value: "design_system", label: "Design system", hint: "Colours, type and components are ready. Screens aren't." },
+  { value: "design", label: "Screen design", hint: "Screens are being designed." },
+  { value: "development", label: "Development", hint: "It's being built." },
+  { value: "testing", label: "Testing", hint: "Built, and being checked before launch." },
+  { value: "live", label: "Live", hint: "People are using it." },
+] as const;
+
+export type Stage = (typeof STAGES)[number]["value"];
+
+/** Projects added before stages existed have none until someone picks one. */
+export const stageLabel = (stage: Stage | null) => STAGES.find((s) => s.value === stage)?.label ?? "Not set";
+
 /** A row in the Projects table. */
 export type ProjectRow = {
   id: string;
   name: string;
   description: string;
+  stage: Stage | null;
   stack: string[];
   environments: { id: string; name: string }[];
   peopleCount: number;

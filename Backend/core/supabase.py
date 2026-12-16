@@ -5,6 +5,7 @@ protocol through get_gateway(), so tests can swap in a fake.
 Talks to Supabase Auth's REST API directly (the same endpoints supabase-js uses).
 """
 
+import logging
 import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -14,6 +15,10 @@ from urllib.parse import quote
 import httpx
 import jwt
 from django.conf import settings
+
+from .http import ApiError
+
+log = logging.getLogger("spsems")
 
 # Seconds this server's clock may differ from Supabase's. Without it, a token issued "in the
 # future" by a clock running slightly ahead is refused and sign-in fails.
@@ -272,7 +277,24 @@ class SupabaseAuth:
             return data["id"]
         if status == 422 or self._error_code(data) == "email_exists":
             return None
-        raise SupabaseError(f"invite failed: {self._error_code(data)}")
+        code = self._error_code(data)
+        log.error("invite refused: %s %s", status, code)
+        if status == 429 or code == "over_email_send_rate_limit":
+            raise ApiError(
+                429,
+                "email_limit",
+                "No invite was sent: too many emails have gone out recently. Try again in an hour.",
+            )
+        if code == "email_address_not_authorized":
+            raise ApiError(
+                502,
+                "email_not_allowed",
+                "No invite was sent: Supabase's built-in email only reaches your own Supabase team. "
+                "Set up custom SMTP in Supabase to invite anyone else.",
+            )
+        if code == "email_address_invalid":
+            raise ApiError(400, "invalid_input", "That email address can't receive invites. Check it.")
+        raise ApiError(502, "invite_failed", "The invite couldn't be sent. Try again shortly.")
 
     def session_for(self, email: str) -> Tokens | None:
         """

@@ -33,3 +33,8 @@
   margin: 0;
   color: var(--color-text-muted);
 }
+
+/* Words, not a number: smaller so "Design system" fits its card. */
+.stage {
+  font-size: 24px;
+}

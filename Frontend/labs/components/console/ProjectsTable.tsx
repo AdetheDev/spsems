@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import type { ProjectRow } from "@/lib/types";
+import { stageLabel, type ProjectRow } from "@/lib/types";
 import ui from "./console.module.css";
 import styles from "./ProjectsTable.module.css";
 import { SearchBox } from "./SearchBox";
@@ -15,7 +15,7 @@ export function ProjectsTable({ projects }: { projects: ProjectRow[] }) {
     const q = query.trim().toLowerCase();
     if (!q) return projects;
     return projects.filter((p) =>
-      [p.name, p.description, ...p.stack, ...p.environments.map((e) => e.name)].some((field) =>
+      [p.name, p.description, stageLabel(p.stage), ...p.stack, ...p.environments.map((e) => e.name)].some((field) =>
         field.toLowerCase().includes(q),
       ),
     );
@@ -30,6 +30,9 @@ export function ProjectsTable({ projects }: { projects: ProjectRow[] }) {
           <thead>
             <tr>
               <th scope="col">Project</th>
+              <th scope="col" className={styles.colStage}>
+                Stage
+              </th>
               <th scope="col" className={styles.colStack}>
                 Built with
               </th>
@@ -56,6 +59,7 @@ export function ProjectsTable({ projects }: { projects: ProjectRow[] }) {
                     <span className={ui.muted}>{p.description}</span>
                   </Link>
                 </td>
+                <td className={p.stage ? undefined : ui.muted} data-label="Stage">{stageLabel(p.stage)}</td>
                 <td data-label="Built with" data-wide>{p.stack.join(", ")}</td>
                 <td data-label="Environments">{p.environments.map((e) => e.name).join(", ")}</td>
                 <td data-label="People">{p.peopleCount}</td>
@@ -69,7 +73,7 @@ export function ProjectsTable({ projects }: { projects: ProjectRow[] }) {
             ))}
             {visible.length === 0 ? (
               <tr>
-                <td colSpan={6} className={`${ui.muted} ${styles.empty}`}>
+                <td colSpan={7} className={`${ui.muted} ${styles.empty}`}>
                   No projects match &ldquo;{query.trim()}&rdquo;.
                 </td>
               </tr>

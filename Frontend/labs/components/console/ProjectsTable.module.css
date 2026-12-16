@@ -1,6 +1,10 @@
-/* Column widths from Figma (content width + the 12px gap). */
+/* Column widths from Figma (content width + the 12px gap); "Built with" gave up 52px for Stage. */
+.colStage {
+  width: 142px;
+}
+
 .colStack {
-  width: 252px;
+  width: 200px;
 }
 
 .colEnvs {

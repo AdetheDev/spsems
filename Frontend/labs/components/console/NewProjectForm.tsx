@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { api } from "@/lib/api/client";
+import { STAGES, type Stage } from "@/lib/types";
 import field from "../auth/AuthForm.module.css";
 import ui from "./console.module.css";
 import f from "./forms.module.css";
@@ -22,6 +23,7 @@ export function NewProjectForm() {
   const [description, setDescription] = useState("");
   const [repoUrl, setRepoUrl] = useState("");
   const [stack, setStack] = useState("");
+  const [stage, setStage] = useState<Stage | "">("");
 
   const projectId = idEdited ? id : slugify(name);
 
@@ -30,6 +32,7 @@ export function NewProjectForm() {
     if (!name.trim()) return setError("Give the project a name.");
     if (!/^[a-z0-9][a-z0-9-]{0,40}$/.test(projectId))
       return setError("The ID can use lowercase letters, numbers and dashes, up to 41 characters.");
+    if (!stage) return setError("Choose what stage the project has reached.");
     if (repoUrl.trim() && !repoUrl.trim().startsWith("https://")) return setError("Use an https:// repository link.");
     const res = await run(
       () =>
@@ -38,6 +41,7 @@ export function NewProjectForm() {
             id: projectId,
             name: name.trim(),
             description: description.trim(),
+            stage,
             repoUrl: repoUrl.trim(),
             stack: stack.split(",").map((s) => s.trim()).filter(Boolean),
           },
@@ -90,6 +94,33 @@ export function NewProjectForm() {
           maxLength={300}
           onChange={(e) => setDescription(e.target.value)}
         />
+      </div>
+
+      <div className={field.field}>
+        <label htmlFor="project-stage" className={field.label}>
+          What stage has it reached?
+        </label>
+        <select
+          id="project-stage"
+          className={f.select}
+          value={stage}
+          onChange={(e) => {
+            setStage(e.target.value as Stage | "");
+            setError(null);
+          }}
+          aria-describedby="project-stage-hint"
+          required
+        >
+          <option value="">Choose a stage…</option>
+          {STAGES.map((s) => (
+            <option key={s.value} value={s.value}>
+              {s.label}
+            </option>
+          ))}
+        </select>
+        <p id="project-stage-hint" className={f.hint}>
+          {STAGES.find((s) => s.value === stage)?.hint ?? "You can change it later, as the project moves on."}
+        </p>
       </div>
 
       <div className={field.field}>

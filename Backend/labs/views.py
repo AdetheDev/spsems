@@ -163,7 +163,12 @@ def invite(request: HttpRequest) -> HttpResponse:
                 ProjectMember(project_id=p, member_id=user_id) for p in project_ids
             )
     except IntegrityError:
-        raise ApiError(409, "already_member", "That person is already on the team.") from None
+        if not email_sent:
+            raise ApiError(409, "already_member", "That person is already on the team.") from None
+        # Invited before but never set a password (the link expired, say): Supabase has just
+        # emailed a new link. Their name, role and projects stay as they were.
+        audit(APP, me_, f"Sent {body.email} a new invite link")
+        return ok({"ok": True, "emailSent": True})
 
     audit(APP, me_, f"Invited {body.name} as {ROLE_LABEL[body.role]}")
     return ok({"ok": True, "emailSent": email_sent}, status=201)
@@ -284,6 +289,7 @@ def projects(request: HttpRequest) -> HttpResponse:
                     "id": p.id,
                     "name": p.name,
                     "description": p.description,
+                    "stage": p.stage,
                     "stack": p.stack,
                     "environments": envs.get(p.id, []),
                     "peopleCount": p.people_count or 0,
@@ -327,6 +333,7 @@ def project_detail(request: HttpRequest, project_id: str) -> HttpResponse:
                 "name": project.name,
                 "description": project.description,
                 "summary": project.summary,
+                "stage": project.stage,
                 "repoUrl": project.repo_url,
                 "stack": project.stack,
                 "parts": project.parts,

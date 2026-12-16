@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import ui from "@/components/console/console.module.css";
-import { AddPerson, RemovePerson } from "@/components/console/Controls";
+import { AddPerson, RemovePerson, StageSelect } from "@/components/console/Controls";
 import { EnvironmentList } from "@/components/console/EnvironmentList";
 import { PageHeader } from "@/components/console/PageHeader";
 import { getMe, getMembers, getProject } from "@/lib/data";
-import type { Role } from "@/lib/types";
+import { stageLabel, STAGES, type Role } from "@/lib/types";
 import styles from "./page.module.css";
 
 export const metadata: Metadata = { title: "Project — Legend Labs" };
@@ -73,6 +73,15 @@ function ProjectDetail({ project, canManage, candidates }: DetailProps) {
       />
 
       <section className={ui.metrics} aria-label="Summary">
+        <div className={ui.metric}>
+          <span className={ui.metricLabel}>Stage</span>
+          <span className={`${ui.metricValue} ${styles.stage}`}>{stageLabel(project.stage)}</span>
+          {canManage ? (
+            <StageSelect projectId={project.id} stage={project.stage} />
+          ) : (
+            <span className={ui.metricNote}>{STAGES.find((s) => s.value === project.stage)?.hint}</span>
+          )}
+        </div>
         <div className={ui.metric}>
           <span className={ui.metricLabel}>Environments</span>
           <span className={ui.metricValue}>

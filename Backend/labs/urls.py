@@ -16,6 +16,7 @@ urlpatterns = [
     path("projects", views.projects),
     path("projects/new", changes.create_project),
     path("projects/<str:project_id>", views.project_detail),
+    path("projects/<str:project_id>/stage", changes.change_stage),
     path("projects/<str:project_id>/people", changes.add_person),
     path("projects/<str:project_id>/people/<str:user_id>/remove", changes.remove_person),
     path("environments", views.environments),

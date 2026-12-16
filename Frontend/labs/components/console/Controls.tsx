@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { api } from "@/lib/api/client";
-import type { Role } from "@/lib/types";
+import { STAGES, type Role, type Stage } from "@/lib/types";
 import f from "./forms.module.css";
 import { useAction } from "./useAction";
 
@@ -36,6 +36,36 @@ export function MemberActions({ id, name, role }: { id: string; name: string; ro
       >
         Remove
       </button>
+      {error ? <span className={f.error}>{error}</span> : null}
+    </span>
+  );
+}
+
+/** Owners and admins: move the project on (or back) a stage. */
+export function StageSelect({ projectId, stage }: { projectId: string; stage: Stage | null }) {
+  const { run, busy, error } = useAction();
+  return (
+    <span className={f.row}>
+      <select
+        aria-label="Change stage"
+        className={`${f.select} ${f.smallSelect}`}
+        value={stage ?? ""}
+        disabled={busy}
+        onChange={(e) =>
+          void run(() => api(`/projects/${encodeURIComponent(projectId)}/stage`, { body: { stage: e.target.value } }))
+        }
+      >
+        {stage ? null : (
+          <option value="" disabled>
+            Choose a stage…
+          </option>
+        )}
+        {STAGES.map((s) => (
+          <option key={s.value} value={s.value}>
+            {s.label}
+          </option>
+        ))}
+      </select>
       {error ? <span className={f.error}>{error}</span> : null}
     </span>
   );

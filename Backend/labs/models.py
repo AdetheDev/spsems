@@ -30,6 +30,16 @@ class LabsMember(models.Model):
 
 
 class Project(models.Model):
+    class Stage(models.TextChoices):
+        """How far along it is, in order. The labels are in Frontend/labs/lib/types.ts."""
+
+        PLANNING = "planning"
+        DESIGN_SYSTEM = "design_system"
+        DESIGN = "design"
+        DEVELOPMENT = "development"
+        TESTING = "testing"
+        LIVE = "live"
+
     id = models.TextField(primary_key=True)
     name = models.TextField()
     description = models.TextField(db_default="")
@@ -38,6 +48,8 @@ class Project(models.Model):
     stack = models.JSONField(db_default=models.Value([], models.JSONField()))
     # [{"name": "Web app", "tech": "Next.js"}, ...]
     parts = models.JSONField(db_default=models.Value([], models.JSONField()))
+    # Null for projects added before stages existed, until someone picks one.
+    stage = models.TextField(choices=Stage.choices, null=True)
     created_at = models.DateTimeField(db_default=Now())
 
     class Meta:
@@ -47,6 +59,13 @@ class Project(models.Model):
             models.CheckConstraint(
                 condition=models.Q(repo_url__isnull=True) | models.Q(repo_url__startswith="https://"),
                 name="labs_projects_repo_https",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(stage__isnull=True)
+                | models.Q(
+                    stage__in=["planning", "design_system", "design", "development", "testing", "live"]
+                ),
+                name="labs_projects_stage_valid",
             ),
         ]
 
