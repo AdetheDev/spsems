@@ -15,6 +15,10 @@ import httpx
 import jwt
 from django.conf import settings
 
+# Seconds this server's clock may differ from Supabase's. Without it, a token issued "in the
+# future" by a clock running slightly ahead is refused and sign-in fails.
+CLOCK_LEEWAY = 10
+
 
 @dataclass(frozen=True)
 class Tokens:
@@ -122,11 +126,17 @@ class SupabaseAuth:
                     algorithms=["HS256"],
                     audience="authenticated",
                     options=options,
+                    leeway=CLOCK_LEEWAY,
                 )
             else:
                 key = self.jwks.get_signing_key_from_jwt(token).key
                 claims = jwt.decode(
-                    token, key, algorithms=["ES256", "RS256"], audience="authenticated", options=options
+                    token,
+                    key,
+                    algorithms=["ES256", "RS256"],
+                    audience="authenticated",
+                    options=options,
+                    leeway=CLOCK_LEEWAY,
                 )
         except jwt.ExpiredSignatureError:
             return ClaimsResult(None, "expired")
