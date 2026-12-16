@@ -1,5 +1,9 @@
 """Things that only go wrong once deployed."""
 
+import json
+import os
+import subprocess
+import sys
 import tomllib
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
@@ -61,3 +65,20 @@ def test_rate_limit_holds_under_simultaneous_attempts():
             assert sum(pool.map(attempt, range(20))) == 5
         finally:
             pool.submit(clean_up).result()
+
+
+def test_allowed_hosts_take_pasted_urls_and_vercels_own_addresses():
+    def hosts(**env: str) -> list[str]:
+        code = "import json; from tests.settings import ALLOWED_HOSTS; print(json.dumps(ALLOWED_HOSTS))"
+        out = subprocess.run(  # noqa: S603
+            [sys.executable, "-c", code], cwd=ROOT, env={**os.environ, **env}, capture_output=True, check=True
+        )
+        return json.loads(out.stdout)
+
+    pasted = " https://API.example.com/ , other.example.com,"
+    assert hosts(ALLOWED_HOSTS=pasted, VERCEL="") == ["api.example.com", "other.example.com"]
+    on_vercel = hosts(
+        ALLOWED_HOSTS="wrong.example", VERCEL="1", VERCEL_PROJECT_PRODUCTION_URL="api.vercel.app"
+    )
+    assert "api.vercel.app" in on_vercel
+    assert "api.vercel.app" not in hosts(ALLOWED_HOSTS="a.example", VERCEL="", VERCEL_URL="api.vercel.app")

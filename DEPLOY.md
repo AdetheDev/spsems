@@ -37,7 +37,7 @@ Set these for the **Production** environment. Changing one needs a redeploy.
 | `SUPABASE_URL`, `SUPABASE_ANON_KEY` | From Supabase. |
 | `SUPABASE_SERVICE_ROLE_KEY` | From Supabase. Sensitive. |
 | `DATABASE_URL` | Supabase's **transaction pooler, port 6543**. The session pooler (5432) runs out of connections. Sensitive. |
-| `ALLOWED_HOSTS` | The backend's hostname, no scheme: `spsems-api.vercel.app` |
+| `ALLOWED_HOSTS` | Only needed for extra hostnames. The project's own Vercel addresses are accepted automatically, as long as **Automatically expose System Environment Variables** is on. |
 | `CONSOLE_APP_URL`, `LABS_APP_URL` | The frontends' production URLs. Changes sent from any other origin are refused, and single sign-in links point at these. |
 | `TRUST_PROXY` | `true`. Vercel overwrites `X-Forwarded-For`, so visitors can't forge it. |
 | `SUPABASE_JWT_SECRET` | Only for a Supabase project on the legacy JWT secret. |

@@ -39,7 +39,21 @@ ON_VERCEL = os.environ.get("VERCEL") == "1"
 PRODUCTION = ON_VERCEL or os.environ.get("DJANGO_ENV", "development") == "production"
 DEBUG = not PRODUCTION and os.environ.get("DJANGO_DEBUG", "false") == "true"
 SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
-ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
+
+
+def _hostname(value: str) -> str:
+    """Just the host, even if a whole URL was pasted in: " https://api.example.com/ "."""
+    return value.strip().strip("\"'").split("://")[-1].split("/")[0].lower()
+
+
+# On Vercel, also the addresses Vercel itself gives this project, so they needn't be typed in.
+_hosts = os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
+if ON_VERCEL:
+    _hosts += [
+        os.environ.get(name, "")
+        for name in ("VERCEL_PROJECT_PRODUCTION_URL", "VERCEL_BRANCH_URL", "VERCEL_URL")
+    ]
+ALLOWED_HOSTS = [host for host in map(_hostname, _hosts) if host]
 
 # No admin, Django auth or Django sessions: Supabase owns accounts and the backend keeps
 # its own session table (core.AppSession).
