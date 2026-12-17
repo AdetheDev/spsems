@@ -81,8 +81,12 @@ def access_requests(request: HttpRequest) -> HttpResponse:
 
 
 def _ask_for_access(request: HttpRequest) -> HttpResponse:
-    """From the "no access" screen: anyone signed in who isn't on the team yet."""
-    session = require_session(request, APP)
+    """From the "no access" screen: anyone signed in who isn't on the team yet.
+
+    The console asks for two-step sign-in only once someone is on the team (they can't set it up
+    before), so asking works with just the password. It only records who asked.
+    """
+    session = require_session(request, APP, allow_partial=True)
     if find_member(APP, session.user_id):
         raise ApiError(409, "already_member", "You're already on the team.")
     recent = ConsoleAccessRequest.objects.filter(

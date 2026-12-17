@@ -6,7 +6,7 @@ from console.institutions import hash_setup_code
 from console.models import ConsoleAuditEntry, ConsoleMember, Institution, SetupCode, SupportRequest
 from core.models import AppSession
 
-from .fakes import error_code, make_user, post, sign_in
+from .fakes import GOOD_CODE, error_code, make_user, post, sign_in
 
 pytestmark = pytest.mark.django_db
 
@@ -94,4 +94,7 @@ class TestTeam:
         url = f"/console/access-requests/{waiting['id']}/decision"
         assert post(lead, url, {"outcome": "approved"}).status_code == 200
         assert error_code(post(lead, url, {"outcome": "declined"})) == "already_decided"
+        # Approved, but the console still wants their second step before anything else.
+        assert error_code(visitor.get("/console/me")) == "mfa_required"
+        assert post(visitor, "/console/auth/verify", {"code": GOOD_CODE}).status_code == 200
         assert visitor.get("/console/me").json()["role"] == "support"
