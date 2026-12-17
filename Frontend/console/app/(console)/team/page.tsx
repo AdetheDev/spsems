@@ -63,7 +63,15 @@ async function Team() {
               {members.map((m) => (
                 <tr key={m.id}>
                   <th scope="row" className={styles.name} data-label="Name">
-                    {m.isYou ? `${m.name} (you)` : m.name}
+                    <span className={styles.nameLine} title={m.username ? `@${m.username}` : m.name}>
+                      {m.username ? `@${m.username}` : m.name}
+                      {m.isYou ? " (you)" : ""}
+                    </span>
+                    {m.username && m.username !== m.name ? (
+                      <span className={styles.subName} title={m.name}>
+                        {m.name}
+                      </span>
+                    ) : null}
                   </th>
                   <td data-label="Role">{m.role}</td>
                   <td className={m.twoStepOn ? styles.on : styles.off} data-label="Two-step sign-in">{m.twoStepOn ? "On" : "Off"}</td>

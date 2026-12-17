@@ -33,6 +33,8 @@ export type TeamRole = "Team lead" | "Support";
 export type TeamMember = {
   id: string;
   name: string;
+  /** Set on their profile page; shown instead of the name (which may still be their email). */
+  username?: string | null;
   isYou?: boolean;
   role: TeamRole;
   twoStepOn: boolean;

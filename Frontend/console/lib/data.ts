@@ -79,11 +79,12 @@ export async function getSupportRequest(id: string): Promise<{ request: SupportR
 
 export async function getTeam(): Promise<TeamMember[]> {
   const { members } = await serverGet<{
-    members: { id: string; name: string; role: string; lastActiveAt: string | null; twoStepOn: boolean; isYou: boolean }[];
+    members: { id: string; name: string; username: string | null; role: string; lastActiveAt: string | null; twoStepOn: boolean; isYou: boolean }[];
   }>("/team");
   return members.map((m) => ({
     id: m.id,
     name: m.name,
+    username: m.username,
     isYou: m.isYou,
     role: roleLabel(m.role),
     twoStepOn: m.twoStepOn,

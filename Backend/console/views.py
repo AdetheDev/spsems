@@ -8,13 +8,14 @@ Team leads manage institutions, setup codes and the team; support members answer
 from typing import Annotated
 
 from django.db import transaction
-from django.db.models import Case, F, IntegerField, Value, When
+from django.db.models import Case, F, IntegerField, OuterRef, Subquery, Value, When
 from django.http import HttpRequest, HttpResponse
 from django.utils import timezone
 from pydantic import BaseModel, StringConstraints
 
 from core.http import ApiError, camel, camel_all, forbidden, methods, not_found, ok, parse_uuid, read_json
 from core.members import Member, audit, find_member, initials, touch_member, two_step_on
+from core.models import Profile
 from core.profile import summary as profile_summary
 from core.session import require_session
 
@@ -182,9 +183,12 @@ def support_reply(request: HttpRequest, request_id: str) -> HttpResponse:
 def team(request: HttpRequest) -> HttpResponse:
     me_ = require_member(request)
     rows = (
-        ConsoleMember.objects.annotate(two_step_on=two_step_on())
+        ConsoleMember.objects.annotate(
+            two_step_on=two_step_on(),
+            username=Subquery(Profile.objects.filter(user_id=OuterRef("user_id")).values("username")[:1]),
+        )
         .order_by("created_at")
-        .values("name", "role", "last_active_at", "two_step_on", id=F("user_id"))
+        .values("name", "username", "role", "last_active_at", "two_step_on", id=F("user_id"))
     )
     return ok({"members": [{**camel(r), "isYou": str(r["id"]) == me_.user_id} for r in rows]})
 

@@ -97,7 +97,7 @@
 
 .table {
   width: 100%;
-  min-width: 560px;
+  min-width: 680px;
   border-collapse: collapse;
   table-layout: fixed;
   font-size: 14px;
@@ -106,15 +106,15 @@
 
 /* Column widths include the 12px gap after each cell and the 20px card padding. */
 .colRole {
-  width: 142px;
+  width: 118px;
 }
 
 .colTwoStep {
-  width: 172px;
+  width: 140px;
 }
 
 .colActive {
-  width: 150px;
+  width: 124px;
 }
 
 .table th,
@@ -148,6 +148,21 @@
 
 .table .name {
   font-weight: 600;
+}
+
+/* One line each, cut with "…" rather than broken letter by letter. */
+.nameLine,
+.subName {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.subName {
+  color: var(--color-text-muted);
+  font-size: 13px;
+  font-weight: 400;
 }
 
 .table .on {
