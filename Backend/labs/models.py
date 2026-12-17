@@ -113,15 +113,71 @@ class Deploy(models.Model):
         SUCCEEDED = "succeeded"
         FAILED = "failed"
 
+    class Source(models.TextChoices):
+        MANUAL = "manual"
+        VERCEL = "vercel"
+        GITHUB = "github"
+
     environment = models.ForeignKey(Environment, on_delete=models.DB_CASCADE, related_name="deploys")
     by = models.ForeignKey(AuthUser, null=True, on_delete=models.DB_SET_NULL, related_name="+")
     by_name = models.TextField()
     result = models.TextField(choices=Result.choices)
     at = models.DateTimeField(db_default=Now())
+    # Who reported it: a person on the Environments page, or a connected hosting platform.
+    source = models.TextField(choices=Source.choices, db_default="manual")
+    # The platform's own id for the deploy, so a repeated report isn't recorded twice.
+    external_id = models.TextField(null=True)
+    # Where to see it on the platform.
+    link = models.TextField(null=True)
+    # The end of the build log, for failed deploys.
+    log = models.TextField(null=True)
 
     class Meta:
         db_table = "labs_deploys"
         indexes = [models.Index(fields=["-at"], name="labs_deploys_at_idx")]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(source__in=["manual", "vercel", "github"]),
+                name="labs_deploys_source_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(link__isnull=True) | models.Q(link__startswith="https://"),
+                name="labs_deploys_link_https",
+            ),
+            models.UniqueConstraint(
+                fields=["source", "external_id"],
+                condition=models.Q(external_id__isnull=False),
+                name="labs_deploys_external_unique",
+            ),
+        ]
+
+
+class HostingConnection(models.Model):
+    """A hosting platform that reports a project's deploys to Labs by itself."""
+
+    class Provider(models.TextChoices):
+        VERCEL = "vercel"
+        GITHUB = "github"
+
+    id = models.UUIDField(primary_key=True, db_default=models.Func(function="gen_random_uuid"))
+    project = models.ForeignKey(Project, on_delete=models.DB_CASCADE, related_name="+")
+    provider = models.TextField(choices=Provider.choices)
+    # Both encrypted (core/secrets.py). The secret proves a report came from the platform; the
+    # access key (Vercel only, optional) lets Labs fetch a failed build's log.
+    secret = models.BinaryField(null=True)
+    access_key = models.BinaryField(null=True)
+    created_at = models.DateTimeField(db_default=Now())
+    created_by_name = models.TextField()
+    last_report_at = models.DateTimeField(null=True)
+
+    class Meta:
+        db_table = "labs_hosting_connections"
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(provider__in=["vercel", "github"]), name="labs_hosting_provider_valid"
+            ),
+            models.UniqueConstraint(fields=["project", "provider"], name="labs_hosting_one_per_provider"),
+        ]
 
 
 class AccessRequest(models.Model):

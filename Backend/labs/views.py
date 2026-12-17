@@ -309,6 +309,8 @@ def _is_spsems_console(url: str | None) -> bool:
 
 @methods("GET")
 def project_detail(request: HttpRequest, project_id: str) -> HttpResponse:
+    from .hosting import connections_for  # hosting.py imports this module
+
     me_ = require_member(request)
     project = Project.objects.filter(id=parse_slug(project_id)).first()
     if project is None:
@@ -332,6 +334,14 @@ def project_detail(request: HttpRequest, project_id: str) -> HttpResponse:
         .values("at", "by_name", environment_name=F("environment__name"))
         .first()
     )
+    recent = (
+        Deploy.objects.filter(environment__project=project)
+        .order_by("-at", "-id")
+        .values(
+            "id", "at", "result", "by_name", "source", "link", "log", environment_name=F("environment__name")
+        )[:10]
+    )
+
     return ok(
         {
             "project": {
@@ -357,6 +367,8 @@ def project_detail(request: HttpRequest, project_id: str) -> HttpResponse:
                 for p in people
             ],
             "lastDeploy": camel(last) if last else None,
+            "recentDeploys": camel_all(recent),
+            "hosting": connections_for(project.id, manager=me_.role in PRODUCTION_ROLES),
         }
     )
 
@@ -401,6 +413,8 @@ def deploys(request: HttpRequest) -> HttpResponse:
         "at",
         "result",
         "by_name",
+        "source",
+        "link",
         "environment_id",
         environment_name=F("environment__name"),
         project_id=F("environment__project_id"),

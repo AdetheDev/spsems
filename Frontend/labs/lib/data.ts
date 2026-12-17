@@ -197,6 +197,8 @@ export async function getProject(id: string) {
     environments: { id: string; name: string; healthy: boolean; lastDeployAt: string | null }[];
     people: { id: string; name: string; role: string; twoStepOn: boolean; canReachProduction: boolean; isYou: boolean }[];
     lastDeploy: { at: string; byName: string; environmentName: string } | null;
+    recentDeploys: ApiProjectDeploy[];
+    hosting: HostingConnection[];
   }>(`/projects/${encodeURIComponent(id)}`);
 
   return {
@@ -213,8 +215,61 @@ export async function getProject(id: string) {
     lastDeploy: data.lastDeploy
       ? { short: formatAgoShort(data.lastDeploy.at), detail: `${data.lastDeploy.environmentName}, by ${data.lastDeploy.byName}` }
       : { short: "None", detail: "No deploys yet" },
+    recentDeploys: data.recentDeploys.map(
+      (d): ProjectDeploy => ({
+        id: d.id,
+        when: formatWhen(d.at),
+        environment: d.environmentName,
+        by: d.byName,
+        failed: d.result === "failed",
+        source: d.source,
+        link: d.link,
+        log: d.log,
+      }),
+    ),
+    hosting: data.hosting.map((h) => ({
+      ...h,
+      lastReport: h.lastReportAt ? `Last report ${formatAgo(h.lastReportAt).toLowerCase()}` : "No reports yet",
+    })),
   };
 }
+
+type DeploySource = "manual" | "vercel" | "github";
+
+type ApiProjectDeploy = {
+  id: number;
+  at: string;
+  result: "succeeded" | "failed";
+  byName: string;
+  source: DeploySource;
+  link: string | null;
+  log: string | null;
+  environmentName: string;
+};
+
+export type ProjectDeploy = {
+  id: number;
+  when: string;
+  environment: string;
+  by: string;
+  failed: boolean;
+  source: DeploySource;
+  link: string | null;
+  log: string | null;
+};
+
+/** A hosting platform reporting this project's deploys. `id` and the links are for owners and admins only. */
+export type HostingConnection = {
+  provider: "vercel" | "github";
+  label: string;
+  ready: boolean;
+  lastReportAt: string | null;
+  id?: string;
+  webhookUrl?: string;
+  hasAccessKey?: boolean;
+  createdAt?: string;
+  createdBy?: string;
+};
 
 /** Null when the viewer's role can't see settings. */
 export async function getSettings(): Promise<ConsoleSettings | null> {

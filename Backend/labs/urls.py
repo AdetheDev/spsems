@@ -2,7 +2,7 @@ from django.urls import include, path
 
 from core.urls import auth_urls, profile_urls
 
-from . import changes, views
+from . import changes, hosting, views
 
 urlpatterns = [
     path("auth/", include(auth_urls("labs"))),
@@ -21,6 +21,12 @@ urlpatterns = [
     path("projects/<str:project_id>/console", changes.change_console_link),
     path("projects/<str:project_id>/people", changes.add_person),
     path("projects/<str:project_id>/people/<str:user_id>/remove", changes.remove_person),
+    path("projects/<str:project_id>/hosting", hosting.connect),
+    path("hosting/<str:connection_id>/keys", hosting.save_keys),
+    path("hosting/<str:connection_id>/new-secret", hosting.new_secret),
+    path("hosting/<str:connection_id>/remove", hosting.disconnect),
+    # Called by Vercel or GitHub Actions, not a browser: see core/middleware.py.
+    path("hooks/deploys/<str:connection_id>", hosting.report),
     path("environments", views.environments),
     path("environments/<str:environment_id>/deploys", changes.record_deploy),
     path("deploys", views.deploys),

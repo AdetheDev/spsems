@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import ui from "@/components/console/console.module.css";
 import { AddPerson, ConsoleLinkEditor, OpenConsole, RemovePerson, StageSelect } from "@/components/console/Controls";
+import { DeployHistory } from "@/components/console/DeployHistory";
 import { EnvironmentList } from "@/components/console/EnvironmentList";
+import { HostingCard } from "@/components/console/HostingCard";
 import { PageHeader } from "@/components/console/PageHeader";
 import { getMe, getMembers, getProject } from "@/lib/data";
 import { stageLabel, STAGES, type Role } from "@/lib/types";
@@ -105,57 +107,57 @@ function ProjectDetail({ project, canManage, candidates }: DetailProps) {
       </section>
 
       <div className={ui.columns}>
-        <section
-          className={`${ui.card} ${ui.tableCard} ${ui.mainColumn}`}
-          aria-labelledby="people-heading"
-        >
-          <div className={ui.cardHeader}>
-            <h2 id="people-heading" className={ui.cardTitle}>
-              Who can work on it
-            </h2>
-          </div>
-          <table className={ui.table}>
-            <thead>
-              <tr>
-                <th scope="col">Name</th>
-                <th scope="col" style={{ width: 122 }}>
-                  Role
-                </th>
-                <th scope="col" style={{ width: 252 }}>
-                  Can reach
-                </th>
-                {canManage ? (
-                  <th scope="col" style={{ width: 110 }}>
-                    <span className={ui.muted}>Change</span>
+        <div className={`${ui.mainColumn} ${styles.mainStack}`}>
+          <section className={`${ui.card} ${ui.tableCard}`} aria-labelledby="people-heading">
+            <div className={ui.cardHeader}>
+              <h2 id="people-heading" className={ui.cardTitle}>
+                Who can work on it
+              </h2>
+            </div>
+            <table className={ui.table}>
+              <thead>
+                <tr>
+                  <th scope="col">Name</th>
+                  <th scope="col" style={{ width: 122 }}>
+                    Role
                   </th>
-                ) : null}
-              </tr>
-            </thead>
-            <tbody>
-              {people.map((p) => (
-                <tr key={p.id}>
-                  <th scope="row" className={ui.rowTitle}>
-                    {p.name}
-                    {p.isYou ? " (you)" : ""}
+                  <th scope="col" style={{ width: 252 }}>
+                    Can reach
                   </th>
-                  <td data-label="Role">{p.role}</td>
-                  <td data-label="Can reach" data-wide>
-                    {p.twoStep ? (
-                      p.reach
-                    ) : (
-                      <span className={`${ui.warningPill} ${styles.smallPill}`}>
-                        {p.reach} only until two-step is on
-                      </span>
-                    )}
-                  </td>
                   {canManage ? (
-                    <td>{p.isYou ? null : <RemovePerson projectId={project.id} userId={p.id} name={p.name} />}</td>
+                    <th scope="col" style={{ width: 110 }}>
+                      <span className={ui.muted}>Change</span>
+                    </th>
                   ) : null}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
+              </thead>
+              <tbody>
+                {people.map((p) => (
+                  <tr key={p.id}>
+                    <th scope="row" className={ui.rowTitle}>
+                      {p.name}
+                      {p.isYou ? " (you)" : ""}
+                    </th>
+                    <td data-label="Role">{p.role}</td>
+                    <td data-label="Can reach" data-wide>
+                      {p.twoStep ? (
+                        p.reach
+                      ) : (
+                        <span className={`${ui.warningPill} ${styles.smallPill}`}>
+                          {p.reach} only until two-step is on
+                        </span>
+                      )}
+                    </td>
+                    {canManage ? (
+                      <td>{p.isYou ? null : <RemovePerson projectId={project.id} userId={p.id} name={p.name} />}</td>
+                    ) : null}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+          <DeployHistory deploys={project.recentDeploys} />
+        </div>
 
         <div className={ui.sideColumn}>
           {canManage || project.consoleUrl ? (
@@ -183,6 +185,7 @@ function ProjectDetail({ project, canManage, candidates }: DetailProps) {
             </dl>
           </section>
           <EnvironmentList environments={project.environments} />
+          <HostingCard projectId={project.id} connections={project.hosting} canManage={canManage} />
         </div>
       </div>
     </div>

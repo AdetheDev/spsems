@@ -44,3 +44,11 @@
   font-size: 14px;
   overflow-wrap: anywhere;
 }
+
+/* People, then recent deploys, in the wide column. */
+.mainStack {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}

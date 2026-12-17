@@ -1,0 +1,226 @@
+/* The Hosting card and the Recent deploys list on a project page. */
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 20px;
+}
+
+.connection {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  background: var(--color-surface-raised);
+  border-radius: var(--radius);
+  min-width: 0;
+}
+
+.connectionHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.provider {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.state {
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.setup {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.setup summary {
+  cursor: pointer;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.setup[open] summary {
+  margin-bottom: 10px;
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding-left: 18px;
+  line-height: 20px;
+}
+
+.steps li {
+  min-width: 0;
+}
+
+.keys {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.field .select {
+  font-weight: 400;
+}
+
+.copy {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  min-width: 0;
+}
+
+.code {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.inlineCode {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+}
+
+.secret {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 12px;
+  padding: 10px;
+  border: 1px solid var(--color-warning);
+  border-radius: var(--radius);
+}
+
+.snippet,
+.logText {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  max-height: 260px;
+  overflow: auto;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 18px;
+  white-space: pre;
+}
+
+/* Recent deploys */
+
+.empty {
+  margin: 0;
+  padding: 18px 20px;
+  font-size: 14px;
+}
+
+.deploys {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.deploy {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--color-border);
+  min-width: 0;
+}
+
+.deploy:first-child {
+  border-top: 0;
+}
+
+.deployRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.result {
+  flex: none;
+  width: 84px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.succeeded {
+  color: var(--color-success);
+}
+
+.failed {
+  color: var(--color-warning);
+}
+
+.deployWhat {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.deployEnv {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.log summary {
+  cursor: pointer;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Build logs wrap in the narrow column; the workflow step keeps its exact layout. */
+.logText {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.errorLine {
+  color: var(--color-danger);
+}
+
+@media (max-width: 640px) {
+  .deployRow {
+    flex-wrap: wrap;
+  }
+
+  .result {
+    width: auto;
+  }
+}

@@ -15,6 +15,9 @@ from .supabase import SupabaseError
 log = logging.getLogger("spsems")
 
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+# Called by hosting platforms, which send no Origin. Each report proves itself with a secret
+# instead, and there are no cookies involved (labs/hosting.py).
+WEBHOOK_PREFIXES = ("/labs/hooks/",)
 
 
 def app_for_path(path: str) -> str | None:
@@ -40,6 +43,7 @@ class ApiMiddleware:
         if (
             app
             and request.method not in SAFE_METHODS
+            and not request.path.startswith(WEBHOOK_PREFIXES)
             and request.headers.get("Origin") != settings.APP_URLS[app]
         ):
             response: HttpResponse = error_response(
