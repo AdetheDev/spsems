@@ -70,6 +70,8 @@ class AuthGateway(Protocol):
         self, token_hash: str, link_type: Literal["recovery", "invite"], password: str
     ) -> tuple[ResetStatus, str | None]: ...
     def invite(self, email: str, name: str, redirect_to: str) -> str | None: ...
+    def check_password(self, email: str, password: str) -> bool: ...
+    def set_password(self, user_id: str, password: str) -> Literal["ok", "weak_password"]: ...
     def session_for(self, email: str) -> Tokens | None: ...
 
 
@@ -281,6 +283,27 @@ class SupabaseAuth:
             and m["timestamp"] >= oldest
             for m in methods
         )
+
+    def check_password(self, email: str, password: str) -> bool:
+        """Whether this is the account's password. Closes the Supabase session the check opened."""
+        tokens = self.sign_in(email, password)
+        if tokens is None:
+            return False
+        try:
+            self.sign_out(tokens.access_token, "local")
+        except Exception:  # the check already succeeded; a stray session just expires
+            log.warning("couldn't close the password-check session")
+        return True
+
+    def set_password(self, user_id: str, password: str) -> Literal["ok", "weak_password"]:
+        status, data = self._call(
+            "PUT", f"/admin/users/{quote(user_id, safe='')}", admin=True, body={"password": password}
+        )
+        if status == 200:
+            return "ok"
+        if self._error_code(data) == "weak_password" or status == 422:
+            return "weak_password"
+        raise SupabaseError(f"set password failed: {self._error_code(data)}")
 
     def invite(self, email: str, name: str, redirect_to: str) -> str | None:
         with _email_errors("invite"):

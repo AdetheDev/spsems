@@ -93,6 +93,15 @@ class FakeAuth:
         user = AuthUser.objects.filter(email=email).first()
         return self._issue(str(user.id), email, str(uuid.uuid4()), "aal1") if user else None
 
+    def check_password(self, email, password):
+        return self.passwords.get(email) == password
+
+    def set_password(self, user_id, password):
+        if password == "password1234":
+            return "weak_password"
+        self.passwords[AuthUser.objects.get(id=user_id).email] = password
+        return "ok"
+
     def invite(self, email, name, redirect_to):
         if AuthUser.objects.filter(email=email).exists():
             return None

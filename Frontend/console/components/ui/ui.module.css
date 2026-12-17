@@ -130,6 +130,15 @@
   text-decoration: underline;
 }
 
+button.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 /* Cards */
 
 .card {

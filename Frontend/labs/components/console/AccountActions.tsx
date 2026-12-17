@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
+import field from "@/components/auth/AuthForm.module.css";
 import { OtpInput } from "@/components/auth/OtpInput";
+import { PasswordInput } from "@/components/auth/PasswordInput";
 import { api } from "@/lib/api/client";
 import ui from "./console.module.css";
 import f from "./forms.module.css";
@@ -123,33 +125,91 @@ function TwoStepCard({ enrolled, recoveryCodesLeft }: { enrolled: boolean; recov
 }
 
 function PasswordCard({ email }: { email: string }) {
-  const { run, busy, error } = useAction();
+  const { run, busy, error, setError } = useAction();
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [changed, setChanged] = useState(false);
+  const reset = useAction();
   const [sent, setSent] = useState(false);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setChanged(false);
+    if (!current) return setError("Enter your current password.");
+    if (next.length < 12) return setError("Use at least 12 characters for the new password.");
+    if (next !== confirm) return setError("The new passwords don't match.");
+    const done = await run(
+      () => api("/auth/change-password", { body: { currentPassword: current, newPassword: next } }).then(() => true),
+      { refresh: false },
+    );
+    if (done) {
+      setCurrent("");
+      setNext("");
+      setConfirm("");
+      setChanged(true);
+    }
+  }
+
+  const input = (id: string, label: string, value: string, set: (v: string) => void, autoComplete: string) => (
+    <div className={field.field}>
+      <label htmlFor={id} className={field.label}>
+        {label}
+      </label>
+      <PasswordInput
+        id={id}
+        autoComplete={autoComplete}
+        value={value}
+        onChange={(e) => {
+          set(e.target.value);
+          setError(null);
+          setChanged(false);
+        }}
+      />
+    </div>
+  );
+
   return (
     <Card title="Password" id="password-heading">
-      <p>
-        To change your password, we email a link to <strong>{email}</strong>. Saving a new password signs you
-        out everywhere.
-      </p>
-      {sent ? (
-        <p className={ui.success} role="status">
-          Check your email for the link.
-        </p>
-      ) : (
+      <form className={f.padded} style={{ padding: 0 }} onSubmit={submit} noValidate>
+        <input type="email" name="username" autoComplete="username" value={email} readOnly hidden />
+        {input("current-password", "Current password", current, setCurrent, "current-password")}
+        {input("new-password", "New password", next, setNext, "new-password")}
+        {input("confirm-password", "Confirm new password", confirm, setConfirm, "new-password")}
+        <p className={f.hint}>At least 12 characters. Other devices are signed out; you stay signed in here.</p>
+        {error ? (
+          <p className={f.error} role="alert">
+            {error}
+          </p>
+        ) : null}
+        {changed ? (
+          <p className={ui.success} role="status">
+            Password changed.
+          </p>
+        ) : null}
         <div className={f.row}>
-          <button
-            type="button"
-            className={ui.secondaryButton}
-            disabled={busy}
-            onClick={async () => {
-              if (await run(() => api("/auth/forgot-password", { body: { email } }), { refresh: false })) setSent(true);
-            }}
-          >
-            {busy ? "Sending…" : "Email me a link"}
+          <button type="submit" className={ui.primaryButton} disabled={busy}>
+            {busy ? "Changing…" : "Change password"}
           </button>
         </div>
-      )}
-      {error ? <p className={f.error}>{error}</p> : null}
+      </form>
+      <p className={f.hint}>
+        Forgot your current password?{" "}
+        {sent ? (
+          <span role="status">We&apos;ve emailed a link to {email}.</span>
+        ) : (
+          <button
+            type="button"
+            className={ui.textButton}
+            disabled={reset.busy}
+            onClick={async () => {
+              if (await reset.run(() => api("/auth/forgot-password", { body: { email } }), { refresh: false })) setSent(true);
+            }}
+          >
+            {reset.busy ? "Sending…" : "Email me a link instead"}
+          </button>
+        )}
+      </p>
     </Card>
   );
 }

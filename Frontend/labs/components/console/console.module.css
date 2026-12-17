@@ -368,3 +368,24 @@ button.warningPill:focus-visible,
     display: none !important;
   }
 }
+
+/* A button that reads as a link, inside a sentence. */
+.textButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.textButton:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.textButton:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
+}

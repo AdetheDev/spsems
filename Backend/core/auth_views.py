@@ -336,6 +336,32 @@ def reset_password(request: HttpRequest, app: str) -> HttpResponse:
     return ok({"next": "sign-in"})
 
 
+class ChangePasswordBody(BaseModel):
+    currentPassword: Annotated[str, StringConstraints(min_length=1, max_length=256)]
+    newPassword: Annotated[str, AfterValidator(_password)]
+
+
+@methods("POST")
+def change_password(request: HttpRequest, app: str) -> HttpResponse:
+    """Signed in and knows the current password: sets a new one, no email needed."""
+    body = read_json(request, ChangePasswordBody)
+    session = require_session(request, app)
+    ratelimit.hit(f"{app}:change-password", session.user_id, limit=5, window_seconds=15 * MIN)
+    gateway = get_gateway()
+    if not gateway.check_password(session.email, body.currentPassword):
+        raise ApiError(400, "wrong_password", "Your current password isn't right.")
+    if body.newPassword == body.currentPassword:
+        raise ApiError(400, "password_reused", "Choose a different password from your current one.")
+    if gateway.set_password(session.user_id, body.newPassword) == "weak_password":
+        raise ApiError(
+            400, "password_weak", "That password is too easy to guess. Choose a longer or less common one."
+        )
+    # Other devices and the other app sign in again; this session carries on.
+    AppSession.objects.filter(user_id=session.user_id).exclude(session_id=session.session_id).delete()
+    audit(app, find_member(app, session.user_id), "Changed their password")
+    return ok({"ok": True})
+
+
 # ---- Account ----------------------------------------------------------------------------------
 
 

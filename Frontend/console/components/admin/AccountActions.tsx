@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { OtpInput } from "@/components/OtpInput";
+import { PasswordField } from "@/components/auth/PasswordField";
 import ui from "@/components/ui/ui.module.css";
 import { useAction } from "@/components/ui/useAction";
 import { api } from "@/lib/api/client";
@@ -119,8 +120,38 @@ function TwoStepCard({ enrolled, recoveryCodesLeft }: { enrolled: boolean; recov
 }
 
 function PasswordCard({ email }: { email: string }) {
-  const { run, busy, error } = useAction();
+  const { run, busy, error, setError } = useAction();
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [changed, setChanged] = useState(false);
+  const reset = useAction();
   const [sent, setSent] = useState(false);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setChanged(false);
+    if (!current) return setError("Enter your current password.");
+    if (next.length < 12) return setError("Use at least 12 characters for the new password.");
+    if (next !== confirm) return setError("The new passwords don't match.");
+    const done = await run(
+      () => api("/auth/change-password", { body: { currentPassword: current, newPassword: next } }).then(() => true),
+      { refresh: false },
+    );
+    if (done) {
+      setCurrent("");
+      setNext("");
+      setConfirm("");
+      setChanged(true);
+    }
+  }
+
+  const onChange = (set: (v: string) => void) => (v: string) => {
+    set(v);
+    setError(null);
+    setChanged(false);
+  };
+
   return (
     <section className={ui.card} aria-labelledby="password-heading">
       <div className={ui.cardHeader}>
@@ -128,31 +159,45 @@ function PasswordCard({ email }: { email: string }) {
           Password
         </h2>
       </div>
-      <div className={ui.padded}>
-        <p>
-          To change your password, we email a link to <strong>{email}</strong>. Saving a new password signs
-          you out everywhere.
-        </p>
-        {sent ? (
-          <p className={ui.success} role="status">
-            Check your email for the link.
+      <form className={ui.padded} onSubmit={submit} noValidate>
+        <input type="email" name="username" autoComplete="username" value={email} readOnly hidden />
+        <PasswordField id="current-password" label="Current password" value={current} onChange={onChange(setCurrent)} autoComplete="current-password" />
+        <PasswordField id="new-password" label="New password" value={next} onChange={onChange(setNext)} autoComplete="new-password" />
+        <PasswordField id="confirm-password" label="Confirm new password" value={confirm} onChange={onChange(setConfirm)} autoComplete="new-password" />
+        <p className={ui.muted}>At least 12 characters. Other devices are signed out; you stay signed in here.</p>
+        {error ? (
+          <p className={ui.error} role="alert">
+            {error}
           </p>
-        ) : (
-          <div className={ui.actions}>
+        ) : null}
+        {changed ? (
+          <p className={ui.success} role="status">
+            Password changed.
+          </p>
+        ) : null}
+        <div className={ui.actions}>
+          <button type="submit" className={ui.button} disabled={busy}>
+            {busy ? "Changing…" : "Change password"}
+          </button>
+        </div>
+        <p className={ui.muted}>
+          Forgot your current password?{" "}
+          {sent ? (
+            <span role="status">We&apos;ve emailed a link to {email}.</span>
+          ) : (
             <button
               type="button"
-              className={ui.secondary}
-              disabled={busy}
+              className={ui.link}
+              disabled={reset.busy}
               onClick={async () => {
-                if (await run(() => api("/auth/forgot-password", { body: { email } }), { refresh: false })) setSent(true);
+                if (await reset.run(() => api("/auth/forgot-password", { body: { email } }), { refresh: false })) setSent(true);
               }}
             >
-              {busy ? "Sending…" : "Email me a link"}
+              {reset.busy ? "Sending…" : "Email me a link instead"}
             </button>
-          </div>
-        )}
-        {error ? <p className={ui.error}>{error}</p> : null}
-      </div>
+          )}
+        </p>
+      </form>
     </section>
   );
 }
