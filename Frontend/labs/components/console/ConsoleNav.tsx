@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useState, type MouseEvent } from "react";
 import { api } from "@/lib/api/client";
 import type { CurrentUser } from "@/lib/types";
+import { Avatar } from "./Avatar";
 import styles from "./ConsoleNav.module.css";
 
 const ITEMS = [
@@ -100,12 +101,10 @@ export function ConsoleNav({ user, pending }: Props) {
         </ul>
 
         <div className={styles.user}>
-          <span className={styles.avatar} aria-hidden="true">
-            {user?.initials ?? ""}
-          </span>
-          <Link href="/account" className={styles.who} aria-label={`Your account: ${user?.name ?? ""}`}>
+          <Avatar url={user?.avatarUrl} initials={user?.initials ?? ""} />
+          <Link href="/profile" className={styles.who} aria-label={`Your profile: ${user?.name ?? ""}`} onClick={close}>
             <span className={styles.name}>{user?.name ?? ""}</span>
-            <span className={styles.role}>{user?.role ?? ""}</span>
+            <span className={styles.role}>{user?.username ? `@${user.username}` : (user?.role ?? "")}</span>
           </Link>
           <Link href="/sign-in" className={styles.signOut} onClick={signOut}>
             Sign out

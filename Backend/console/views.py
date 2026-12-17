@@ -15,6 +15,7 @@ from pydantic import BaseModel, StringConstraints
 
 from core.http import ApiError, camel, camel_all, forbidden, methods, not_found, ok, parse_uuid, read_json
 from core.members import Member, audit, find_member, initials, touch_member, two_step_on
+from core.profile import summary as profile_summary
 from core.session import require_session
 
 from .models import ConsoleAuditEntry, ConsoleMember, SupportMessage, SupportRequest
@@ -46,8 +47,8 @@ def me(request: HttpRequest) -> HttpResponse:
             "name": m.name,
             "initials": initials(m.name),
             "role": m.role,
-            # Shows the "Legend Labs" link in the sidebar (one sign-in for both apps).
             "labsAccess": find_member("labs", m.user_id) is not None,
+            **profile_summary(m.user_id),
         }
     )
 

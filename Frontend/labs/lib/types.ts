@@ -70,7 +70,15 @@ export type AuditEntry = {
   what: string;
 };
 
-export type CurrentUser = { id?: string; name: string; initials: string; role: Role; consoleAccess?: boolean };
+export type CurrentUser = {
+  id?: string;
+  name: string;
+  initials: string;
+  role: Role;
+  consoleAccess?: boolean;
+  username?: string | null;
+  avatarUrl?: string | null;
+};
 
 /** What each role can do, shown on Team and access and in the invite form. */
 export const roleDescriptions: Record<Role, { summary: string; inviteHint: string }> = {

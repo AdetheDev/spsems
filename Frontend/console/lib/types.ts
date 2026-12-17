@@ -1,6 +1,15 @@
 // Shapes the console components render. lib/data.ts builds them from backend responses.
 
-export type CurrentUser = { id?: string; name: string; initials: string; role: string; isLead?: boolean; labsAccess?: boolean };
+export type CurrentUser = {
+  id?: string;
+  name: string;
+  initials: string;
+  role: string;
+  isLead?: boolean;
+  labsAccess?: boolean;
+  username?: string | null;
+  avatarUrl?: string | null;
+};
 
 export type Institution = { id: string; name: string; shortName: string };
 

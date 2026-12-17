@@ -1,0 +1,65 @@
+.view {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 20px;
+  padding: 24px;
+}
+
+.who {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 220px;
+}
+
+.name {
+  font-size: 26px;
+  line-height: 32px;
+  font-weight: 700;
+}
+
+.bio {
+  max-width: 60ch;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+}
+
+.editor {
+  max-width: 600px;
+}
+
+.photoRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+
+.recent {
+  margin: 0;
+  padding: 0 24px 12px;
+  list-style: none;
+}
+
+.recent li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.recent li:first-child {
+  border-top: 0;
+}
+
+.when {
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.chart {
+  padding: 16px 24px 24px;
+}

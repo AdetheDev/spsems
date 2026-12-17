@@ -1,7 +1,8 @@
 """Shared tables, plus read-only views of the Supabase Auth tables the backend needs."""
 
 from django.db import models
-from django.db.models.functions import Now
+from django.db.models.functions import Length, Now
+from django.db.models.lookups import LessThanOrEqual
 
 
 class AuthUser(models.Model):
@@ -96,3 +97,32 @@ class RateLimit(models.Model):
 
     class Meta:
         db_table = "rate_limits"
+
+
+class Profile(models.Model):
+    """What people say about themselves, shared by both apps. Sign-in stays by email."""
+
+    user = models.OneToOneField(AuthUser, primary_key=True, on_delete=models.DB_CASCADE, related_name="+")
+    # Lowercase letters, numbers and underscores; unique across both apps.
+    username = models.TextField(null=True, unique=True)
+    bio = models.TextField(db_default="")
+    # A small square photo (the browser shrinks it first), served by core/profile.py.
+    avatar = models.BinaryField(null=True)
+    avatar_type = models.TextField(null=True)
+    avatar_version = models.IntegerField(db_default=0)
+    updated_at = models.DateTimeField(db_default=Now())
+
+    class Meta:
+        db_table = "profiles"
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(username__isnull=True) | models.Q(username__regex=r"^[a-z0-9_]{3,30}$"),
+                name="profiles_username_valid",
+            ),
+            models.CheckConstraint(condition=LessThanOrEqual(Length("bio"), 300), name="profiles_bio_length"),
+            models.CheckConstraint(
+                condition=models.Q(avatar__isnull=True)
+                | models.Q(avatar_type__in=["image/webp", "image/png", "image/jpeg"]),
+                name="profiles_avatar_type_valid",
+            ),
+        ]

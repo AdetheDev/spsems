@@ -3,7 +3,16 @@
 from django.urls import path
 
 from . import auth_views as v
-from . import handoff
+from . import handoff, profile
+
+
+def profile_urls(app: str) -> list:
+    kw = {"app": app}
+    return [
+        path("profile", profile.profile, kw),
+        path("profile/avatar", profile.avatar, kw),
+        path("profile/avatar/<str:user_id>", profile.avatar_image, kw),
+    ]
 
 
 def auth_urls(app: str) -> list:

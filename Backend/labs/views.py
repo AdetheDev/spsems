@@ -28,6 +28,7 @@ from core.http import (
 )
 from core.members import Member, audit, display_name, find_member, initials, touch_member, two_step_on
 from core.models import AuthUser
+from core.profile import summary as profile_summary
 from core.session import Session, require_session
 from core.supabase import get_gateway
 
@@ -92,8 +93,8 @@ def me(request: HttpRequest) -> HttpResponse:
             "name": m.name,
             "initials": initials(m.name),
             "role": m.role,
-            # Shows the "SPSEMS Console" link in the sidebar (one sign-in for both apps).
             "consoleAccess": find_member("console", m.user_id) is not None,
+            **profile_summary(m.user_id),
         }
     )
 

@@ -48,8 +48,32 @@ function listRoles(roles: string[]): string {
 }
 
 export async function getMe(): Promise<CurrentUser> {
-  const me = await serverGet<{ id: string; name: string; initials: string; role: string; consoleAccess: boolean }>("/me");
+  const me = await serverGet<{
+    id: string;
+    name: string;
+    initials: string;
+    role: string;
+    consoleAccess: boolean;
+    username: string | null;
+    avatarUrl: string | null;
+  }>("/me");
   return { ...me, role: roleLabel(me.role) };
+}
+
+/** Your profile and your own activity in Legend Labs. */
+export async function getProfile() {
+  const data = await serverGet<{
+    profile: { id: string; name: string; initials: string; role: string; username: string | null; bio: string; avatarUrl: string | null; joinedAt: string | null };
+    activity: { signInsLast30: number; actionsLast30: number; actionsAllTime: number; daily: { day: string; count: number }[]; recent: { at: string; action: string }[] };
+    deploys: { total: number; succeeded: number; failed: number; last30: number };
+    projects: { id: string; name: string; stage: Stage | null; yourDeploys: number; yourLastDeployAt: string | null }[];
+  }>("/profile");
+  return {
+    ...data,
+    profile: { ...data.profile, role: roleLabel(data.profile.role) },
+    activity: { ...data.activity, recent: data.activity.recent.map((r) => ({ ...r, when: formatAgo(r.at) })) },
+    projects: data.projects.map((p) => ({ ...p, lastDeploy: p.yourLastDeployAt ? formatAgo(p.yourLastDeployAt) : "Never" })),
+  };
 }
 
 /** Who is signed in and their two-step state, for the account page. */

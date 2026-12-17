@@ -1,11 +1,12 @@
 from django.urls import include, path
 
-from core.urls import auth_urls
+from core.urls import auth_urls, profile_urls
 
 from . import institutions, people, views
 
 urlpatterns = [
     path("auth/", include(auth_urls("console"))),
+    *profile_urls("console"),
     path("me", views.me),
     path("overview", institutions.overview),
     path("institutions", institutions.institutions),

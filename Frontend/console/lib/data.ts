@@ -17,8 +17,30 @@ type ApiRequestRow = {
 };
 
 export async function getMe(): Promise<CurrentUser> {
-  const me = await serverGet<{ id: string; name: string; initials: string; role: string; labsAccess: boolean }>("/me");
+  const me = await serverGet<{
+    id: string;
+    name: string;
+    initials: string;
+    role: string;
+    labsAccess: boolean;
+    username: string | null;
+    avatarUrl: string | null;
+  }>("/me");
   return { ...me, role: roleLabel(me.role), isLead: me.role === "team_lead" };
+}
+
+/** Your profile and your own activity in the console. */
+export async function getProfile() {
+  const data = await serverGet<{
+    profile: { id: string; name: string; initials: string; role: string; username: string | null; bio: string; avatarUrl: string | null; joinedAt: string | null };
+    activity: { signInsLast30: number; actionsLast30: number; actionsAllTime: number; daily: { day: string; count: number }[]; recent: { at: string; action: string }[] };
+    support: { replies: number; repliesLast30: number; solved: number; open: number };
+  }>("/profile");
+  return {
+    ...data,
+    profile: { ...data.profile, role: roleLabel(data.profile.role) },
+    activity: { ...data.activity, recent: data.activity.recent.map((r) => ({ ...r, when: formatAgo(r.at) })) },
+  };
 }
 
 /** Every support request, unsolved first. */
