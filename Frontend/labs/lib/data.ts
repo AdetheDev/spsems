@@ -146,7 +146,7 @@ export async function getProjects(): Promise<ProjectRow[]> {
 
 export async function getProject(id: string) {
   const data = await serverGet<{
-    project: { id: string; name: string; description: string; summary: string; stage: Stage | null; repoUrl: string | null; stack: string[]; parts: { name: string; tech: string }[] };
+    project: { id: string; name: string; description: string; summary: string; stage: Stage | null; repoUrl: string | null; consoleUrl: string | null; consoleSignIn: boolean; stack: string[]; parts: { name: string; tech: string }[] };
     environments: { id: string; name: string; healthy: boolean; lastDeployAt: string | null }[];
     people: { id: string; name: string; role: string; twoStepOn: boolean; canReachProduction: boolean; isYou: boolean }[];
     lastDeploy: { at: string; byName: string; environmentName: string } | null;

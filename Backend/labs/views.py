@@ -301,6 +301,11 @@ def projects(request: HttpRequest) -> HttpResponse:
     )
 
 
+def _is_spsems_console(url: str | None) -> bool:
+    console = settings.APP_URLS["console"]
+    return bool(url) and (url.rstrip("/") == console or url.startswith(f"{console}/"))
+
+
 @methods("GET")
 def project_detail(request: HttpRequest, project_id: str) -> HttpResponse:
     me_ = require_member(request)
@@ -335,6 +340,9 @@ def project_detail(request: HttpRequest, project_id: str) -> HttpResponse:
                 "summary": project.summary,
                 "stage": project.stage,
                 "repoUrl": project.repo_url,
+                "consoleUrl": project.console_url,
+                # The SPSEMS console shares this sign-in, so Labs can open it without a password.
+                "consoleSignIn": _is_spsems_console(project.console_url),
                 "stack": project.stack,
                 "parts": project.parts,
             },

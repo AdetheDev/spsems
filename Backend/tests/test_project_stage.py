@@ -1,4 +1,4 @@
-"""The stage a project has reached, and what an invite says when the email can't go out."""
+"""A project's stage and console link, and what an invite says when the email can't go out."""
 
 import httpx
 import pytest
@@ -38,6 +38,25 @@ def test_owners_and_admins_move_a_project_on(owner):
         assert post(owner, "/labs/projects/old/stage", {"stage": "design_system"}).status_code == 200
     assert Project.objects.get(id="old").stage == "design_system"
     assert LabsAuditEntry.objects.filter(action="Moved Old one to the design system stage").count() == 1
+
+
+@pytest.mark.django_db
+def test_projects_link_to_their_own_console(owner, settings):
+    settings.APP_URLS = {**settings.APP_URLS, "console": "https://console.example"}
+    body = {"id": "kit", "name": "Kit", "stage": "design", "consoleUrl": "https://admin.kit.example"}
+    assert post(owner, "/labs/projects/new", body).status_code == 201
+    project = owner.get("/labs/projects/kit").json()["project"]
+    assert (project["consoleUrl"], project["consoleSignIn"]) == ("https://admin.kit.example", False)
+
+    dev = sign_in("labs", "dev@legendlabs.dev")
+    link = "/labs/projects/kit/console"
+    assert error_code(post(dev, link, {"consoleUrl": "https://x.example"})) == "forbidden"
+    assert error_code(post(owner, link, {"consoleUrl": "http://x.example"})) == "invalid_input"
+    assert post(owner, link, {"consoleUrl": "https://console.example/overview"}).status_code == 200
+    assert owner.get("/labs/projects/kit").json()["project"]["consoleSignIn"] is True
+    assert post(owner, link, {"consoleUrl": ""}).status_code == 200
+    assert Project.objects.get(id="kit").console_url is None
+    assert LabsAuditEntry.objects.filter(action="Removed the console link for Kit").count() == 1
 
 
 @pytest.mark.django_db

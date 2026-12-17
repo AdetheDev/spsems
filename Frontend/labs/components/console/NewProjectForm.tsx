@@ -22,6 +22,7 @@ export function NewProjectForm() {
   const [idEdited, setIdEdited] = useState(false);
   const [description, setDescription] = useState("");
   const [repoUrl, setRepoUrl] = useState("");
+  const [consoleUrl, setConsoleUrl] = useState("");
   const [stack, setStack] = useState("");
   const [stage, setStage] = useState<Stage | "">("");
 
@@ -34,6 +35,7 @@ export function NewProjectForm() {
       return setError("The ID can use lowercase letters, numbers and dashes, up to 41 characters.");
     if (!stage) return setError("Choose what stage the project has reached.");
     if (repoUrl.trim() && !repoUrl.trim().startsWith("https://")) return setError("Use an https:// repository link.");
+    if (consoleUrl.trim() && !consoleUrl.trim().startsWith("https://")) return setError("Use an https:// console link.");
     const res = await run(
       () =>
         api<{ project: { id: string } }>("/projects/new", {
@@ -43,6 +45,7 @@ export function NewProjectForm() {
             description: description.trim(),
             stage,
             repoUrl: repoUrl.trim(),
+            consoleUrl: consoleUrl.trim(),
             stack: stack.split(",").map((s) => s.trim()).filter(Boolean),
           },
         }),
@@ -136,6 +139,25 @@ export function NewProjectForm() {
             onChange={(e) => setRepoUrl(e.target.value)}
           />
         </div>
+      </div>
+
+      <div className={field.field}>
+        <label htmlFor="project-console" className={field.label}>
+          Console link <span className={ui.muted}>(optional)</span>
+        </label>
+        <div className={field.input}>
+          <input
+            id="project-console"
+            type="url"
+            placeholder="https://…"
+            value={consoleUrl}
+            onChange={(e) => setConsoleUrl(e.target.value)}
+            aria-describedby="project-console-hint"
+          />
+        </div>
+        <p id="project-console-hint" className={f.hint}>
+          Where the project&apos;s own admin console runs. It gets an &ldquo;Open console&rdquo; button.
+        </p>
       </div>
 
       <div className={field.field}>

@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 
 from django.db import IntegrityError, transaction
 from django.http import HttpRequest, HttpResponse
-from pydantic import BaseModel, Field, StringConstraints, field_validator
+from pydantic import AfterValidator, BaseModel, Field, StringConstraints
 
 from core.http import ApiError, methods, not_found, ok, parse_slug, parse_uuid, read_json
 from core.members import audit, change_member
@@ -14,6 +14,15 @@ from .views import APP, ROLE_LABEL, deploy_blocker, my_project_ids, require_memb
 
 Text = Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)]
 Short = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
+
+
+def _https_only(value: str) -> str:
+    if value and not value.startswith("https://"):
+        raise ValueError("Use an https:// link.")
+    return value
+
+
+Link = Annotated[str, StringConstraints(strip_whitespace=True, max_length=300), AfterValidator(_https_only)]
 
 
 class Part(BaseModel):
@@ -28,17 +37,11 @@ class ProjectBody(BaseModel):
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
     description: Text = ""
     summary: Text = ""
-    repoUrl: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)] = ""
+    repoUrl: Link = ""
+    consoleUrl: Link = ""
     stack: list[Short] = Field(default_factory=list, max_length=12)
     parts: list[Part] = Field(default_factory=list, max_length=12)
     stage: Project.Stage | None = None
-
-    @field_validator("repoUrl")
-    @classmethod
-    def https_only(cls, value: str) -> str:
-        if value and not value.startswith("https://"):
-            raise ValueError("Use an https:// link.")
-        return value
 
 
 @methods("POST")
@@ -54,6 +57,7 @@ def create_project(request: HttpRequest) -> HttpResponse:
                 description=body.description,
                 summary=body.summary or body.description,
                 repo_url=body.repoUrl or None,
+                console_url=body.consoleUrl or None,
                 stack=body.stack,
                 parts=[p.model_dump() for p in body.parts],
                 stage=body.stage,
@@ -93,6 +97,24 @@ def change_stage(request: HttpRequest, project_id: str) -> HttpResponse:
         project.stage = body.stage
         project.save(update_fields=["stage"])
         audit(APP, me, f"Moved {project.name} to the {body.stage.value.replace('_', ' ')} stage")
+    return ok({"ok": True})
+
+
+class ConsoleLinkBody(BaseModel):
+    consoleUrl: Link
+
+
+@methods("POST")
+def change_console_link(request: HttpRequest, project_id: str) -> HttpResponse:
+    me = require_member(request, "owner", "admin")
+    body = read_json(request, ConsoleLinkBody)
+    project = _project(project_id)
+    url = body.consoleUrl or None
+    if project.console_url != url:
+        project.console_url = url
+        project.save(update_fields=["console_url"])
+        what = "Changed" if url else "Removed"
+        audit(APP, me, f"{what} the console link for {project.name}")
     return ok({"ok": True})
 
 

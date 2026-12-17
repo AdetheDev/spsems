@@ -38,3 +38,9 @@
 .stage {
   font-size: 24px;
 }
+
+/* Long links wrap instead of widening the side column. */
+.link {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}

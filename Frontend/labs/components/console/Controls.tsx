@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { api } from "@/lib/api/client";
+import { api, redirectForAuthError } from "@/lib/api/client";
 import { STAGES, type Role, type Stage } from "@/lib/types";
+import ui from "./console.module.css";
 import f from "./forms.module.css";
 import { useAction } from "./useAction";
 
@@ -38,6 +39,110 @@ export function MemberActions({ id, name, role }: { id: string; name: string; ro
       </button>
       {error ? <span className={f.error}>{error}</span> : null}
     </span>
+  );
+}
+
+/**
+ * Opens the project's own console. The SPSEMS console shares this sign-in, so it opens signed in
+ * (when the person is on its team); any other console opens in a new tab.
+ */
+export function OpenConsole({ url, signIn }: { url: string; signIn: boolean }) {
+  const [opening, setOpening] = useState(false);
+  if (!signIn) {
+    return (
+      <a href={url} className={ui.secondaryButton} target="_blank" rel="noopener noreferrer">
+        Open console
+      </a>
+    );
+  }
+  return (
+    <a
+      href={url}
+      className={ui.secondaryButton}
+      aria-busy={opening}
+      onClick={async (event) => {
+        event.preventDefault();
+        setOpening(true);
+        try {
+          const { url: signedIn } = await api<{ url: string }>("/auth/handoff", { body: { to: "console" } });
+          window.location.assign(signedIn);
+        } catch (err) {
+          // Not on the console's team (or it failed): open it and let it ask for a sign-in.
+          if (!redirectForAuthError(err)) window.location.assign(url);
+        }
+      }}
+    >
+      {opening ? "Opening…" : "Open console"}
+    </a>
+  );
+}
+
+/** Owners and admins: set, change or clear the project's console link. */
+export function ConsoleLinkEditor({ projectId, url }: { projectId: string; url: string | null }) {
+  const { run, busy, error, setError } = useAction();
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(url ?? "");
+
+  if (!editing) {
+    return (
+      <span className={f.row}>
+        <button
+          type="button"
+          className={f.small}
+          onClick={() => {
+            setValue(url ?? "");
+            setError(null);
+            setEditing(true);
+          }}
+        >
+          {url ? "Change link" : "Add console link"}
+        </button>
+      </span>
+    );
+  }
+
+  async function save(consoleUrl: string) {
+    if (consoleUrl && !consoleUrl.startsWith("https://")) return setError("Use an https:// link.");
+    const done = await run(() => api(`/projects/${encodeURIComponent(projectId)}/console`, { body: { consoleUrl } }));
+    if (done) setEditing(false);
+  }
+
+  return (
+    <form
+      className={f.padded}
+      style={{ padding: 0 }}
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save(value.trim());
+      }}
+    >
+      <label htmlFor="console-url" className={f.srOnly}>
+        Console link
+      </label>
+      <input
+        id="console-url"
+        type="url"
+        className={f.select}
+        placeholder="https://…"
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        autoFocus
+      />
+      <span className={f.row}>
+        <button type="submit" className={f.small} disabled={busy}>
+          {busy ? "Saving…" : "Save"}
+        </button>
+        {url ? (
+          <button type="button" className={f.danger} disabled={busy} onClick={() => void save("")}>
+            Remove
+          </button>
+        ) : null}
+        <button type="button" className={f.small} disabled={busy} onClick={() => setEditing(false)}>
+          Cancel
+        </button>
+      </span>
+      {error ? <span className={f.error}>{error}</span> : null}
+    </form>
   );
 }
 

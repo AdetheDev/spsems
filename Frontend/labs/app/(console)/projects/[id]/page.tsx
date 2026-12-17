@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import ui from "@/components/console/console.module.css";
-import { AddPerson, RemovePerson, StageSelect } from "@/components/console/Controls";
+import { AddPerson, ConsoleLinkEditor, OpenConsole, RemovePerson, StageSelect } from "@/components/console/Controls";
 import { EnvironmentList } from "@/components/console/EnvironmentList";
 import { PageHeader } from "@/components/console/PageHeader";
 import { getMe, getMembers, getProject } from "@/lib/data";
@@ -58,6 +58,7 @@ function ProjectDetail({ project, canManage, candidates }: DetailProps) {
         actions={
           <>
             {canManage ? <AddPerson projectId={project.id} candidates={candidates} /> : null}
+            {project.consoleUrl ? <OpenConsole url={project.consoleUrl} signIn={project.consoleSignIn} /> : null}
             {project.repoUrl ? (
               <a
                 href={project.repoUrl}
@@ -157,6 +158,17 @@ function ProjectDetail({ project, canManage, candidates }: DetailProps) {
         </section>
 
         <div className={ui.sideColumn}>
+          {canManage || project.consoleUrl ? (
+            <section className={`${ui.card} ${styles.parts}`} aria-labelledby="console-heading">
+              <h2 id="console-heading" className={ui.cardTitle}>
+                Console
+              </h2>
+              <p className={`${ui.muted} ${styles.link}`}>
+                {project.consoleUrl ? project.consoleUrl.replace(/^https:\/\//, "") : "No console link yet."}
+              </p>
+              {canManage ? <ConsoleLinkEditor projectId={project.id} url={project.consoleUrl} /> : null}
+            </section>
+          ) : null}
           <section className={`${ui.card} ${styles.parts}`} aria-labelledby="parts-heading">
             <h2 id="parts-heading" className={ui.cardTitle}>
               Parts

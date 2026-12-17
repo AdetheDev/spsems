@@ -211,20 +211,6 @@
 }
 
 /* "SPSEMS Console": opens the other console with the same sign-in. */
-.switch {
-  border: 1px solid var(--color-border);
-}
-
-.switch:hover {
-  color: var(--color-text);
-  border-color: var(--color-border-input);
-}
-
-.switch:focus-visible {
-  outline: 2px solid var(--color-text);
-  outline-offset: 2px;
-}
-
 /* The name and role link to the account page. */
 a.who {
   color: inherit;

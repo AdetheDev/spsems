@@ -45,6 +45,8 @@ class Project(models.Model):
     description = models.TextField(db_default="")
     summary = models.TextField(db_default="")
     repo_url = models.TextField(null=True)
+    # Where the project's own admin console runs, if it has one.
+    console_url = models.TextField(null=True)
     stack = models.JSONField(db_default=models.Value([], models.JSONField()))
     # [{"name": "Web app", "tech": "Next.js"}, ...]
     parts = models.JSONField(db_default=models.Value([], models.JSONField()))
@@ -59,6 +61,10 @@ class Project(models.Model):
             models.CheckConstraint(
                 condition=models.Q(repo_url__isnull=True) | models.Q(repo_url__startswith="https://"),
                 name="labs_projects_repo_https",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(console_url__isnull=True) | models.Q(console_url__startswith="https://"),
+                name="labs_projects_console_https",
             ),
             models.CheckConstraint(
                 condition=models.Q(stage__isnull=True)
