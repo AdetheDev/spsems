@@ -30,6 +30,9 @@ FIELDS = (
     "start_date",
     "finish_date",
     "status",
+    "approval",
+    "decided_by_name",
+    "decided_at",
     "created_by_id",
 )
 
@@ -78,6 +81,8 @@ def _rows(app: str, request: HttpRequest):
         rows = rows.filter(assignee_id=parse_uuid(who))
     if request.GET.get("status") in ("not_started", "in_progress", "done"):
         rows = rows.filter(status=request.GET["status"])
+    if request.GET.get("approval") in ("pending", "approved", "declined"):
+        rows = rows.filter(approval=request.GET["approval"])
     q = request.GET.get("q", "").strip()[:100]
     if q:
         rows = rows.filter(Q(title__icontains=q) | Q(description__icontains=q))
@@ -100,8 +105,10 @@ def tasks(request: HttpRequest, app: str) -> HttpResponse:
             finish_date=body.finish_date,
             status=body.status,
             created_by_id=me.user_id,
+            # A lead's own or assigned tasks need no approval; everyone else's wait for a lead.
+            approval="approved" if _is_lead(app, me) else "pending",
         )
-        return ok({"id": str(task.id)}, status=201)
+        return ok({"id": str(task.id), "approval": task.approval}, status=201)
     team = _member_model(app).objects.order_by("name").values("user_id", "name")
     return ok(
         {
@@ -109,6 +116,7 @@ def tasks(request: HttpRequest, app: str) -> HttpResponse:
             "team": [{"id": str(m["user_id"]), "name": m["name"]} for m in team],
             "me": me.user_id,
             "isLead": _is_lead(app, me),
+            "waiting": Task.objects.filter(app=app, approval="pending").count(),
         }
     )
 
@@ -130,7 +138,14 @@ def update(request: HttpRequest, app: str, task_id: str) -> HttpResponse:
     task = _task(app, me, task_id)
     body = read_json(request, TaskBody)
     person = _assignee(app, me, body.assignee_id or str(task.assignee_id or me.user_id))
+    # Someone who isn't a lead changing what the task is (not just its progress) asks again.
+    what = (person.user_id, body.title, body.description, body.start_date, body.finish_date)
+    before = (str(task.assignee_id), task.title, task.description, task.start_date, task.finish_date)
+    approval = task.approval
+    if not _is_lead(app, me) and (what != before or approval == "declined"):
+        approval = "pending"
     Task.objects.filter(id=task.id).update(
+        approval=approval,
         assignee_id=person.user_id,
         assignee_name=person.name,
         title=body.title,
@@ -143,6 +158,26 @@ def update(request: HttpRequest, app: str, task_id: str) -> HttpResponse:
     return ok({"ok": True})
 
 
+class DecisionBody(BaseModel):
+    outcome: Literal["approved", "declined"]
+
+
+@methods("POST")
+def decide(request: HttpRequest, app: str, task_id: str) -> HttpResponse:
+    """Leads only: approve or decline a task someone added."""
+    me = _me(request, app)
+    if not _is_lead(app, me):
+        raise ApiError(403, "forbidden", "Only a lead can approve tasks.")
+    body = read_json(request, DecisionBody)
+    task = Task.objects.filter(app=app, id=parse_uuid(task_id)).first()
+    if task is None:
+        raise not_found("That task")
+    Task.objects.filter(id=task.id).update(
+        approval=body.outcome, decided_by_name=me.name, decided_at=timezone.now()
+    )
+    return ok({"ok": True})
+
+
 @methods("POST")
 def remove(request: HttpRequest, app: str, task_id: str) -> HttpResponse:
     me = _me(request, app)
@@ -150,6 +185,7 @@ def remove(request: HttpRequest, app: str, task_id: str) -> HttpResponse:
     return ok({"ok": True})
 
 
+APPROVAL_LABEL = {"pending": "Waiting for approval", "approved": "Approved", "declined": "Declined"}
 STATUS_LABEL = {"not_started": "Not started", "in_progress": "In progress", "done": "Done"}
 
 
@@ -164,7 +200,7 @@ def download(request: HttpRequest, app: str) -> HttpResponse:
     _me(request, app)
     out = io.StringIO()
     writer = csv.writer(out)
-    writer.writerow(["Team member", "Task", "Description", "Start date", "Finish date", "Status"])
+    writer.writerow(["Team member", "Task", "Description", "Start date", "Finish date", "Status", "Approval"])
     for t in _rows(app, request).values(*FIELDS):
         writer.writerow(
             [
@@ -174,6 +210,7 @@ def download(request: HttpRequest, app: str) -> HttpResponse:
                 t["start_date"].isoformat(),
                 t["finish_date"].isoformat() if t["finish_date"] else "",
                 STATUS_LABEL[t["status"]],
+                APPROVAL_LABEL[t["approval"]],
             ]
         )
     # The byte-order mark tells Excel the file is UTF-8.

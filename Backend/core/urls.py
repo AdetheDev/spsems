@@ -16,6 +16,7 @@ def profile_urls(app: str) -> list:
         path("tasks/download", tasks.download, kw),
         path("tasks/<str:task_id>", tasks.update, kw),
         path("tasks/<str:task_id>/remove", tasks.remove, kw),
+        path("tasks/<str:task_id>/decision", tasks.decide, kw),
     ]
 
 

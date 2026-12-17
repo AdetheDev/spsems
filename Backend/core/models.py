@@ -149,6 +149,10 @@ class Task(models.Model):
     start_date = models.DateField()
     finish_date = models.DateField(null=True)
     status = models.TextField(choices=Status.choices, db_default="not_started")
+    # Tasks people add for themselves wait for a lead; tasks a lead adds or assigns don't.
+    approval = models.TextField(db_default="approved")
+    decided_by_name = models.TextField(null=True)
+    decided_at = models.DateTimeField(null=True)
     created_by = models.ForeignKey(AuthUser, null=True, on_delete=models.DB_SET_NULL, related_name="+")
     created_at = models.DateTimeField(db_default=Now())
     updated_at = models.DateTimeField(db_default=Now())
@@ -163,6 +167,10 @@ class Task(models.Model):
             models.CheckConstraint(
                 condition=models.Q(status__in=["not_started", "in_progress", "done"]),
                 name="team_tasks_status_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(approval__in=["pending", "approved", "declined"]),
+                name="team_tasks_approval_valid",
             ),
             models.CheckConstraint(
                 condition=models.Q(finish_date__isnull=True)

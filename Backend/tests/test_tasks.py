@@ -65,8 +65,8 @@ def test_download_opens_in_excel_without_running_formulas(labs):
     res = dev.get("/labs/tasks/download")
     assert res["Content-Type"].startswith("text/csv") and "labs-tasks-" in res["Content-Disposition"]
     text = res.content.decode("utf-8")
-    assert text.startswith("﻿Team member,Task,Description,Start date,Finish date,Status")
-    assert "Dami Dev,'=HYPERLINK(1),,2026-12-01,,In progress" in text
+    assert text.startswith("﻿Team member,Task,Description,Start date,Finish date,Status,Approval")
+    assert "Dami Dev,'=HYPERLINK(1),,2026-12-01,,In progress,Waiting for approval" in text
 
 
 def test_console_team_leads_manage_the_console_sheet(auth):
@@ -78,3 +78,36 @@ def test_console_team_leads_manage_the_console_sheet(auth):
     body = {"title": "Answer tickets", "startDate": "2026-12-10", "assigneeId": help_id}
     assert post(lead, "/console/tasks", body).status_code == 201
     assert helper.get("/console/tasks").json()["tasks"][0]["assigneeName"] == "Sam Support"
+
+
+def test_tasks_people_add_wait_for_a_lead(labs):
+    owner, dev, _ = labs
+    res = post(dev, "/labs/tasks", {"title": "Fix the menu", "startDate": "2026-12-01"})
+    assert res.json()["approval"] == "pending"
+    assert (
+        post(
+            owner, "/labs/tasks", {"title": "Plan", "startDate": "2026-12-01", "assigneeId": uid("Dami Dev")}
+        ).json()["approval"]
+        == "approved"
+    )
+    assert owner.get("/labs/tasks").json()["waiting"] == 1
+    assert len(owner.get("/labs/tasks?approval=pending").json()["tasks"]) == 1
+
+    mine = Task.objects.get(title="Fix the menu").id
+    assert error_code(post(dev, f"/labs/tasks/{mine}/decision", {"outcome": "approved"})) == "forbidden"
+    assert post(owner, f"/labs/tasks/{mine}/decision", {"outcome": "approved"}).status_code == 200
+    task = Task.objects.get(id=mine)
+    assert task.approval == "approved" and task.decided_by_name == "Tobi Owner"
+
+    # Moving it along keeps the approval; changing what it is asks again.
+    body = {"title": "Fix the menu", "startDate": "2026-12-01", "status": "in_progress"}
+    post(dev, f"/labs/tasks/{mine}", body)
+    assert Task.objects.get(id=mine).approval == "approved"
+    post(dev, f"/labs/tasks/{mine}", {**body, "title": "Fix the menu and footer"})
+    assert Task.objects.get(id=mine).approval == "pending"
+
+    post(owner, f"/labs/tasks/{mine}/decision", {"outcome": "declined"})
+    assert "Declined" in dev.get("/labs/tasks/download").content.decode()
+    # Changing a declined task sends it back for approval.
+    post(dev, f"/labs/tasks/{mine}", {**body, "description": "Smaller scope"})
+    assert Task.objects.get(id=mine).approval == "pending"

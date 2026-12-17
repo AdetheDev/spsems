@@ -16,7 +16,18 @@ export type TaskRow = {
   startDate: string;
   finishDate: string | null;
   status: Status;
+  approval: Approval;
+  decidedByName: string | null;
+  decidedAt: string | null;
   createdById: string | null;
+};
+
+type Approval = "pending" | "approved" | "declined";
+
+const APPROVAL_LABEL: Record<Approval, string> = {
+  pending: "Waiting for approval",
+  approved: "Approved",
+  declined: "Declined",
 };
 
 export type TaskSheetData = {
@@ -24,6 +35,8 @@ export type TaskSheetData = {
   team: { id: string; name: string }[];
   me: string;
   isLead: boolean;
+  /** Tasks waiting for a lead to approve them. */
+  waiting: number;
 };
 
 const STATUSES: { value: Status; label: string }[] = [
@@ -32,7 +45,7 @@ const STATUSES: { value: Status; label: string }[] = [
   { value: "done", label: "Done" },
 ];
 
-type Draft = Omit<TaskRow, "id" | "assigneeName" | "createdById">;
+type Draft = Omit<TaskRow, "id" | "assigneeName" | "createdById" | "approval" | "decidedByName" | "decidedAt">;
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -94,6 +107,7 @@ function Row({ task, n, data }: { task: TaskRow; n: number; data: TaskSheetData 
   }
 
   const label = (what: string) => `${what}, row ${n}`;
+  const decide = (outcome: Approval) => save(() => api(`/tasks/${task.id}/decision`, { body: { outcome } }));
   return (
     <tr className={`${changed ? styles.dirty : ""} ${draft.status === "done" ? styles.done : ""}`} aria-busy={busy}>
       <th scope="row" className={styles.num}>
@@ -131,6 +145,26 @@ function Row({ task, n, data }: { task: TaskRow; n: number; data: TaskSheetData 
           onBlur={() => void commit()}
           onKeyDown={(e) => e.key === "Enter" && void commit()}
         />
+      </td>
+      <td>
+        <span className={`${styles.approval} ${styles[`approval_${task.approval}`]}`}>
+          {APPROVAL_LABEL[task.approval]}
+        </span>
+        {task.decidedByName && task.approval !== "pending" ? (
+          <span className={styles.decidedBy}>by {task.decidedByName}</span>
+        ) : null}
+        {data.isLead && task.approval !== "approved" ? (
+          <span className={styles.decide}>
+            <button type="button" className={styles.approve} disabled={busy} onClick={() => void decide("approved")}>
+              Approve
+            </button>
+            {task.approval === "pending" ? (
+              <button type="button" className={styles.decline} disabled={busy} onClick={() => void decide("declined")}>
+                Decline
+              </button>
+            ) : null}
+          </span>
+        ) : null}
       </td>
       <td>
         <textarea
@@ -262,6 +296,9 @@ function NewRow({ data, n }: { data: TaskSheetData; n: number }) {
         />
       </td>
       <td>
+        <span className={styles.decidedBy}>{data.isLead ? "Approved when added" : "Your lead approves it"}</span>
+      </td>
+      <td>
         <textarea
           className={`${styles.cell} ${styles.text}`}
           form="new-task"
@@ -331,6 +368,7 @@ function NewRow({ data, n }: { data: TaskSheetData; n: number }) {
 export function TaskSheet({ data }: { data: TaskSheetData }) {
   const [member, setMember] = useState("");
   const [status, setStatus] = useState("");
+  const [approval, setApproval] = useState("");
   const [query, setQuery] = useState("");
 
   const rows = useMemo(() => {
@@ -339,13 +377,15 @@ export function TaskSheet({ data }: { data: TaskSheetData }) {
       (t) =>
         (!member || t.assigneeId === member) &&
         (!status || t.status === status) &&
+        (!approval || t.approval === approval) &&
         (!q || t.title.toLowerCase().includes(q) || t.description.toLowerCase().includes(q)),
     );
-  }, [data.tasks, member, status, query]);
+  }, [data.tasks, member, status, approval, query]);
 
   const download = `/api/tasks/download?${new URLSearchParams({
     ...(member ? { member } : {}),
     ...(status ? { status } : {}),
+    ...(approval ? { approval } : {}),
     ...(query.trim() ? { q: query.trim() } : {}),
   })}`;
   const doneCount = rows.filter((t) => t.status === "done").length;
@@ -376,6 +416,17 @@ export function TaskSheet({ data }: { data: TaskSheetData }) {
           </select>
         </label>
         <label className={styles.filter}>
+          <span>Approval</span>
+          <select value={approval} onChange={(e) => setApproval(e.target.value)}>
+            <option value="">Any</option>
+            {(Object.keys(APPROVAL_LABEL) as Approval[]).map((a) => (
+              <option key={a} value={a}>
+                {APPROVAL_LABEL[a]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className={styles.filter}>
           <span>Search</span>
           <input type="search" value={query} placeholder="Task or description" onChange={(e) => setQuery(e.target.value)} />
         </label>
@@ -383,6 +434,18 @@ export function TaskSheet({ data }: { data: TaskSheetData }) {
           Download for Excel
         </a>
       </div>
+      {data.isLead && data.waiting > 0 ? (
+        <div className={styles.waiting} role="status">
+          <span>
+            {data.waiting} task{data.waiting === 1 ? " is" : "s are"} waiting for your approval.
+          </span>
+          {approval !== "pending" ? (
+            <button type="button" className={styles.approve} onClick={() => setApproval("pending")}>
+              Show {data.waiting === 1 ? "it" : "them"}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       <p className={styles.count} aria-live="polite">
         {rows.length} task{rows.length === 1 ? "" : "s"}, {doneCount} done
       </p>
@@ -390,13 +453,14 @@ export function TaskSheet({ data }: { data: TaskSheetData }) {
         <table className={styles.sheet}>
           <colgroup>
             <col style={{ width: 40 }} />
-            <col style={{ width: "15%" }} />
-            <col style={{ width: "20%" }} />
+            <col style={{ width: 140 }} />
+            <col style={{ width: 190 }} />
+            <col style={{ width: 172 }} />
             <col />
-            <col style={{ width: 136 }} />
-            <col style={{ width: 136 }} />
-            <col style={{ width: 124 }} />
-            <col style={{ width: 64 }} />
+            <col style={{ width: 128 }} />
+            <col style={{ width: 128 }} />
+            <col style={{ width: 120 }} />
+            <col style={{ width: 48 }} />
           </colgroup>
           <thead>
             <tr>
@@ -405,6 +469,7 @@ export function TaskSheet({ data }: { data: TaskSheetData }) {
               </th>
               <th scope="col">Team member</th>
               <th scope="col">Task</th>
+              <th scope="col">Approval</th>
               <th scope="col">Description</th>
               <th scope="col">Start date</th>
               <th scope="col">Finish date</th>
@@ -416,7 +481,7 @@ export function TaskSheet({ data }: { data: TaskSheetData }) {
           </thead>
           <tbody>
             {rows.map((t, i) => (
-              <Row key={`${t.id}-${t.title}-${t.status}-${t.startDate}-${t.finishDate}-${t.assigneeId}-${t.description}`} task={t} n={i + 1} data={data} />
+              <Row key={`${t.id}-${t.approval}-${t.title}-${t.status}-${t.startDate}-${t.finishDate}-${t.assigneeId}-${t.description}`} task={t} n={i + 1} data={data} />
             ))}
             <NewRow data={data} n={rows.length + 1} />
           </tbody>
