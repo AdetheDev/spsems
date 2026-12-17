@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { ActivityChart } from "@/components/console/ActivityChart";
+import { LineChart } from "@/components/charts/LineChart";
 import ui from "@/components/console/console.module.css";
 import { ProfileCard } from "@/components/console/ProfileCard";
 import styles from "@/components/console/ProfileCard.module.css";
@@ -59,7 +59,11 @@ async function Profile() {
           </h2>
         </div>
         <div className={styles.chart}>
-          <ActivityChart daily={activity.daily} />
+          <LineChart
+            label="Your activity per day over the last 30 days, by kind"
+            days={activity.byKind.days}
+            series={activity.byKind.series.map((s) => ({ key: s.key, label: s.label, values: s.counts }))}
+          />
         </div>
       </section>
 

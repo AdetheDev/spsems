@@ -33,7 +33,7 @@ export async function getMe(): Promise<CurrentUser> {
 export async function getProfile() {
   const data = await serverGet<{
     profile: { id: string; name: string; initials: string; role: string; username: string | null; bio: string; avatarUrl: string | null; joinedAt: string | null };
-    activity: { signInsLast30: number; actionsLast30: number; actionsAllTime: number; daily: { day: string; count: number }[]; recent: { at: string; action: string }[] };
+    activity: { signInsLast30: number; actionsLast30: number; actionsAllTime: number; daily: { day: string; count: number }[]; byKind: { days: string[]; series: { key: string; label: string; counts: number[] }[] }; recent: { at: string; action: string }[] };
     support: { replies: number; repliesLast30: number; solved: number; open: number };
   }>("/profile");
   return {
@@ -162,4 +162,9 @@ export async function getAccessRequests() {
 
 export async function getSession(): Promise<SessionInfo> {
   return serverGet<SessionInfo>("/auth/session");
+}
+
+/** The team task sheet. */
+export async function getTasks() {
+  return serverGet<import("@/components/tasks/TaskSheet").TaskSheetData>("/tasks");
 }

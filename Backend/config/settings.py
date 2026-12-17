@@ -131,6 +131,28 @@ RECOVERY_CODE_PEPPER = os.environ["RECOVERY_CODE_PEPPER"]
 TRUST_PROXY = os.environ.get("TRUST_PROXY", "false") == "true"
 SECURE_COOKIES = PRODUCTION
 
+# Scheduled jobs (labs/jobs.py): the caller must send "Authorization: Bearer <CRON_SECRET>".
+# Unset, the job endpoint refuses every call.
+CRON_SECRET = os.environ.get("CRON_SECRET") or None
+
+# Emails the backend sends itself (alerts, summaries, access requests), through an SMTP account
+# such as Gmail with an app password. Unset, nothing is emailed; alerts still show in Labs.
+_mail_user = os.environ.get("EMAIL_HOST_USER", "")
+MAILERS = {
+    "default": {
+        "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+        "OPTIONS": {
+            "host": os.environ.get("EMAIL_HOST", "smtp.gmail.com"),
+            "port": int(os.environ.get("EMAIL_PORT", "587")),
+            "username": _mail_user,
+            "password": os.environ.get("EMAIL_HOST_PASSWORD", ""),
+            "use_tls": True,
+            "timeout": 10,
+        },
+    }
+}
+DEFAULT_FROM_EMAIL = os.environ.get("ALERTS_FROM_EMAIL") or _mail_user or "alerts@localhost"
+
 SILENCED_SYSTEM_CHECKS = [
     # CSRF is handled by ApiMiddleware's exact-Origin check (JSON API, SameSite=Strict cookies).
     "security.W003",

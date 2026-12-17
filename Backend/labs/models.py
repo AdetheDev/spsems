@@ -14,18 +14,29 @@ class LabsMember(models.Model):
         ADMIN = "admin"
         DEVELOPER = "developer"
 
+    class Alerts(models.TextChoices):
+        """Which alerts this person is emailed about (for projects they're on, or all for owners/admins)."""
+
+        NONE = "none"
+        PRODUCTION = "production"
+        ALL = "all"
+
     user = models.OneToOneField(AuthUser, primary_key=True, on_delete=models.DB_CASCADE, related_name="+")
     name = models.CharField(max_length=120)
     role = models.TextField(choices=Role.choices)
     created_at = models.DateTimeField(db_default=Now())
     last_active_at = models.DateTimeField(null=True)
+    alerts = models.TextField(choices=Alerts.choices, db_default="production")
 
     class Meta:
         db_table = "labs_members"
         constraints = [
             models.CheckConstraint(
                 condition=models.Q(role__in=["owner", "admin", "developer"]), name="labs_members_role_valid"
-            )
+            ),
+            models.CheckConstraint(
+                condition=models.Q(alerts__in=["none", "production", "all"]), name="labs_members_alerts_valid"
+            ),
         ]
 
 
@@ -96,11 +107,23 @@ class Environment(models.Model):
     project = models.ForeignKey(Project, on_delete=models.DB_CASCADE, related_name="environments")
     name = models.TextField()
     kind = models.TextField(choices=Kind.choices)
+    # Whether the last deploy worked.
     healthy = models.BooleanField(db_default=True)
+    # The address the uptime check visits (labs/uptime.py). Null: not checked.
+    url = models.TextField(null=True)
+    # Null until the first check after the address is set. False only after two failed checks.
+    site_up = models.BooleanField(null=True)
+    checked_at = models.DateTimeField(null=True)
+    down_since = models.DateTimeField(null=True)
+    fail_streak = models.IntegerField(db_default=0)
 
     class Meta:
         db_table = "labs_environments"
         constraints = [
+            models.CheckConstraint(
+                condition=models.Q(url__isnull=True) | models.Q(url__startswith="https://"),
+                name="labs_environments_url_https",
+            ),
             models.CheckConstraint(condition=models.Q(id__regex=SLUG), name="labs_environments_id_slug"),
             models.CheckConstraint(
                 condition=models.Q(kind__in=["staging", "production"]), name="labs_env_kind_valid"
@@ -149,6 +172,95 @@ class Deploy(models.Model):
                 condition=models.Q(external_id__isnull=False),
                 name="labs_deploys_external_unique",
             ),
+        ]
+
+
+class UptimeCheck(models.Model):
+    """One visit to an environment's address. Kept for 30 days."""
+
+    environment = models.ForeignKey(Environment, on_delete=models.DB_CASCADE, related_name="+")
+    at = models.DateTimeField(db_default=Now())
+    up = models.BooleanField()
+    status_code = models.IntegerField(null=True)
+    ms = models.IntegerField(null=True)
+    error = models.TextField(null=True)
+
+    class Meta:
+        db_table = "labs_uptime_checks"
+        indexes = [models.Index(fields=["environment", "-at"], name="labs_uptime_env_at_idx")]
+
+
+class SiteTracking(models.Model):
+    """
+    Turns on page-view and error tracking for a project. `key` goes in the snippet the team adds
+    to their site, so it is public: it only lets someone add hits to this project, nothing more.
+    """
+
+    project = models.OneToOneField(Project, primary_key=True, on_delete=models.DB_CASCADE, related_name="+")
+    key = models.TextField(unique=True)
+    created_at = models.DateTimeField(db_default=Now())
+    last_hit_at = models.DateTimeField(null=True)
+
+    class Meta:
+        db_table = "labs_site_tracking"
+
+
+class PageView(models.Model):
+    """One page view on a tracked site. Kept for 90 days. No cookies and no IP address are kept:
+    `visitor` is a hash that changes every day, so it only counts distinct visitors per day."""
+
+    project = models.ForeignKey(Project, on_delete=models.DB_CASCADE, related_name="+")
+    environment = models.ForeignKey(Environment, null=True, on_delete=models.DB_SET_NULL, related_name="+")
+    at = models.DateTimeField(db_default=Now())
+    path = models.TextField()
+    referrer = models.TextField(null=True)
+    visitor = models.TextField()
+    mobile = models.BooleanField(db_default=False)
+
+    class Meta:
+        db_table = "labs_page_views"
+        indexes = [models.Index(fields=["project", "-at"], name="labs_page_views_at_idx")]
+
+
+class SiteError(models.Model):
+    """A JavaScript error in a visitor's browser on a tracked site. Kept for 30 days."""
+
+    project = models.ForeignKey(Project, on_delete=models.DB_CASCADE, related_name="+")
+    environment = models.ForeignKey(Environment, null=True, on_delete=models.DB_SET_NULL, related_name="+")
+    at = models.DateTimeField(db_default=Now())
+    message = models.TextField()
+    source = models.TextField(null=True)
+    path = models.TextField(null=True)
+
+    class Meta:
+        db_table = "labs_site_errors"
+        indexes = [models.Index(fields=["project", "-at"], name="labs_site_errors_at_idx")]
+
+
+class Alert(models.Model):
+    """Something the team should know about: shown in Labs and emailed to whoever asked for it."""
+
+    class Kind(models.TextChoices):
+        DEPLOY_FAILED = "deploy_failed"
+        SITE_DOWN = "site_down"
+        SITE_UP = "site_up"
+
+    at = models.DateTimeField(db_default=Now())
+    project = models.ForeignKey(Project, on_delete=models.DB_CASCADE, related_name="+")
+    environment = models.ForeignKey(Environment, null=True, on_delete=models.DB_SET_NULL, related_name="+")
+    kind = models.TextField(choices=Kind.choices)
+    title = models.TextField()
+    detail = models.TextField(db_default="")
+    emailed = models.IntegerField(db_default=0)
+
+    class Meta:
+        db_table = "labs_alerts"
+        indexes = [models.Index(fields=["-at"], name="labs_alerts_at_idx")]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(kind__in=["deploy_failed", "site_down", "site_up"]),
+                name="labs_alerts_kind_valid",
+            )
         ]
 
 
@@ -218,6 +330,8 @@ class Settings(models.Model):
     sign_out_after_idle = models.BooleanField(db_default=True)
     weekly_access_summary = models.BooleanField(db_default=False)
     workspace_name = models.CharField(max_length=80, db_default="LEGEND LABS")
+    # When the last weekly access summary went out, so it goes once a week.
+    weekly_summary_sent_at = models.DateTimeField(null=True)
     allowed_email_domain = models.TextField(db_default="example.com")
     updated_at = models.DateTimeField(db_default=Now())
 

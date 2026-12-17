@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { ActivityChart } from "@/components/profile/ActivityChart";
+import { LineChart } from "@/components/charts/LineChart";
 import { ProfileCard } from "@/components/profile/ProfileCard";
 import styles from "@/components/profile/ProfileCard.module.css";
 import ui from "@/components/ui/ui.module.css";
@@ -55,7 +55,11 @@ async function Profile() {
           </h2>
         </div>
         <div className={ui.padded}>
-          <ActivityChart daily={activity.daily} />
+          <LineChart
+            label="Your activity per day over the last 30 days, by kind"
+            days={activity.byKind.days}
+            series={activity.byKind.series.map((s) => ({ key: s.key, label: s.label, values: s.counts }))}
+          />
         </div>
       </section>
 

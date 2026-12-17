@@ -9,6 +9,7 @@ from django.http import HttpRequest, HttpResponse
 from django.utils import timezone
 from pydantic import BaseModel, StringConstraints
 
+from core import access_mail
 from core.http import ApiError, camel_all, methods, not_found, ok, parse_uuid, read_json
 from core.members import Member, audit, change_member, display_name, find_member
 from core.models import AuthUser
@@ -103,7 +104,21 @@ def _ask_for_access(request: HttpRequest) -> HttpResponse:
             409, "already_requested", "You've already asked. The team lead will look at it soon."
         ) from None
     audit(APP, Member(session.user_id, name, ""), "Asked for console access")
+    access_mail.request_received(APP, name=name, email=session.email)
     return ok({"ok": True}, status=201)
+
+
+@methods("GET")
+def my_request(request: HttpRequest) -> HttpResponse:
+    """The waiting screen asks this to see whether it has been decided yet."""
+    session = require_session(request, APP, allow_partial=True)
+    latest = ConsoleAccessRequest.objects.filter(user_id=session.user_id).order_by("-created_at").first()
+    return ok(
+        {
+            "status": latest.status if latest else None,
+            "isMember": find_member(APP, session.user_id) is not None,
+        }
+    )
 
 
 class DecisionBody(BaseModel):
@@ -131,6 +146,9 @@ def decide(request: HttpRequest, request_id: str) -> HttpResponse:
             )
     verb = "Approved" if body.outcome == "approved" else "Declined"
     audit(APP, me, f"{verb} {req.name}'s request for console access")
+    access_mail.request_decided(
+        APP, email=req.email, name=req.name, approved=body.outcome == "approved", role_label="Support"
+    )
     return ok({"ok": True})
 
 

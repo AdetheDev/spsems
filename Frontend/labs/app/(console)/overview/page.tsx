@@ -6,7 +6,8 @@ import ui from "@/components/console/console.module.css";
 import { EnvironmentList } from "@/components/console/EnvironmentList";
 import { PageHeader } from "@/components/console/PageHeader";
 import { TeamTable } from "@/components/console/TeamTable";
-import { getAccessRequests, getEnvironments, getMembers } from "@/lib/data";
+import { AlertList } from "@/components/console/Monitoring";
+import { getAccessRequests, getAlerts, getEnvironments, getMembers } from "@/lib/data";
 
 export const metadata: Metadata = {
   title: "Overview — Legend Labs",
@@ -29,7 +30,12 @@ export default function OverviewPage() {
 }
 
 async function Overview() {
-  const [members, environments, requests] = await Promise.all([getMembers(), getEnvironments(), getAccessRequests()]);
+  const [members, environments, requests, alerts] = await Promise.all([
+    getMembers(),
+    getEnvironments(),
+    getAccessRequests(),
+    getAlerts(),
+  ]);
   // Null when the viewer's role can't see access requests.
   const accessRequests = requests?.waiting ?? [];
   const owners = countBy(members, (m) => m.role === "Owner");
@@ -104,6 +110,7 @@ async function Overview() {
         <div className={ui.sideColumn}>
           {request ? <AccessRequestCard request={request} /> : null}
           <EnvironmentList environments={environments} />
+          <AlertList alerts={alerts.slice(0, 6)} showProject />
         </div>
       </div>
     </div>

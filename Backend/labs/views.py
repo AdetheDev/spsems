@@ -14,6 +14,7 @@ from django.http import HttpRequest, HttpResponse
 from django.utils import timezone
 from pydantic import AfterValidator, BaseModel, Field, StringConstraints
 
+from core import access_mail
 from core.http import (
     ApiError,
     camel,
@@ -94,6 +95,7 @@ def me(request: HttpRequest) -> HttpResponse:
             "initials": initials(m.name),
             "role": m.role,
             "consoleAccess": find_member("console", m.user_id) is not None,
+            "alerts": LabsMember.objects.filter(user_id=m.user_id).values_list("alerts", flat=True).first(),
             **profile_summary(m.user_id),
         }
     )
@@ -223,7 +225,21 @@ def _ask_for_access(request: HttpRequest) -> HttpResponse:
             409, "already_requested", "You've already asked. An owner or admin will look at it soon."
         ) from None
     audit(APP, Member(session.user_id, name, ""), f"Asked for {ROLE_LABEL[body.role]} access")
+    access_mail.request_received(APP, name=name, email=session.email, role_label=ROLE_LABEL[body.role])
     return ok({"ok": True}, status=201)
+
+
+@methods("GET")
+def my_access_request(request: HttpRequest) -> HttpResponse:
+    """The waiting screen asks this to see whether it has been decided yet."""
+    session = require_session(request, APP)
+    latest = AccessRequest.objects.filter(user_id=session.user_id).order_by("-created_at").first()
+    return ok(
+        {
+            "status": latest.status if latest else None,
+            "isMember": find_member(APP, session.user_id) is not None,
+        }
+    )
 
 
 class DecisionBody(BaseModel):
@@ -258,6 +274,13 @@ def decide_access_request(request: HttpRequest, request_id: str) -> HttpResponse
             )
     verb = "Approved" if body.outcome == "approved" else "Declined"
     audit(APP, me_, f"{verb} {req.name}'s request for {ROLE_LABEL[req.requested_role]} access")
+    access_mail.request_decided(
+        APP,
+        email=req.email,
+        name=req.name,
+        approved=body.outcome == "approved",
+        role_label=ROLE_LABEL[req.requested_role],
+    )
     return ok({"ok": True})
 
 
@@ -309,7 +332,10 @@ def _is_spsems_console(url: str | None) -> bool:
 
 @methods("GET")
 def project_detail(request: HttpRequest, project_id: str) -> HttpResponse:
-    from .hosting import connections_for  # hosting.py imports this module
+    # These modules import this one.
+    from .alerts import recent as recent_alerts
+    from .hosting import connections_for
+    from .uptime import stats as uptime_stats
 
     me_ = require_member(request)
     project = Project.objects.filter(id=parse_slug(project_id)).first()
@@ -319,8 +345,11 @@ def project_detail(request: HttpRequest, project_id: str) -> HttpResponse:
         Environment.objects.filter(project=project)
         .annotate(last_deploy_at=_last_deploy("at"))
         .order_by("kind", "name")
-        .values("id", "name", "kind", "healthy", "last_deploy_at")
+        .values(
+            "id", "name", "kind", "healthy", "last_deploy_at", "url", "site_up", "checked_at", "down_since"
+        )
     )
+    uptime = uptime_stats([e["id"] for e in environments])
     member_ids = ProjectMember.objects.filter(project=project).values("member_id")
     people = (
         LabsMember.objects.filter(user_id__in=member_ids)
@@ -357,7 +386,8 @@ def project_detail(request: HttpRequest, project_id: str) -> HttpResponse:
                 "stack": project.stack,
                 "parts": project.parts,
             },
-            "environments": camel_all(environments),
+            "environments": [{**camel(e), "uptime": uptime[e["id"]]} for e in environments],
+            "alerts": recent_alerts(project.id),
             "people": [
                 {
                     **camel(p),
@@ -392,6 +422,9 @@ def environments(request: HttpRequest) -> HttpResponse:
                 "name": env.name,
                 "kind": env.kind,
                 "healthy": env.healthy,
+                "url": env.url,
+                "siteUp": env.site_up,
+                "checkedAt": env.checked_at,
                 "projectId": env.project_id,
                 "projectName": env.project_name,
                 "lastDeployAt": env.last_deploy_at,
@@ -403,6 +436,27 @@ def environments(request: HttpRequest) -> HttpResponse:
             }
         )
     return ok({"environments": out})
+
+
+@methods("GET")
+def alerts_view(request: HttpRequest) -> HttpResponse:
+    from .alerts import recent
+
+    require_member(request)
+    return ok({"alerts": recent(limit=20)})
+
+
+class AlertSettingBody(BaseModel):
+    alerts: Literal["none", "production", "all"]
+
+
+@methods("POST")
+def alert_setting(request: HttpRequest) -> HttpResponse:
+    """Which alerts you're emailed about."""
+    me_ = require_member(request)
+    body = read_json(request, AlertSettingBody)
+    LabsMember.objects.filter(user_id=me_.user_id).update(alerts=body.alerts)
+    return ok({"ok": True})
 
 
 @methods("GET")

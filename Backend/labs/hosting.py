@@ -31,6 +31,7 @@ from core.members import Member, audit
 from core.ratelimit import client_ip, hit
 from core.secrets import seal, unseal
 
+from . import alerts
 from .models import Deploy, Environment, HostingConnection, LabsAuditEntry, Project, Settings
 from .views import APP, require_member_session
 
@@ -272,6 +273,10 @@ def _record(
     except IntegrityError:
         # The platform sent this deploy before (they retry): it's already recorded.
         return ok({"ok": True, "duplicate": True})
+    if result == "failed":
+        env.project = row.project
+        safe_link = link if link and link.startswith("https://") else None
+        alerts.deploy_failed(env, reported_by=label, link=safe_link, log=build_log)
     return ok({"ok": True}, status=201)
 
 

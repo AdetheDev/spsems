@@ -78,7 +78,10 @@ export type CurrentUser = {
   consoleAccess?: boolean;
   username?: string | null;
   avatarUrl?: string | null;
+  alerts?: AlertLevel;
 };
+
+export type AlertLevel = "none" | "production" | "all";
 
 /** What each role can do, shown on Team and access and in the invite form. */
 export const roleDescriptions: Record<Role, { summary: string; inviteHint: string }> = {

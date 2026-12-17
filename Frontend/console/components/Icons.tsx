@@ -111,3 +111,10 @@ export const ChevronRightIcon = () => (
     <path d="m9 5 7 7-7 7" />
   </svg>
 );
+
+export const TaskIcon = () => (
+  <svg {...base}>
+    <rect x="4" y="4" width="16" height="16" rx="1.5" />
+    <path d="M4 10h16M4 15h16M10 4v16" />
+  </svg>
+);

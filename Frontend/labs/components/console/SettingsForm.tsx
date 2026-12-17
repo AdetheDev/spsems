@@ -24,8 +24,8 @@ const TOGGLES: { key: ToggleKey; title: string; hint: string }[] = [
   },
   {
     key: "weeklyAccessSummary",
-    title: "Email a weekly access summary to owners",
-    hint: "Who joined, who left and who changed role.",
+    title: "Email a weekly access summary to owners and admins",
+    hint: "Sent Mondays at 08:00 UTC: roles, who can reach production, two-step, access changes, deploys and uptime.",
   },
 ];
 

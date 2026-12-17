@@ -23,6 +23,7 @@ urlpatterns = [
     path("team/<str:member_id>/remove", people.remove),
     path("invites", people.invite),
     path("access-requests", people.access_requests),
+    path("access-requests/mine", people.my_request),
     path("access-requests/<str:request_id>/decision", people.decide),
     path("audit-log", views.audit_log),
 ]

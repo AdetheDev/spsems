@@ -12,6 +12,7 @@ import styles from "./ConsoleNav.module.css";
 const ITEMS = [
   { href: "/overview", label: "Overview" },
   { href: "/projects", label: "Projects" },
+  { href: "/tasks", label: "Tasks" },
   { href: "/environments", label: "Environments" },
   { href: "/team", label: "Team and access" },
   { href: "/access-requests", label: "Access requests", countsRequests: true },

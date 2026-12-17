@@ -7,6 +7,8 @@ export type EnvironmentRow = {
   name: string;
   detail: string;
   healthy: boolean;
+  /** Its uptime check is failing. */
+  siteDown?: boolean;
 };
 
 /** "Environments" side card used on Overview and project pages. */
@@ -22,8 +24,8 @@ export function EnvironmentList({ environments }: { environments: EnvironmentRow
             <span className={styles.name}>{env.name}</span>
             <span className={styles.detail}>{env.detail}</span>
           </span>
-          <span className={`${styles.status} ${env.healthy ? ui.success : ui.warning}`}>
-            {env.healthy ? "Healthy" : "Needs attention"}
+          <span className={`${styles.status} ${env.healthy && !env.siteDown ? ui.success : ui.warning}`}>
+            {env.siteDown ? "Site down" : env.healthy ? "Healthy" : "Needs attention"}
           </span>
         </Link>
       ))}

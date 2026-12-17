@@ -6,7 +6,7 @@ import { useState, type MouseEvent } from "react";
 import { api } from "@/lib/api/client";
 import type { CurrentUser } from "@/lib/types";
 import { Avatar } from "./profile/Avatar";
-import { ChatIcon, CloseIcon, DocIcon, GridIcon, HomeIcon, KeyIcon, MenuIcon, TeamIcon } from "./Icons";
+import { ChatIcon, CloseIcon, DocIcon, GridIcon, HomeIcon, KeyIcon, MenuIcon, TaskIcon, TeamIcon } from "./Icons";
 import { SpsemsMark } from "./SpsemsMark";
 import styles from "./ConsoleNav.module.css";
 
@@ -15,6 +15,7 @@ const ITEMS = [
   { href: "/institutions", label: "Institutions", Icon: HomeIcon },
   { href: "/setup-codes", label: "Setup codes", Icon: KeyIcon },
   { href: "/support", label: "Support", Icon: ChatIcon, countsSupport: true },
+  { href: "/tasks", label: "Tasks", Icon: TaskIcon },
   { href: "/audit-log", label: "Audit log", Icon: DocIcon },
   { href: "/team", label: "Team", Icon: TeamIcon },
 ];

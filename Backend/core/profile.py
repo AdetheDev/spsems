@@ -63,7 +63,61 @@ def _daily(rows) -> list[dict]:
     return [{"day": d.isoformat(), "count": counts.get(d, 0)} for d in days]
 
 
-def _activity(model, user_id: str) -> dict:
+# What each line on the activity chart counts, in chart order (the order picks its colour).
+# Matched against the start of each audit entry's text; anything unmatched is "other".
+SERIES = {
+    "labs": [
+        ("sign_ins", "Sign-ins and security", ("Signed in", "Turned on two-step", "Used a recovery")),
+        ("deploys", "Deploys", ("Recorded a",)),
+        (
+            "projects",
+            "Projects",
+            (
+                *("Created project", "Moved ", "Added ", "Removed ", "Connected ", "Disconnected "),
+                *("Updated the Vercel", "Made a new GitHub", "Added the console", "Changed the console"),
+                *("Removed the console", "Set the address", "Stopped checking", "Set up analytics"),
+            ),
+        ),
+        ("team", "Team and access", ("Invited", "Made ", "Sent ", "Approved", "Declined")),
+        ("profile", "Profile and settings", ("Updated their", "Changed their", "Removed their", "Changed ")),
+    ],
+    "console": [
+        ("sign_ins", "Sign-ins and security", ("Signed in", "Turned on two-step", "Used a recovery")),
+        ("support", "Support", ("Took support", "Replied to", "Marked solved")),
+        ("institutions", "Institutions", ("Added institution", "Issued a setup", "Revoked a setup")),
+        ("team", "Team and access", ("Invited", "Made ", "Sent ", "Approved", "Declined", "Removed ")),
+        ("profile", "Profile and settings", ("Updated their", "Changed their", "Removed their", "Changed ")),
+    ],
+}
+
+
+def _series_key(app: str, action: str) -> str:
+    # "Removed X from the team" is team; other "Removed ..." in Labs are project changes.
+    if action.endswith("from the team"):
+        return "team"
+    for key, _, starts in SERIES[app]:
+        if action.startswith(starts):
+            return key
+    return "profile"
+
+
+def _activity_series(app: str, rows) -> dict:
+    """Per-day counts for each kind of activity over the last DAYS days, oldest day first."""
+    today = timezone.now().date()
+    days = [today - timedelta(days=i) for i in range(DAYS - 1, -1, -1)]
+    index = {d: i for i, d in enumerate(days)}
+    counts = {key: [0] * DAYS for key, _, _ in SERIES[app]}
+    for row in rows:
+        i = index.get(row["day"])
+        if i is not None:
+            counts[_series_key(app, row["action"])][i] += row["n"]
+    return {
+        "days": [d.isoformat() for d in days],
+        "series": [{"key": k, "label": label, "counts": counts[k]} for k, label, _ in SERIES[app]],
+    }
+
+
+def _activity(model, user_id: str, app: str) -> dict:
     since = timezone.now() - timedelta(days=DAYS)
     mine = model.objects.filter(actor_id=user_id)
     recent = mine.filter(at__gte=since)
@@ -73,6 +127,9 @@ def _activity(model, user_id: str) -> dict:
         "actionsLast30": recent.exclude(sign_ins).count(),
         "actionsAllTime": mine.exclude(sign_ins).count(),
         "daily": _daily(recent.annotate(day=TruncDate("at")).values("day").annotate(n=Count("id"))),
+        "byKind": _activity_series(
+            app, recent.annotate(day=TruncDate("at")).values("day", "action").annotate(n=Count("id"))
+        ),
         "recent": list(mine.order_by("-at").values("at", "action")[:8]),
     }
 
@@ -150,7 +207,7 @@ def profile(request: HttpRequest, app: str) -> HttpResponse:
                 "avatarUrl": avatar_url(row),
                 "joinedAt": joined,
             },
-            "activity": _activity(audit_model, me.user_id),
+            "activity": _activity(audit_model, me.user_id, app),
             **contribution,
         }
     )

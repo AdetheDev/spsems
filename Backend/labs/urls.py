@@ -2,7 +2,7 @@ from django.urls import include, path
 
 from core.urls import auth_urls, profile_urls
 
-from . import changes, hosting, views
+from . import analytics, changes, hosting, jobs, uptime, views
 
 urlpatterns = [
     path("auth/", include(auth_urls("labs"))),
@@ -13,6 +13,7 @@ urlpatterns = [
     path("members/<str:member_id>/remove", changes.remove_member),
     path("invites", views.invite),
     path("access-requests", views.access_requests),
+    path("access-requests/mine", views.my_access_request),
     path("access-requests/<str:request_id>/decision", views.decide_access_request),
     path("projects", views.projects),
     path("projects/new", changes.create_project),
@@ -28,6 +29,15 @@ urlpatterns = [
     # Called by Vercel or GitHub Actions, not a browser: see core/middleware.py.
     path("hooks/deploys/<str:connection_id>", hosting.report),
     path("environments", views.environments),
+    path("environments/<str:environment_id>/address", uptime.set_address),
+    path("environments/<str:environment_id>/check", uptime.check_now),
+    path("alerts", views.alerts_view),
+    path("me/alerts", views.alert_setting),
+    # Called by the scheduler with CRON_SECRET, not a browser: see core/middleware.py.
+    path("jobs/run", jobs.run_view),
+    path("projects/<str:project_id>/analytics", analytics.dashboard),
+    path("projects/<str:project_id>/analytics/set-up", analytics.set_up),
+    path("hooks/site/<str:key>", analytics.collect),
     path("environments/<str:environment_id>/deploys", changes.record_deploy),
     path("deploys", views.deploys),
     path("settings", views.settings_view),

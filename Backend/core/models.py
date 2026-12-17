@@ -126,3 +126,53 @@ class Profile(models.Model):
                 name="profiles_avatar_type_valid",
             ),
         ]
+
+
+class Task(models.Model):
+    """
+    A row on a team's task sheet (Labs or the console): who did what, and when. Everyone adds
+    their own; Labs owners and admins and console team leads can add and change anyone's.
+    """
+
+    class Status(models.TextChoices):
+        NOT_STARTED = "not_started"
+        IN_PROGRESS = "in_progress"
+        DONE = "done"
+
+    id = models.UUIDField(primary_key=True, db_default=models.Func(function="gen_random_uuid"))
+    app = models.TextField()
+    assignee = models.ForeignKey(AuthUser, null=True, on_delete=models.DB_SET_NULL, related_name="+")
+    # Kept so the sheet still reads right after someone leaves.
+    assignee_name = models.TextField()
+    title = models.TextField()
+    description = models.TextField(db_default="")
+    start_date = models.DateField()
+    finish_date = models.DateField(null=True)
+    status = models.TextField(choices=Status.choices, db_default="not_started")
+    created_by = models.ForeignKey(AuthUser, null=True, on_delete=models.DB_SET_NULL, related_name="+")
+    created_at = models.DateTimeField(db_default=Now())
+    updated_at = models.DateTimeField(db_default=Now())
+
+    class Meta:
+        db_table = "team_tasks"
+        indexes = [models.Index(fields=["app", "-start_date"], name="team_tasks_app_start_idx")]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(app__in=["labs", "console"]), name="team_tasks_app_valid"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(status__in=["not_started", "in_progress", "done"]),
+                name="team_tasks_status_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(finish_date__isnull=True)
+                | models.Q(finish_date__gte=models.F("start_date")),
+                name="team_tasks_finish_after_start",
+            ),
+            models.CheckConstraint(
+                condition=LessThanOrEqual(Length("title"), 200), name="team_tasks_title_length"
+            ),
+            models.CheckConstraint(
+                condition=LessThanOrEqual(Length("description"), 2000), name="team_tasks_description_length"
+            ),
+        ]

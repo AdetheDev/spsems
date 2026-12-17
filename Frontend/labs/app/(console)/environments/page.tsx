@@ -45,8 +45,8 @@ async function Environments() {
                 <h2 id={`${env.id}-heading`} className={ui.cardTitle}>
                   {env.name}
                 </h2>
-                <span className={`${styles.status} ${env.healthy ? ui.success : ui.warning}`}>
-                  {env.healthy ? "Healthy" : "Needs attention"}
+                <span className={`${styles.status} ${env.healthy && !env.siteDown ? ui.success : ui.warning}`}>
+                  {env.siteDown ? "Site down" : env.healthy ? "Healthy" : "Needs attention"}
                 </span>
               </div>
               {detail ? (

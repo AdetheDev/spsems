@@ -1,6 +1,7 @@
 // Server-side loaders: fetch from the backend and shape the answers for the console's
 // components. Only used from server components (it reads the session cookies).
 
+import type { AlertRow, UptimeEnvironment } from "@/components/console/Monitoring";
 import { serverApi, serverGet } from "./api/server";
 import { daysAgo, formatAgo, formatAgoShort, formatWhen } from "./format";
 import {
@@ -36,6 +37,7 @@ type ApiEnv = {
   projectName: string;
   lastDeployAt: string | null;
   lastDeployBy: string | null;
+  siteUp: boolean | null;
   canDeploy: string[];
   requiresTwoStep: boolean;
   youCanDeploy: boolean;
@@ -63,6 +65,7 @@ export async function getMe(): Promise<CurrentUser> {
     consoleAccess: boolean;
     username: string | null;
     avatarUrl: string | null;
+    alerts: "none" | "production" | "all";
   }>("/me");
   return { ...me, role: roleLabel(me.role) };
 }
@@ -71,7 +74,7 @@ export async function getMe(): Promise<CurrentUser> {
 export async function getProfile() {
   const data = await serverGet<{
     profile: { id: string; name: string; initials: string; role: string; username: string | null; bio: string; avatarUrl: string | null; joinedAt: string | null };
-    activity: { signInsLast30: number; actionsLast30: number; actionsAllTime: number; daily: { day: string; count: number }[]; recent: { at: string; action: string }[] };
+    activity: { signInsLast30: number; actionsLast30: number; actionsAllTime: number; daily: { day: string; count: number }[]; byKind: { days: string[]; series: { key: string; label: string; counts: number[] }[] }; recent: { at: string; action: string }[] };
     deploys: { total: number; succeeded: number; failed: number; last30: number };
     projects: { id: string; name: string; stage: Stage | null; yourDeploys: number; yourLastDeployAt: string | null }[];
   }>("/profile");
@@ -152,6 +155,7 @@ export async function getEnvironments(): Promise<Environment[]> {
     name: e.name,
     detail: lastDeployLine(e.lastDeployAt),
     healthy: e.healthy,
+    siteDown: e.siteUp === false,
   }));
 }
 
@@ -161,6 +165,7 @@ export async function getEnvironmentCards() {
     id: e.id,
     name: e.name,
     healthy: e.healthy,
+    siteDown: e.siteUp === false,
     project: { id: e.projectId, name: e.projectName },
     lastDeploy: e.lastDeployAt ? `${formatAgo(e.lastDeployAt)}, by ${e.lastDeployBy}` : "No deploys yet",
     whoCanDeploy: listRoles(e.canDeploy),
@@ -194,7 +199,8 @@ export async function getProjects(): Promise<ProjectRow[]> {
 export async function getProject(id: string) {
   const data = await serverGet<{
     project: { id: string; name: string; description: string; summary: string; stage: Stage | null; repoUrl: string | null; consoleUrl: string | null; consoleSignIn: boolean; stack: string[]; parts: { name: string; tech: string }[] };
-    environments: { id: string; name: string; healthy: boolean; lastDeployAt: string | null }[];
+    environments: ApiProjectEnvironment[];
+    alerts: ApiAlert[];
     people: { id: string; name: string; role: string; twoStepOn: boolean; canReachProduction: boolean; isYou: boolean }[];
     lastDeploy: { at: string; byName: string; environmentName: string } | null;
     recentDeploys: ApiProjectDeploy[];
@@ -203,7 +209,27 @@ export async function getProject(id: string) {
 
   return {
     ...data.project,
-    environments: data.environments.map((e) => ({ id: e.id, name: e.name, healthy: e.healthy, detail: lastDeployLine(e.lastDeployAt) })),
+    environments: data.environments.map((e) => ({
+      id: e.id,
+      name: e.name,
+      healthy: e.healthy,
+      siteDown: e.siteUp === false,
+      detail: lastDeployLine(e.lastDeployAt),
+    })),
+    uptime: data.environments.map(
+      (e): UptimeEnvironment => ({
+        id: e.id,
+        name: e.name,
+        url: e.url,
+        siteUp: e.siteUp,
+        lastCheck: e.checkedAt ? formatAgo(e.checkedAt) : null,
+        downFor: e.downSince ? formatAgoShort(e.downSince) : null,
+        day: e.uptime.day,
+        week: e.uptime.week,
+        recent: e.uptime.recent.map((c) => ({ ...c, when: formatWhen(c.at) })),
+      }),
+    ),
+    alerts: data.alerts.map(toAlert),
     people: data.people.map((p) => ({
       id: p.id,
       name: p.name,
@@ -232,6 +258,32 @@ export async function getProject(id: string) {
       lastReport: h.lastReportAt ? `Last report ${formatAgo(h.lastReportAt).toLowerCase()}` : "No reports yet",
     })),
   };
+}
+
+type ApiProjectEnvironment = {
+  id: string;
+  name: string;
+  healthy: boolean;
+  lastDeployAt: string | null;
+  url: string | null;
+  siteUp: boolean | null;
+  checkedAt: string | null;
+  downSince: string | null;
+  uptime: {
+    day: number | null;
+    week: number | null;
+    recent: { at: string; up: boolean; status: number | null; ms: number | null; error: string | null }[];
+  };
+};
+
+type ApiAlert = Omit<AlertRow, "when"> & { at: string };
+
+const toAlert = (a: ApiAlert): AlertRow => ({ ...a, when: formatWhen(a.at) });
+
+/** Recent alerts across every project, for the Overview. */
+export async function getAlerts(): Promise<AlertRow[]> {
+  const { alerts } = await serverGet<{ alerts: ApiAlert[] }>("/alerts");
+  return alerts.map(toAlert);
 }
 
 type DeploySource = "manual" | "vercel" | "github";
@@ -281,4 +333,40 @@ export async function getAuditLog(): Promise<AuditEntry[] | null> {
   const data = await serverApi<{ entries: { id: string; at: string; who: string; what: string }[] }>("/audit-log", { optional: true });
   if (!data) return null;
   return data.entries.map((e) => ({ id: e.id, when: formatWhen(e.at), daysAgo: daysAgo(e.at), who: e.who, what: e.what }));
+}
+
+export type Analytics =
+  | { active: false; stage: Stage }
+  | {
+      active: true;
+      stage: Stage;
+      days: string[];
+      tracking: { key: string; snippet: string; lastHitAt: string | null } | null;
+      traffic: {
+        views: number[];
+        visitors: number[];
+        totalViews: number;
+        mobileShare: number;
+        topPages: { path: string; views: number }[];
+        topReferrers: { referrer: string; views: number }[];
+      };
+      health: {
+        errors: number[];
+        failedDeploys: number[];
+        alerts: number[];
+        topErrors: { message: string; count: number; lastAt: string }[];
+      };
+      deploys: { succeeded: number[]; failed: number[]; total: number; successRate: number | null };
+      uptime: { percent: number | null; responseTimes: { key: string; label: string; values: (number | null)[] }[] };
+      feed: { at: string; kind: string; text: string; detail: string | null }[];
+    };
+
+/** A project's analytics dashboard, over the last 7, 30 or 90 days. */
+export async function getAnalytics(id: string, days: number) {
+  return serverGet<Analytics>(`/projects/${encodeURIComponent(id)}/analytics?days=${days}`);
+}
+
+/** The team task sheet. */
+export async function getTasks() {
+  return serverGet<import("@/components/tasks/TaskSheet").TaskSheetData>("/tasks");
 }

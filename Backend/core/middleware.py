@@ -15,9 +15,9 @@ from .supabase import SupabaseError
 log = logging.getLogger("spsems")
 
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
-# Called by hosting platforms, which send no Origin. Each report proves itself with a secret
-# instead, and there are no cookies involved (labs/hosting.py).
-WEBHOOK_PREFIXES = ("/labs/hooks/",)
+# Called by hosting platforms and the scheduler, which send no Origin. Each call proves itself
+# with a secret instead, and there are no cookies involved (labs/hosting.py, labs/jobs.py).
+WEBHOOK_PREFIXES = ("/labs/hooks/", "/labs/jobs/")
 
 
 def app_for_path(path: str) -> str | None:

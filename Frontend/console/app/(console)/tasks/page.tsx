@@ -1,0 +1,33 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import ui from "@/components/ui/ui.module.css";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { TaskSheet } from "@/components/tasks/TaskSheet";
+import { getTasks } from "@/lib/data";
+
+export const metadata: Metadata = { title: "Tasks — SPSEMS Console" };
+
+export default function TasksPage() {
+  return (
+    <Suspense fallback={null}>
+      <Tasks />
+    </Suspense>
+  );
+}
+
+async function Tasks() {
+  const data = await getTasks();
+  return (
+    <div className={ui.page}>
+      <PageHeader
+        title="Tasks"
+        subtitle={
+          data.isLead
+            ? "What each person is working on. Add and change anyone's tasks; changes save when you leave a cell."
+            : "What each person is working on. Add your own tasks; changes save when you leave a cell."
+        }
+      />
+      <TaskSheet data={data} />
+    </div>
+  );
+}

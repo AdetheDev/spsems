@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import ui from "@/components/console/console.module.css";
 import { AddPerson, ConsoleLinkEditor, OpenConsole, RemovePerson, StageSelect } from "@/components/console/Controls";
 import { DeployHistory } from "@/components/console/DeployHistory";
 import { EnvironmentList } from "@/components/console/EnvironmentList";
 import { HostingCard } from "@/components/console/HostingCard";
+import { AlertList, UptimeCard } from "@/components/console/Monitoring";
 import { PageHeader } from "@/components/console/PageHeader";
 import { getMe, getMembers, getProject } from "@/lib/data";
 import { stageLabel, STAGES, type Role } from "@/lib/types";
@@ -60,6 +62,9 @@ function ProjectDetail({ project, canManage, candidates }: DetailProps) {
         actions={
           <>
             {canManage ? <AddPerson projectId={project.id} candidates={candidates} /> : null}
+            <Link href={`/projects/${project.id}/analytics`} className={ui.secondaryButton}>
+              Analytics
+            </Link>
             {project.consoleUrl ? <OpenConsole url={project.consoleUrl} signIn={project.consoleSignIn} /> : null}
             {project.repoUrl ? (
               <a
@@ -156,6 +161,7 @@ function ProjectDetail({ project, canManage, candidates }: DetailProps) {
               </tbody>
             </table>
           </section>
+          <AlertList alerts={project.alerts} />
           <DeployHistory deploys={project.recentDeploys} />
         </div>
 
@@ -185,6 +191,7 @@ function ProjectDetail({ project, canManage, candidates }: DetailProps) {
             </dl>
           </section>
           <EnvironmentList environments={project.environments} />
+          <UptimeCard environments={project.uptime} canManage={canManage} />
           <HostingCard projectId={project.id} connections={project.hosting} canManage={canManage} />
         </div>
       </div>

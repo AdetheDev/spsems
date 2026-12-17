@@ -9,6 +9,7 @@ from pydantic import AfterValidator, BaseModel, Field, StringConstraints
 from core.http import ApiError, methods, not_found, ok, parse_slug, parse_uuid, read_json
 from core.members import audit, change_member
 
+from . import alerts
 from .models import Deploy, Environment, LabsMember, Project, ProjectMember, Settings
 from .views import APP, ROLE_LABEL, deploy_blocker, my_project_ids, require_member, require_member_session
 
@@ -176,6 +177,8 @@ def record_deploy(request: HttpRequest, environment_id: str) -> HttpResponse:
         Environment.objects.filter(id=env.id).update(healthy=body.result == "succeeded")
     outcome = "successful" if body.result == "succeeded" else "failed"
     audit(APP, me, f"Recorded a {outcome} deploy to {env.project.name} {env.name}")
+    if body.result == "failed":
+        alerts.deploy_failed(env, reported_by=me.name, link=None, log=None)
     return ok({"ok": True}, status=201)
 
 

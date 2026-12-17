@@ -3,22 +3,25 @@
 import Link from "next/link";
 import { useState, type MouseEvent } from "react";
 import { ApiError, api } from "@/lib/api/client";
+import { useAccessRequest } from "@/lib/useAccessRequest";
 import styles from "./NoAccessCard.module.css";
 
 export function NoAccessCard({ email }: { email: string }) {
-  const [requested, setRequested] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { state, reload } = useAccessRequest();
+  const approved = state?.status === "approved" || state?.isMember;
+  const requested = state?.status === "waiting" && !approved;
 
   async function requestAccess() {
     setSending(true);
     setError(null);
     try {
       await api("/access-requests", { method: "POST" });
-      setRequested(true);
+      reload();
     } catch (err) {
       // Asking twice is fine: the first request is still with the team lead.
-      if (err instanceof ApiError && err.code === "already_requested") setRequested(true);
+      if (err instanceof ApiError && err.code === "already_requested") reload();
       else setError(err instanceof Error ? err.message : "Couldn't send your request. Try again.");
     } finally {
       setSending(false);
@@ -31,6 +34,25 @@ export function NoAccessCard({ email }: { email: string }) {
     // Full page load on purpose: drops anything cached for the old session.
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.assign("/sign-in");
+  }
+
+  if (approved) {
+    return (
+      <section className={styles.card} aria-labelledby="no-access-title">
+        <h1 id="no-access-title" className={styles.title}>
+          You&apos;ve been approved
+        </h1>
+        <p className={styles.body} role="status">
+          Your request for console access was approved. Sign in again to start using the console. We&apos;ve sent
+          you an email too.
+        </p>
+        <div className={styles.actions}>
+          <Link href="/sign-in" className={styles.primary} onClick={signOut}>
+            Sign in now
+          </Link>
+        </div>
+      </section>
+    );
   }
 
   return (
@@ -69,8 +91,10 @@ export function NoAccessCard({ email }: { email: string }) {
         {error
           ? error
           : requested
-            ? "Your request is with the SPSEMS team lead. Sign in again once they've approved it."
-            : "Requests go to the SPSEMS team lead, who approves or declines them."}
+            ? "Your request is with the SPSEMS team lead, who has been emailed. This page changes as soon as they decide, and you'll get an email too."
+            : state?.status === "declined"
+              ? "Your last request was declined. You can ask again."
+              : "Requests go to the SPSEMS team lead, who approves or declines them."}
       </p>
     </section>
   );
