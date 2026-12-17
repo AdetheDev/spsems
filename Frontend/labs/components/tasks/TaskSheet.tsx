@@ -20,6 +20,10 @@ export type TaskRow = {
   decidedByName: string | null;
   decidedAt: string | null;
   createdById: string | null;
+  /** May I change this row? (It's mine, I added it, or I lead this person.) */
+  canEdit: boolean;
+  /** May I approve or decline it? (I'm this person's lead, or the owner.) */
+  canDecide: boolean;
 };
 
 type Approval = "pending" | "approved" | "declined";
@@ -32,11 +36,22 @@ const APPROVAL_LABEL: Record<Approval, string> = {
 
 export type TaskSheetData = {
   tasks: TaskRow[];
-  team: { id: string; name: string }[];
+  team: TeamPerson[];
   me: string;
   isLead: boolean;
+  /** The owner (or, with no owner on the team, any lead) puts people under leads. */
+  canArrange: boolean;
   /** Tasks waiting for a lead to approve them. */
   waiting: number;
+};
+
+export type TeamPerson = {
+  id: string;
+  name: string;
+  isLead: boolean;
+  leadId: string | null;
+  /** Can I give this person tasks? */
+  assignable: boolean;
 };
 
 const STATUSES: { value: Status; label: string }[] = [
@@ -45,7 +60,10 @@ const STATUSES: { value: Status; label: string }[] = [
   { value: "done", label: "Done" },
 ];
 
-type Draft = Omit<TaskRow, "id" | "assigneeName" | "createdById" | "approval" | "decidedByName" | "decidedAt">;
+type Draft = Omit<
+  TaskRow,
+  "id" | "assigneeName" | "createdById" | "approval" | "decidedByName" | "decidedAt" | "canEdit" | "canDecide"
+>;
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -82,7 +100,11 @@ function useSave() {
 }
 
 function Row({ task, n, data }: { task: TaskRow; n: number; data: TaskSheetData }) {
-  const editable = data.isLead || task.assigneeId === data.me || task.createdById === data.me;
+  const editable = task.canEdit;
+  const assignable = data.team.filter((m) => m.assignable);
+  const onTeam = data.team.some((m) => m.id === task.assigneeId);
+  // A lead can hand on tasks of the people they manage, and of anyone who has left the team.
+  const canReassign = data.isLead && editable && (!onTeam || assignable.some((m) => m.id === task.assigneeId));
   const start: Draft = {
     assigneeId: task.assigneeId,
     title: task.title,
@@ -114,17 +136,15 @@ function Row({ task, n, data }: { task: TaskRow; n: number; data: TaskSheetData 
         {n}
       </th>
       <td>
-        {data.isLead ? (
+        {canReassign ? (
           <select
             className={styles.cell}
             aria-label={label("Team member")}
             value={draft.assigneeId ?? ""}
             onChange={(e) => set("assigneeId", e.target.value, true)}
           >
-            {draft.assigneeId && !data.team.some((m) => m.id === draft.assigneeId) ? (
-              <option value={draft.assigneeId}>{task.assigneeName}</option>
-            ) : null}
-            {data.team.map((m) => (
+            {!onTeam ? <option value={draft.assigneeId ?? ""}>{task.assigneeName} (left the team)</option> : null}
+            {assignable.map((m) => (
               <option key={m.id} value={m.id}>
                 {m.name}
               </option>
@@ -153,7 +173,7 @@ function Row({ task, n, data }: { task: TaskRow; n: number; data: TaskSheetData 
         {task.decidedByName && task.approval !== "pending" ? (
           <span className={styles.decidedBy}>by {task.decidedByName}</span>
         ) : null}
-        {data.isLead && task.approval !== "approved" ? (
+        {task.canDecide && task.approval !== "approved" ? (
           <span className={styles.decide}>
             <button type="button" className={styles.approve} disabled={busy} onClick={() => void decide("approved")}>
               Approve
@@ -273,7 +293,9 @@ function NewRow({ data, n }: { data: TaskSheetData; n: number }) {
             onChange={(e) => setDraft({ ...draft, assigneeId: e.target.value })}
             form="new-task"
           >
-            {data.team.map((m) => (
+            {data.team
+              .filter((m) => m.assignable)
+              .map((m) => (
               <option key={m.id} value={m.id}>
                 {m.name}
               </option>
@@ -373,14 +395,15 @@ export function TaskSheet({ data }: { data: TaskSheetData }) {
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
+    const myTeam = new Set([data.me, ...data.team.filter((m) => m.leadId === data.me).map((m) => m.id)]);
     return data.tasks.filter(
       (t) =>
-        (!member || t.assigneeId === member) &&
+        (!member || (member === "team" ? myTeam.has(t.assigneeId ?? "") : t.assigneeId === member)) &&
         (!status || t.status === status) &&
         (!approval || t.approval === approval) &&
         (!q || t.title.toLowerCase().includes(q) || t.description.toLowerCase().includes(q)),
     );
-  }, [data.tasks, member, status, approval, query]);
+  }, [data.tasks, data.team, data.me, member, status, approval, query]);
 
   const download = `/api/tasks/download?${new URLSearchParams({
     ...(member ? { member } : {}),
@@ -392,11 +415,13 @@ export function TaskSheet({ data }: { data: TaskSheetData }) {
 
   return (
     <div className={styles.wrap}>
+      <TeamsPanel data={data} />
       <div className={styles.toolbar}>
         <label className={styles.filter}>
           <span>Team member</span>
           <select value={member} onChange={(e) => setMember(e.target.value)}>
             <option value="">Everyone</option>
+            {data.isLead ? <option value="team">My team</option> : null}
             {data.team.map((m) => (
               <option key={m.id} value={m.id}>
                 {m.id === data.me ? `${m.name} (you)` : m.name}
@@ -488,5 +513,108 @@ export function TaskSheet({ data }: { data: TaskSheetData }) {
         </table>
       </div>
     </div>
+  );
+}
+
+/**
+ * Who reports to which lead. Everyone can see it; the owner (or, with no owner on this team,
+ * any lead) moves people between leads. A lead gives tasks to, and approves tasks for, the
+ * people under them; anyone without a lead can be handled by any lead.
+ */
+function TeamsPanel({ data }: { data: TaskSheetData }) {
+  const leads = data.team.filter((m) => m.isLead);
+  const others = data.team.filter((m) => !m.isLead);
+  const unplaced = others.filter((m) => !m.leadId);
+  const name = (m: TeamPerson) => (m.id === data.me ? `${m.name} (you)` : m.name);
+  return (
+    <details className={styles.teams} open={data.canArrange && unplaced.length > 0 ? true : undefined}>
+      <summary>
+        Teams
+        <span className={styles.teamsHint}>
+          {others.length === 0
+            ? "Only leads on the team so far"
+            : data.canArrange
+            ? unplaced.length
+              ? `${unplaced.length} ${unplaced.length === 1 ? "person has" : "people have"} no lead yet`
+              : "Everyone has a lead"
+            : "Who reports to whom"}
+        </span>
+      </summary>
+      {leads.length === 0 ? (
+        <p className={styles.teamsNote}>There are no leads on this team yet.</p>
+      ) : (
+        <div className={styles.teamGrid}>
+          {leads.map((lead) => {
+            const people = others.filter((m) => m.leadId === lead.id);
+            return (
+              <section key={lead.id} className={styles.teamCard} aria-label={`${lead.name}'s team`}>
+                <h3>{name(lead)}</h3>
+                {people.length ? (
+                  <ul>
+                    {people.map((m) => (
+                      <TeamMember key={m.id} person={m} leads={leads} data={data} label={name(m)} />
+                    ))}
+                  </ul>
+                ) : (
+                  <p className={styles.teamsNote}>No one yet.</p>
+                )}
+              </section>
+            );
+          })}
+          {unplaced.length ? (
+            <section className={`${styles.teamCard} ${styles.unplaced}`} aria-label="No lead yet">
+              <h3>No lead yet</h3>
+              <p className={styles.teamsNote}>Any lead can give these people tasks and approve theirs.</p>
+              <ul>
+                {unplaced.map((m) => (
+                  <TeamMember key={m.id} person={m} leads={leads} data={data} label={name(m)} />
+                ))}
+              </ul>
+            </section>
+          ) : null}
+        </div>
+      )}
+    </details>
+  );
+}
+
+function TeamMember({
+  person,
+  leads,
+  data,
+  label,
+}: {
+  person: TeamPerson;
+  leads: TeamPerson[];
+  data: TaskSheetData;
+  label: string;
+}) {
+  const { save, busy, error } = useSave();
+  return (
+    <li>
+      <span>{label}</span>
+      {data.canArrange ? (
+        <select
+          aria-label={`Lead for ${person.name}`}
+          value={person.leadId ?? ""}
+          disabled={busy}
+          onChange={(e) =>
+            void save(() => api(`/teams/${person.id}/lead`, { body: { leadId: e.target.value || null } }))
+          }
+        >
+          <option value="">No lead</option>
+          {leads.map((l) => (
+            <option key={l.id} value={l.id}>
+              {l.name}
+            </option>
+          ))}
+        </select>
+      ) : null}
+      {error ? (
+        <span className={styles.error} role="alert">
+          {error}
+        </span>
+      ) : null}
+    </li>
   );
 }

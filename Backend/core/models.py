@@ -184,3 +184,28 @@ class Task(models.Model):
                 condition=LessThanOrEqual(Length("description"), 2000), name="team_tasks_description_length"
             ),
         ]
+
+
+class TeamPlacement(models.Model):
+    """
+    Who a team member reports to, in one app. A lead assigns and approves tasks for the people
+    placed under them; someone with no lead (or whose lead has left or stepped down) can be
+    handled by any lead.
+    """
+
+    app = models.TextField()
+    member = models.ForeignKey(AuthUser, on_delete=models.DB_CASCADE, related_name="+")
+    lead = models.ForeignKey(AuthUser, on_delete=models.DB_CASCADE, related_name="+")
+    updated_at = models.DateTimeField(db_default=Now())
+
+    class Meta:
+        db_table = "team_placements"
+        constraints = [
+            models.UniqueConstraint(fields=["app", "member"], name="team_placements_one_lead"),
+            models.CheckConstraint(
+                condition=models.Q(app__in=["labs", "console"]), name="team_placements_app_valid"
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(member=models.F("lead")), name="team_placements_not_self"
+            ),
+        ]

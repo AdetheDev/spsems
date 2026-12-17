@@ -342,3 +342,92 @@
   background: rgb(210 142 5 / 14%);
   font-size: 14px;
 }
+
+.teams {
+  border: 1px solid var(--sheet-grid);
+  border-radius: 10px;
+  padding: 0 14px;
+}
+
+.teams[open] {
+  padding-bottom: 14px;
+}
+
+.teams summary {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 12px 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.teams summary:focus-visible {
+  outline: 2px solid var(--sheet-accent);
+  outline-offset: 2px;
+}
+
+.teamsHint,
+.teamsNote {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+
+.teamsNote {
+  margin: 4px 0 0;
+}
+
+.teamGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.teamCard {
+  padding: 12px;
+  border: 1px solid var(--sheet-grid);
+  border-radius: 8px;
+}
+
+.teamCard h3 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.teamCard ul {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+
+.teamCard li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.teamCard select {
+  height: 30px;
+  max-width: 150px;
+  border: 1px solid var(--sheet-grid);
+  border-radius: 6px;
+  background: var(--sheet-head);
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+}
+
+.teamCard select:focus-visible {
+  outline: 2px solid var(--sheet-accent);
+  outline-offset: 1px;
+}
+
+.unplaced {
+  border-style: dashed;
+}

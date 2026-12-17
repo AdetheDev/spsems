@@ -23,8 +23,8 @@ async function Tasks() {
         title="Tasks"
         subtitle={
           data.isLead
-            ? "What each person is working on. Assign tasks to anyone, and approve the ones people add. Changes save when you leave a cell."
-            : "What each person is working on. Tasks you add wait for a lead to approve them. Changes save when you leave a cell."
+            ? "What each person is working on. Give your team tasks, and approve the ones they add. Changes save when you leave a cell."
+            : "What each person is working on. Tasks you add wait for your lead to approve them. Changes save when you leave a cell."
         }
       />
       <TaskSheet data={data} />

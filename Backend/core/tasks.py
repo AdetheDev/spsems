@@ -18,9 +18,8 @@ from .http import ApiError, camel_all, methods, not_found, ok, parse_uuid, read_
 from .members import Member, _member_model, find_member
 from .models import Task
 from .profile import _me
+from .teams import Teams, load
 
-# Who can add and change anyone's tasks; everyone else only their own.
-LEADS = {"labs": ("owner", "admin"), "console": ("team_lead",)}
 FIELDS = (
     "id",
     "assignee_id",
@@ -37,12 +36,17 @@ FIELDS = (
 )
 
 
-def _is_lead(app: str, me: Member) -> bool:
-    return me.role in LEADS[app]
+def _who(task_assignee) -> str | None:
+    return str(task_assignee) if task_assignee else None
 
 
-def _can_change(app: str, me: Member, task: Task) -> bool:
-    return _is_lead(app, me) or me.user_id in (str(task.assignee_id), str(task.created_by_id))
+def _can_change(teams: Teams, me: Member, assignee: str | None, created_by: str | None) -> bool:
+    """The person it's for, whoever added it, or a lead who manages that person."""
+    return me.user_id in (assignee, created_by) or teams.can_manage(me.user_id, assignee)
+
+
+def _can_decide(teams: Teams, me: Member, assignee: str | None) -> bool:
+    return teams.is_lead(me.user_id) and teams.can_manage(me.user_id, assignee)
 
 
 class TaskBody(BaseModel):
@@ -63,21 +67,25 @@ class TaskBody(BaseModel):
         return self
 
 
-def _assignee(app: str, me: Member, assignee_id: str | None) -> Member:
+def _assignee(app: str, teams: Teams, me: Member, assignee_id: str | None) -> Member:
     if not assignee_id or assignee_id == me.user_id:
         return me
-    if not _is_lead(app, me):
-        raise ApiError(403, "forbidden", "You can only add tasks for yourself.")
     person = find_member(app, str(parse_uuid(assignee_id)))
     if person is None:
         raise ApiError(400, "invalid_input", "That person isn't on the team.")
+    if not teams.can_manage(me.user_id, person.user_id):
+        if not teams.is_lead(me.user_id):
+            raise ApiError(403, "forbidden", "You can only add tasks for yourself.")
+        raise ApiError(403, "forbidden", "You can only give tasks to people on your team.")
     return person
 
 
-def _rows(app: str, request: HttpRequest):
+def _rows(app: str, request: HttpRequest, teams: Teams, me: Member):
     rows = Task.objects.filter(app=app)
     who = request.GET.get("member")
-    if who:
+    if who == "team":
+        rows = rows.filter(assignee_id__in=[me.user_id, *teams.team_of(me.user_id)])
+    elif who:
         rows = rows.filter(assignee_id=parse_uuid(who))
     if request.GET.get("status") in ("not_started", "in_progress", "done"):
         rows = rows.filter(status=request.GET["status"])
@@ -89,12 +97,29 @@ def _rows(app: str, request: HttpRequest):
     return rows.order_by("-start_date", "assignee_name", "created_at")
 
 
+def _team(app: str, teams: Teams, me: Member) -> list[dict]:
+    people = _member_model(app).objects.order_by("name").values("user_id", "name")
+    return [
+        {
+            "id": (uid := str(p["user_id"])),
+            "name": p["name"],
+            "isLead": teams.is_lead(uid),
+            "leadId": teams.lead_of(uid),
+            # Can I give this person tasks?
+            "assignable": uid == me.user_id or teams.can_manage(me.user_id, uid),
+        }
+        for p in people
+    ]
+
+
 @methods("GET", "POST")
 def tasks(request: HttpRequest, app: str) -> HttpResponse:
     me = _me(request, app)
+    teams = load(app)
+    is_lead = teams.is_lead(me.user_id)
     if request.method == "POST":
         body = read_json(request, TaskBody)
-        person = _assignee(app, me, body.assignee_id)
+        person = _assignee(app, teams, me, body.assignee_id)
         task = Task.objects.create(
             app=app,
             assignee_id=person.user_id,
@@ -105,29 +130,37 @@ def tasks(request: HttpRequest, app: str) -> HttpResponse:
             finish_date=body.finish_date,
             status=body.status,
             created_by_id=me.user_id,
-            # A lead's own or assigned tasks need no approval; everyone else's wait for a lead.
-            approval="approved" if _is_lead(app, me) else "pending",
+            # A lead's own tasks, and ones they give their people, need no approval.
+            approval="approved" if is_lead else "pending",
         )
         return ok({"id": str(task.id), "approval": task.approval}, status=201)
-    team = _member_model(app).objects.order_by("name").values("user_id", "name")
+    rows = []
+    for t in camel_all(_rows(app, request, teams, me).values(*FIELDS)):
+        assignee = _who(t["assigneeId"])
+        t["canEdit"] = _can_change(teams, me, assignee, _who(t["createdById"]))
+        t["canDecide"] = _can_decide(teams, me, assignee)
+        rows.append(t)
+    waiting = Task.objects.filter(app=app, approval="pending").values_list("assignee_id", flat=True)
     return ok(
         {
-            "tasks": camel_all(_rows(app, request).values(*FIELDS)),
-            "team": [{"id": str(m["user_id"]), "name": m["name"]} for m in team],
+            "tasks": rows,
+            "team": _team(app, teams, me),
             "me": me.user_id,
-            "isLead": _is_lead(app, me),
-            "waiting": Task.objects.filter(app=app, approval="pending").count(),
+            "isLead": is_lead,
+            "canArrange": teams.can_arrange(me.user_id),
+            # Waiting for *my* approval.
+            "waiting": sum(1 for a in waiting if _can_decide(teams, me, _who(a))),
         }
     )
 
 
-def _task(app: str, me: Member, task_id: str) -> Task:
+def _task(app: str, teams: Teams, me: Member, task_id: str) -> Task:
     task = Task.objects.filter(app=app, id=parse_uuid(task_id)).first()
     if task is None:
         raise not_found("That task")
-    if not _can_change(app, me, task):
+    if not _can_change(teams, me, _who(task.assignee_id), _who(task.created_by_id)):
         raise ApiError(
-            403, "forbidden", "Only the person it's for, whoever added it, or a lead can change it."
+            403, "forbidden", "Only the person it's for, whoever added it, or their lead can change it."
         )
     return task
 
@@ -135,14 +168,17 @@ def _task(app: str, me: Member, task_id: str) -> Task:
 @methods("POST")
 def update(request: HttpRequest, app: str, task_id: str) -> HttpResponse:
     me = _me(request, app)
-    task = _task(app, me, task_id)
+    teams = load(app)
+    task = _task(app, teams, me, task_id)
     body = read_json(request, TaskBody)
-    person = _assignee(app, me, body.assignee_id or str(task.assignee_id or me.user_id))
-    # Someone who isn't a lead changing what the task is (not just its progress) asks again.
+    person = _assignee(app, teams, me, body.assignee_id or _who(task.assignee_id) or me.user_id)
+    # Unless the change comes from a lead who manages this person, changing what the task is
+    # (not just its progress) asks their lead again.
     what = (person.user_id, body.title, body.description, body.start_date, body.finish_date)
-    before = (str(task.assignee_id), task.title, task.description, task.start_date, task.finish_date)
+    before = (_who(task.assignee_id), task.title, task.description, task.start_date, task.finish_date)
     approval = task.approval
-    if not _is_lead(app, me) and (what != before or approval == "declined"):
+    trusted = _can_decide(teams, me, person.user_id)
+    if not trusted and (what != before or approval == "declined"):
         approval = "pending"
     Task.objects.filter(id=task.id).update(
         approval=approval,
@@ -164,14 +200,15 @@ class DecisionBody(BaseModel):
 
 @methods("POST")
 def decide(request: HttpRequest, app: str, task_id: str) -> HttpResponse:
-    """Leads only: approve or decline a task someone added."""
+    """Approve or decline a task: the person's own lead (or, in Labs, the owner)."""
     me = _me(request, app)
-    if not _is_lead(app, me):
-        raise ApiError(403, "forbidden", "Only a lead can approve tasks.")
+    teams = load(app)
     body = read_json(request, DecisionBody)
     task = Task.objects.filter(app=app, id=parse_uuid(task_id)).first()
     if task is None:
         raise not_found("That task")
+    if not _can_decide(teams, me, _who(task.assignee_id)):
+        raise ApiError(403, "forbidden", "Only this person's lead can approve their tasks.")
     Task.objects.filter(id=task.id).update(
         approval=body.outcome, decided_by_name=me.name, decided_at=timezone.now()
     )
@@ -181,7 +218,7 @@ def decide(request: HttpRequest, app: str, task_id: str) -> HttpResponse:
 @methods("POST")
 def remove(request: HttpRequest, app: str, task_id: str) -> HttpResponse:
     me = _me(request, app)
-    _task(app, me, task_id).delete()
+    _task(app, load(app), me, task_id).delete()
     return ok({"ok": True})
 
 
@@ -197,11 +234,12 @@ def _cell(value) -> str:
 
 @methods("GET")
 def download(request: HttpRequest, app: str) -> HttpResponse:
-    _me(request, app)
+    me = _me(request, app)
+    teams = load(app)
     out = io.StringIO()
     writer = csv.writer(out)
     writer.writerow(["Team member", "Task", "Description", "Start date", "Finish date", "Status", "Approval"])
-    for t in _rows(app, request).values(*FIELDS):
+    for t in _rows(app, request, teams, me).values(*FIELDS):
         writer.writerow(
             [
                 _cell(t["assignee_name"]),

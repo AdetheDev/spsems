@@ -3,7 +3,7 @@
 from django.urls import path
 
 from . import auth_views as v
-from . import handoff, profile, tasks
+from . import handoff, profile, tasks, teams
 
 
 def profile_urls(app: str) -> list:
@@ -17,6 +17,7 @@ def profile_urls(app: str) -> list:
         path("tasks/<str:task_id>", tasks.update, kw),
         path("tasks/<str:task_id>/remove", tasks.remove, kw),
         path("tasks/<str:task_id>/decision", tasks.decide, kw),
+        path("teams/<str:user_id>/lead", teams.set_lead, kw),
     ]
 
 
