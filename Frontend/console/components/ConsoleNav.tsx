@@ -91,8 +91,8 @@ export function ConsoleNav({ user, openSupport }: Props) {
         <div className={styles.user}>
           <Avatar url={user.avatarUrl} initials={user.initials} />
           <Link href="/profile" className={styles.who} aria-label={`Your profile: ${user.name}`} onClick={close}>
-            <span className={styles.name}>{user.name}</span>
-            <span className={styles.role}>{user.username ? `@${user.username}` : user.role}</span>
+            <span className={styles.name}>{user.username ? `@${user.username}` : user.name}</span>
+            <span className={styles.role}>{user.username ? user.role : "Set a username"}</span>
           </Link>
           <Link href="/sign-in" className={styles.signOut} onClick={signOut}>
             Sign out

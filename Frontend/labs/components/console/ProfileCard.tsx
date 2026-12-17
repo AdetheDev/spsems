@@ -71,7 +71,9 @@ function ProfileEditor({ profile, onDone }: { profile: ProfileView; onDone: () =
     if (!name.trim()) return setError("Enter your name.");
     if (handle && !/^[a-z0-9_]{3,30}$/.test(handle)) return setError("Usernames use 3 to 30 letters, numbers or underscores.");
     const done = await run(() => api("/profile", { body: { name: name.trim(), username: handle, bio: bio.trim() } }).then(() => true));
-    if (done) onDone();
+    if (!done) return;
+    onDone();
+    router.refresh(); // the side panel shows your new name and username
   }
 
   async function choosePhoto(file: File | undefined) {

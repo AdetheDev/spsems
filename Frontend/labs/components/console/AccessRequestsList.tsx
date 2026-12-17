@@ -6,7 +6,14 @@ import type { AccessRequest } from "@/lib/types";
 import ui from "./console.module.css";
 import styles from "./AccessRequestsList.module.css";
 
-type Decision = { id: string; name: string; outcome: "Approved" | "Declined" };
+type Decision = {
+  id: string;
+  name: string;
+  initials: string;
+  email: string;
+  outcome: "Approved" | "Declined";
+  detail: string;
+};
 type Tab = "waiting" | "decided";
 
 type Props = { requests: AccessRequest[]; recentlyDecided: Decision[] };
@@ -23,7 +30,10 @@ export function AccessRequestsList({ requests, recentlyDecided }: Props) {
     setError(null);
     try {
       await api(`/access-requests/${request.id}/decision`, { body: { outcome: outcome.toLowerCase() } });
-      setDecided((list) => [{ id: request.id, name: request.name, outcome }, ...list]);
+      setDecided((list) => [
+        { id: request.id, name: request.name, initials: request.initials, email: request.email, outcome, detail: "Decided just now." },
+        ...list,
+      ]);
     } catch (err) {
       if (!redirectForAuthError(err)) setError(err instanceof Error ? err.message : "Couldn't save that decision.");
     } finally {
@@ -93,24 +103,33 @@ export function AccessRequestsList({ requests, recentlyDecided }: Props) {
         )
       ) : null}
 
-      {/* Figma shows this card under the waiting list too. */}
-      <section className={`${ui.card} ${styles.note}`} aria-labelledby="decided-heading">
-        <h2 id="decided-heading" className={ui.cardTitle}>
-          Decided recently
-        </h2>
-        {decided.length ? (
-          <ul className={styles.decidedList}>
-            {decided.map((d) => (
-              <li key={d.id}>
-                <span className={d.outcome === "Approved" ? ui.success : ui.warning}>{d.outcome}</span>{" "}
-                {d.name}
-              </li>
-            ))}
-          </ul>
-        ) : (
+      {/* Figma shows this list under the waiting requests too: one tile per person. */}
+      <h2 id="decided-heading" className={`${ui.cardTitle} ${styles.sectionTitle}`}>
+        Decided recently
+      </h2>
+      {decided.length ? (
+        <ul className={styles.decidedList} aria-labelledby="decided-heading">
+          {decided.map((d) => (
+            <li key={d.id} className={`${ui.card} ${styles.request}`}>
+              <div className={styles.who}>
+                <span className={styles.avatar} aria-hidden="true">
+                  {d.initials}
+                </span>
+                <div className={styles.stack}>
+                  <span className={styles.name}>{d.name}</span>
+                  {d.email && d.email !== d.name ? <span className={styles.email}>{d.email}</span> : null}
+                  <span className={styles.email}>{d.detail}</span>
+                </div>
+              </div>
+              <span className={`${styles.outcome} ${d.outcome === "Approved" ? styles.approved : styles.declined}`}>{d.outcome}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <section className={`${ui.card} ${styles.note}`}>
           <p className={styles.muted}>Nothing decided in the last 30 days.</p>
-        )}
-      </section>
+        </section>
+      )}
     </>
   );
 }

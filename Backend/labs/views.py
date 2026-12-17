@@ -196,7 +196,7 @@ def access_requests(request: HttpRequest) -> HttpResponse:
         AccessRequest.objects.exclude(status="waiting")
         .filter(decided_at__gt=timezone.now() - timedelta(days=30))
         .order_by("-decided_at")
-        .values("id", "name", "status", "decided_at")
+        .values("id", "name", "email", "requested_role", "status", "decided_at")
     )
     return ok({"waiting": camel_all(waiting), "decided": camel_all(decided)})
 

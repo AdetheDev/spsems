@@ -121,12 +121,49 @@
   color: var(--color-text-muted);
 }
 
+.sectionTitle {
+  margin-top: 8px;
+}
+
 .decidedList {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 12px;
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 14px;
+}
+
+/* Name and email stay on one line in a tile; long ones are cut short. */
+.decidedList .name,
+.decidedList .email {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.outcome {
+  flex: none;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.approved {
+  background: color-mix(in srgb, var(--color-success) 14%, transparent);
+  color: var(--color-success);
+}
+
+.declined {
+  background: var(--color-warning-bg);
+  color: var(--color-warning);
+}
+
+/* A decided tile keeps its outcome beside the name, even on a phone. */
+@media (max-width: 900px) {
+  .decidedList .request {
+    flex-direction: row;
+    align-items: center;
+  }
 }

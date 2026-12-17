@@ -19,7 +19,14 @@ import {
 
 type ApiMember = { id: string; name: string; role: string; lastActiveAt: string | null; twoStepOn: boolean; isYou: boolean };
 type ApiRequest = { id: string; name: string; email: string; requestedRole: string; createdAt: string };
-type ApiDecided = { id: string; name: string; status: "approved" | "declined"; decidedAt: string };
+type ApiDecided = {
+  id: string;
+  name: string;
+  email: string;
+  requestedRole: string;
+  status: "approved" | "declined";
+  decidedAt: string;
+};
 type ApiEnv = {
   id: string;
   name: string;
@@ -96,10 +103,19 @@ export async function getMembers(): Promise<Member[]> {
   }));
 }
 
+export type Decision = {
+  id: string;
+  name: string;
+  initials: string;
+  email: string;
+  outcome: "Approved" | "Declined";
+  detail: string;
+};
+
 /** Waiting and recently decided requests, or null when the viewer's role can't see them. */
 export async function getAccessRequests(): Promise<{
   waiting: AccessRequest[];
-  decided: { id: string; name: string; outcome: "Approved" | "Declined" }[];
+  decided: Decision[];
 } | null> {
   const data = await serverApi<{ waiting: ApiRequest[]; decided: ApiDecided[] }>("/access-requests", { optional: true });
   if (!data) return null;
@@ -115,7 +131,14 @@ export async function getAccessRequests(): Promise<{
         summary: `Asked for ${role} access: ${scope}. ${formatWhen(r.createdAt)}.`,
       };
     }),
-    decided: data.decided.map((d) => ({ id: d.id, name: d.name, outcome: d.status === "approved" ? "Approved" : "Declined" })),
+    decided: data.decided.map((d) => ({
+      id: d.id,
+      name: d.name,
+      initials: initialsOf(d.name),
+      email: d.email,
+      outcome: d.status === "approved" ? "Approved" : "Declined",
+      detail: `Asked for ${roleLabel(d.requestedRole)} access. Decided ${formatAgo(d.decidedAt).toLowerCase()}.`,
+    })),
   };
 }
 
