@@ -5,28 +5,52 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type MouseEvent } from "react";
 import { api } from "@/lib/api/client";
+import { NAV_COOKIE } from "@/lib/nav";
 import type { CurrentUser } from "@/lib/types";
 import { Avatar } from "./Avatar";
+import {
+  PersonAddIcon,
+  DocIcon,
+  FolderIcon,
+  GridIcon,
+  PanelIcon,
+  ServerIcon,
+  SignOutIcon,
+  SlidersIcon,
+  TaskIcon,
+  TeamIcon,
+} from "./NavIcons";
 import styles from "./ConsoleNav.module.css";
 
 const ITEMS = [
-  { href: "/overview", label: "Overview" },
-  { href: "/projects", label: "Projects" },
-  { href: "/tasks", label: "Tasks" },
-  { href: "/environments", label: "Environments" },
-  { href: "/team", label: "Team and access" },
-  { href: "/access-requests", label: "Access requests", countsRequests: true },
-  { href: "/audit-log", label: "Audit log" },
-  { href: "/settings", label: "Settings" },
+  { href: "/overview", label: "Overview", Icon: GridIcon },
+  { href: "/projects", label: "Projects", Icon: FolderIcon },
+  { href: "/tasks", label: "Tasks", Icon: TaskIcon },
+  { href: "/environments", label: "Environments", Icon: ServerIcon },
+  { href: "/team", label: "Team and access", Icon: TeamIcon },
+  { href: "/access-requests", label: "Access requests", Icon: PersonAddIcon, countsRequests: true },
+  { href: "/audit-log", label: "Audit log", Icon: DocIcon },
+  { href: "/settings", label: "Settings", Icon: SlidersIcon },
 ];
 
-type Props = { user: CurrentUser | null; pending: number };
+type Props = { user: CurrentUser | null; pending: number; startCollapsed: boolean };
 
-/** Sidebar on wide screens; a top bar with a menu button on narrow ones. */
-export function ConsoleNav({ user, pending }: Props) {
+/**
+ * Sidebar on wide screens, which collapses to just its icons; a top bar with a menu button on
+ * narrow ones.
+ */
+export function ConsoleNav({ user, pending, startCollapsed }: Props) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(startCollapsed);
   const close = () => setOpen(false);
+
+  function toggleCollapsed() {
+    const next = !collapsed;
+    setCollapsed(next);
+    // A cookie, so the server draws the panel at the right width on the next visit.
+    document.cookie = `${NAV_COOKIE}=${next ? "1" : "0"}; path=/; max-age=31536000; samesite=lax`;
+  }
 
   async function signOut(event: MouseEvent<HTMLAnchorElement>) {
     event.preventDefault();
@@ -39,7 +63,7 @@ export function ConsoleNav({ user, pending }: Props) {
 
   return (
     <nav
-      className={`${styles.nav} ${open ? styles.open : ""}`}
+      className={`${styles.nav} ${open ? styles.open : ""} ${collapsed ? styles.collapsed : ""}`}
       aria-label="Console"
       onKeyDown={(e) => {
         if (e.key === "Escape") close();
@@ -74,6 +98,18 @@ export function ConsoleNav({ user, pending }: Props) {
       </div>
 
       <div id="console-menu" className={styles.panel}>
+        <button
+          type="button"
+          className={styles.collapse}
+          aria-expanded={!collapsed}
+          aria-controls="console-menu"
+          aria-label="Side panel"
+          title={collapsed ? "Expand side panel" : "Collapse side panel"}
+          onClick={toggleCollapsed}
+        >
+          <PanelIcon />
+          <span className={styles.label}>Collapse</span>
+        </button>
         <ul className={styles.menu}>
           {ITEMS.map((item) => {
             const count = item.countsRequests ? pending : 0;
@@ -84,11 +120,10 @@ export function ConsoleNav({ user, pending }: Props) {
                   href={item.href}
                   className={`${styles.item} ${current ? styles.current : ""}`}
                   aria-current={current ? "page" : undefined}
+                  title={collapsed ? item.label : undefined}
                   onClick={close}
                 >
-                  {current ? (
-                    <Image src="/icons/nav-current.svg" alt="" width={6} height={6} />
-                  ) : null}
+                  <item.Icon />
                   <span className={styles.label}>{item.label}</span>
                   {count ? (
                     <span className={styles.count} aria-label={`${count} pending`}>
@@ -102,13 +137,22 @@ export function ConsoleNav({ user, pending }: Props) {
         </ul>
 
         <div className={styles.user}>
-          <Avatar url={user?.avatarUrl} initials={user?.initials ?? ""} />
-          <Link href="/profile" className={styles.who} aria-label={`Your profile: ${user?.name ?? ""}`} onClick={close}>
-            <span className={styles.name}>{user?.username ? `@${user.username}` : (user?.name ?? "")}</span>
-            <span className={styles.role}>{user && !user.username ? "Set a username" : (user?.role ?? "")}</span>
+          <Link
+            href="/profile"
+            className={styles.who}
+            aria-label={`Your profile: ${user?.name ?? ""}`}
+            title={collapsed ? "Your profile" : undefined}
+            onClick={close}
+          >
+            <Avatar url={user?.avatarUrl} initials={user?.initials ?? ""} />
+            <span className={styles.whoText}>
+              <span className={styles.name}>{user?.username ? `@${user.username}` : (user?.name ?? "")}</span>
+              <span className={styles.role}>{user && !user.username ? "Set a username" : (user?.role ?? "")}</span>
+            </span>
           </Link>
-          <Link href="/sign-in" className={styles.signOut} onClick={signOut}>
-            Sign out
+          <Link href="/sign-in" className={styles.signOut} onClick={signOut} title={collapsed ? "Sign out" : undefined}>
+            <SignOutIcon />
+            <span className={styles.label}>Sign out</span>
           </Link>
         </div>
       </div>

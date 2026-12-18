@@ -2,11 +2,14 @@
 
 Three Vercel projects from the same repository, one per folder:
 
-| Part | Root directory | Suggested project name |
+| Part | Root directory | Address |
 | --- | --- | --- |
-| Backend (Django) | `Backend` | `spsems-api` |
-| SPSEMS console (Next.js) | `Frontend/console` | `spsems-console` |
-| Legend Labs (Next.js) | `Frontend/labs` | `spsems-labs` |
+| Backend (Django) | `Backend` | `<backend-url>` |
+| SPSEMS console (Next.js) | `Frontend/console` | `<console-url>` |
+| Legend Labs (Next.js) | `Frontend/labs` | `https://legend-labs.vercel.app` |
+
+`<backend-url>` and `<console-url>` below stand for each project's production domain: in Vercel,
+open the project, then **Settings → Domains**. `spsems-api.vercel.app` is not ours.
 
 Each folder's `vercel.json` sets the framework and runs the functions in Dublin (`dub1`), next to
 the Supabase database (`eu-west-1`). If the database moves, change `regions` in all three.
@@ -41,6 +44,9 @@ Set these for the **Production** environment. Changing one needs a redeploy.
 | `CONSOLE_APP_URL`, `LABS_APP_URL` | The frontends' production URLs. Changes sent from any other origin are refused, and single sign-in links point at these. |
 | `TRUST_PROXY` | `true`. Vercel overwrites `X-Forwarded-For`, so visitors can't forge it. |
 | `SUPABASE_JWT_SECRET` | Only for a Supabase project on the legacy JWT secret. |
+| `CRON_SECRET` | Lets the scheduler run uptime checks and the weekly summary. See section 5. Sensitive. |
+| `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` | The account that sends alert and access-request emails. See section 6. The password is sensitive. |
+| `EMAIL_HOST`, `EMAIL_PORT`, `ALERTS_FROM_EMAIL` | Only when not using Gmail, or to send from another address. Default: `smtp.gmail.com`, `587`, the account itself. |
 
 Production mode (Secure `__Host-` cookies, HSTS) is always on when running on Vercel.
 
@@ -48,7 +54,7 @@ Production mode (Secure `__Host-` cookies, HSTS) is always on when running on Ve
 
 | Name | Value |
 | --- | --- |
-| `BACKEND_URL` | `https://spsems-api.vercel.app` (no trailing slash). Read at build time too; without it the app builds but calls `localhost`. |
+| `BACKEND_URL` | `https://<backend-url>` (no trailing slash). Read at build time too, so changing it needs a redeploy; without it the app builds but calls `localhost`. |
 
 ## 3. Database
 
@@ -59,16 +65,42 @@ Vercel doesn't run migrations. Run them yourself **before** deploying code that 
 python manage.py migrate
 ```
 
-`core/0005_rate_limits` is required: sign-in fails without its table.
+`python manage.py showmigrations` lists any not applied yet. `core/0005_rate_limits` is required:
+sign-in fails without its table.
 
 ## 4. Supabase
 
 Under Authentication → URL configuration, add the production pages to Redirect URLs:
 `https://<labs-url>/reset-password` and `https://<console-url>/reset-password`.
 
-## 5. Check it
+## 5. Scheduled jobs
 
-1. `https://spsems-api.vercel.app/health` returns `{"ok": true}`.
+The Supabase pg_cron job `spsems-labs-jobs` calls `https://legend-labs.vercel.app/api/jobs/run`
+every 5 minutes with a secret from Supabase Vault. The backend's `CRON_SECRET` must be the same
+value; until it's set, every call is refused and no uptime checks run.
+
+1. In Supabase → SQL Editor, see which Vault secret the job uses:
+   `select command from cron.job where jobname = 'spsems-labs-jobs';`
+2. Read its value (don't share the result):
+   `select name, decrypted_secret from vault.decrypted_secrets;`
+3. Add that value as `CRON_SECRET` on the backend project (Production), then redeploy.
+4. Check it: `curl -X POST https://legend-labs.vercel.app/api/jobs/run` without a secret should
+   answer "Wrong job secret." ("CRON_SECRET is missing" means it isn't set or not redeployed.)
+   Then, after 5 minutes, see that the scheduler's own calls get a 200:
+   `select status_code, content, created from net._http_response order by created desc limit 5;`
+
+## 6. Email
+
+With Gmail: turn on 2-Step Verification for the sending account, create an app password at
+https://myaccount.google.com/apppasswords, then set `EMAIL_HOST_USER` to the full address and
+`EMAIL_HOST_PASSWORD` to the 16-character app password without spaces (not the account's normal
+password). Redeploy.
+
+Invites and password resets are sent by Supabase, with its own SMTP settings.
+
+## 7. Check it
+
+1. `https://<backend-url>/health` returns `{"ok": true}`.
 2. Sign in to both apps, and use the sidebar link to move between them.
 3. Check the per-IP limits see visitors, not Vercel (see below).
 

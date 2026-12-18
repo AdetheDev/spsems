@@ -37,13 +37,12 @@
   list-style: none;
 }
 
-/* Non-current items indent 30px so labels line up with the current item's dot + gap. */
 .item {
   display: flex;
   align-items: center;
   gap: 12px;
   min-height: 44px;
-  padding: 0 12px 0 30px;
+  padding: 0 12px;
   border-radius: var(--radius);
   color: var(--color-text-muted);
   font-size: 15px;
@@ -51,12 +50,15 @@
   text-decoration: none;
 }
 
+.item svg {
+  flex: none;
+}
+
 .item:hover {
   color: var(--color-text);
 }
 
 .current {
-  padding-left: 12px;
   background: var(--color-surface-raised);
   color: var(--color-text);
 }
@@ -74,37 +76,28 @@
   font-weight: 600;
 }
 
-/* Photo beside username and role; Sign out on its own line, so the username gets the full width. */
+/* Photo beside username and role; Sign out on its own line below, level with the username. */
 .user {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: center;
-  gap: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   padding: 12px;
   background: var(--color-surface-raised);
   border-radius: 12px;
 }
 
-.avatar {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 36px;
-  height: 36px;
-  background: var(--color-text);
-  border-radius: 50%;
-  color: var(--color-bg);
-  font-size: 14px;
-  font-weight: 700;
-}
-
 .who {
   display: flex;
-  flex: 1;
-  flex-direction: column;
+  align-items: center;
+  gap: 10px;
   min-width: 0;
-  text-decoration: none;
+}
+
+.whoText {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
 }
 
 /* One line each; a long username or name is cut short rather than pushing into Sign out. */
@@ -130,8 +123,10 @@
 }
 
 .signOut {
-  grid-column: 2;
-  justify-self: start;
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
+  margin-left: 46px;
   white-space: nowrap;
   font-size: 13px;
   font-weight: 500;
@@ -228,7 +223,6 @@
   }
 }
 
-/* "SPSEMS Console": opens the other console with the same sign-in. */
 /* The name and role link to the account page. */
 a.who {
   color: inherit;
@@ -243,4 +237,113 @@ a.who:hover .name {
 a.who:focus-visible {
   outline: 2px solid var(--color-text);
   outline-offset: 2px;
+}
+
+.collapse {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 40px;
+  margin-bottom: -16px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.collapse svg {
+  flex: none;
+}
+
+.collapse:hover {
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+}
+
+.collapse:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: -2px;
+}
+
+/* The words say it when there's room for them; the icon takes over when collapsed. */
+.signOut svg {
+  display: none;
+}
+
+/* Narrow screens have the menu button instead. */
+@media (max-width: 900px) {
+  .collapse {
+    display: none;
+  }
+}
+
+/* Collapsed: icons only. Labels stay in the page for screen readers. */
+@media (min-width: 901px) {
+  .nav {
+    overflow: hidden auto;
+    transition: width 160ms ease-out;
+  }
+
+  .collapsed {
+    width: 77px;
+  }
+
+  .collapsed .brand {
+    justify-content: center;
+    width: 100%;
+    padding: 0;
+  }
+
+  .collapsed :is(.label, .wordmark, .pill, .whoText) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .collapsed :is(.item, .collapse) {
+    position: relative;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .collapsed .count {
+    position: absolute;
+    top: 2px;
+    right: 0;
+    padding: 1px 5px;
+    font-size: 11px;
+    line-height: 14px;
+  }
+
+  .collapsed .user {
+    align-items: center;
+    padding: 4px;
+  }
+
+  .collapsed .signOut {
+    position: relative;
+    align-self: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    margin-left: 0;
+  }
+
+  .collapsed .signOut svg {
+    display: block;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav {
+    transition: none;
+  }
 }

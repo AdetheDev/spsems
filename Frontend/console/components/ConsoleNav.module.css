@@ -132,37 +132,28 @@
   line-height: 15px;
 }
 
-/* Photo beside username and role; Sign out on its own line, so the username gets the full width. */
+/* Photo beside username and role; Sign out on its own line below, level with the username. */
 .user {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: center;
-  gap: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   padding: 12px;
   border-radius: 12px;
   background: var(--color-bg);
 }
 
-.avatar {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  flex: none;
-  border-radius: 50%;
-  background: var(--color-text);
-  color: #fff;
-  font-weight: 700;
-  font-size: 14px;
+.who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
 }
 
-.who {
+.whoText {
   display: flex;
   flex-direction: column;
   flex: 1;
   min-width: 0;
-  color: inherit;
-  text-decoration: none;
 }
 
 .who:hover .name {
@@ -178,8 +169,10 @@
 }
 
 .signOut {
-  grid-column: 2;
-  justify-self: start;
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
+  margin-left: 46px;
   white-space: nowrap;
 }
 
@@ -243,14 +236,6 @@
   .open .panel {
     display: flex;
   }
-
-  .user {
-    justify-content: space-between;
-  }
-
-  .who {
-    min-width: 0;
-  }
 }
 
 /* The name and role link to the account page. */
@@ -267,4 +252,113 @@ a.who:hover .name {
 a.who:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
+}
+
+.collapse {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 40px;
+  margin-bottom: -16px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.collapse svg {
+  flex: none;
+}
+
+.collapse:hover {
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+.collapse:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+/* The words say it when there's room for them; the icon takes over when collapsed. */
+.signOut svg {
+  display: none;
+}
+
+/* Narrow screens have the menu button instead. */
+@media (max-width: 900px) {
+  .collapse {
+    display: none;
+  }
+}
+
+/* Collapsed: icons only. Labels stay in the page for screen readers. */
+@media (min-width: 901px) {
+  .nav {
+    overflow: hidden auto;
+    transition: width 160ms ease-out;
+  }
+
+  .collapsed {
+    width: 77px;
+  }
+
+  .collapsed .brand {
+    justify-content: center;
+    width: 100%;
+    padding: 0;
+  }
+
+  .collapsed :is(.label, .wordmark, .pill, .whoText) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .collapsed :is(.item, .collapse) {
+    position: relative;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .collapsed .count {
+    position: absolute;
+    top: 2px;
+    right: 0;
+    padding: 1px 5px;
+    font-size: 11px;
+    line-height: 14px;
+  }
+
+  .collapsed .user {
+    align-items: center;
+    padding: 4px;
+  }
+
+  .collapsed .signOut {
+    position: relative;
+    align-self: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    margin-left: 0;
+  }
+
+  .collapsed .signOut svg {
+    display: block;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav {
+    transition: none;
+  }
 }

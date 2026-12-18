@@ -62,8 +62,11 @@ class TestRoles:
     def test_reports_deploy_rules_per_environment(self, labs):
         dev = sign_in("labs", "dev@legendlabs.dev")
         envs = {e["id"]: e for e in dev.get("/labs/environments").json()["environments"]}
-        assert envs["staging"]["canDeploy"] is True and envs["staging"]["lastDeployBy"] == "Tobi Owner"
-        assert envs["production"]["canDeploy"] is False and envs["production"]["requiresTwoStep"] is True
+        staging, production = envs["staging"], envs["production"]
+        assert staging["canDeploy"] == ["owner", "admin", "developer"]
+        assert staging["youCanDeploy"] is True and staging["lastDeployBy"] == "Tobi Owner"
+        assert production["canDeploy"] == ["owner", "admin"]
+        assert production["youCanDeploy"] is False and production["requiresTwoStep"] is True
 
     def test_projects_and_detail(self, labs):
         dev = sign_in("labs", "dev@legendlabs.dev")

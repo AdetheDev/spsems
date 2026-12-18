@@ -6,7 +6,8 @@ import { useState, type MouseEvent } from "react";
 import { api } from "@/lib/api/client";
 import type { CurrentUser } from "@/lib/types";
 import { Avatar } from "./profile/Avatar";
-import { ChatIcon, CloseIcon, DocIcon, GridIcon, HomeIcon, KeyIcon, MenuIcon, TaskIcon, TeamIcon } from "./Icons";
+import { ChatIcon, CloseIcon, DocIcon, GridIcon, HomeIcon, KeyIcon, MenuIcon, PanelIcon, SignOutIcon, TaskIcon, TeamIcon } from "./Icons";
+import { NAV_COOKIE } from "@/lib/nav";
 import { SpsemsMark } from "./SpsemsMark";
 import styles from "./ConsoleNav.module.css";
 
@@ -20,13 +21,24 @@ const ITEMS = [
   { href: "/team", label: "Team", Icon: TeamIcon },
 ];
 
-type Props = { user: CurrentUser; openSupport: number };
+type Props = { user: CurrentUser; openSupport: number; startCollapsed: boolean };
 
-/** Sidebar on wide screens; a top bar with a menu button on narrow ones. */
-export function ConsoleNav({ user, openSupport }: Props) {
+/**
+ * Sidebar on wide screens, which collapses to just its icons; a top bar with a menu button on
+ * narrow ones.
+ */
+export function ConsoleNav({ user, openSupport, startCollapsed }: Props) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(startCollapsed);
   const close = () => setOpen(false);
+
+  function toggleCollapsed() {
+    const next = !collapsed;
+    setCollapsed(next);
+    // A cookie, so the server draws the panel at the right width on the next visit.
+    document.cookie = `${NAV_COOKIE}=${next ? "1" : "0"}; path=/; max-age=31536000; samesite=lax`;
+  }
 
   async function signOut(event: MouseEvent<HTMLAnchorElement>) {
     event.preventDefault();
@@ -39,7 +51,7 @@ export function ConsoleNav({ user, openSupport }: Props) {
 
   return (
     <nav
-      className={`${styles.nav} ${open ? styles.open : ""}`}
+      className={`${styles.nav} ${open ? styles.open : ""} ${collapsed ? styles.collapsed : ""}`}
       aria-label="Console"
       onKeyDown={(e) => {
         if (e.key === "Escape") close();
@@ -64,6 +76,18 @@ export function ConsoleNav({ user, openSupport }: Props) {
       </div>
 
       <div id="console-menu" className={styles.panel}>
+        <button
+          type="button"
+          className={styles.collapse}
+          aria-expanded={!collapsed}
+          aria-controls="console-menu"
+          aria-label="Side panel"
+          title={collapsed ? "Expand side panel" : "Collapse side panel"}
+          onClick={toggleCollapsed}
+        >
+          <PanelIcon />
+          <span className={styles.label}>Collapse</span>
+        </button>
         <ul className={styles.menu}>
           {ITEMS.map(({ href, label, Icon, countsSupport }) => {
             const count = countsSupport ? openSupport : 0;
@@ -74,6 +98,7 @@ export function ConsoleNav({ user, openSupport }: Props) {
                   href={href}
                   className={`${styles.item} ${current ? styles.current : ""}`}
                   aria-current={current ? "page" : undefined}
+                  title={collapsed ? label : undefined}
                   onClick={close}
                 >
                   <Icon />
@@ -90,13 +115,22 @@ export function ConsoleNav({ user, openSupport }: Props) {
         </ul>
 
         <div className={styles.user}>
-          <Avatar url={user.avatarUrl} initials={user.initials} />
-          <Link href="/profile" className={styles.who} aria-label={`Your profile: ${user.name}`} onClick={close}>
-            <span className={styles.name}>{user.username ? `@${user.username}` : user.name}</span>
-            <span className={styles.role}>{user.username ? user.role : "Set a username"}</span>
+          <Link
+            href="/profile"
+            className={styles.who}
+            aria-label={`Your profile: ${user.name}`}
+            title={collapsed ? "Your profile" : undefined}
+            onClick={close}
+          >
+            <Avatar url={user.avatarUrl} initials={user.initials} />
+            <span className={styles.whoText}>
+              <span className={styles.name}>{user.username ? `@${user.username}` : user.name}</span>
+              <span className={styles.role}>{user.username ? user.role : "Set a username"}</span>
+            </span>
           </Link>
-          <Link href="/sign-in" className={styles.signOut} onClick={signOut}>
-            Sign out
+          <Link href="/sign-in" className={styles.signOut} onClick={signOut} title={collapsed ? "Sign out" : undefined}>
+            <SignOutIcon />
+            <span className={styles.label}>Sign out</span>
           </Link>
         </div>
       </div>

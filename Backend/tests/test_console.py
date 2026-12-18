@@ -44,7 +44,12 @@ class TestSignIn:
         res = post(c, "/console/auth/sign-in", {"email": "lead@spsems.ng", "password": PASSWORD})
         assert res.json() == {"next": "enroll"}
         assert error_code(c.get("/console/me")) == "mfa_required"
-        assert c.get("/console/auth/session").json()["twoStep"] == {"required": True, "done": False}
+        assert c.get("/console/auth/session").json()["twoStep"] == {
+            "required": True,
+            "done": False,
+            "enrolled": False,
+            "recoveryCodesLeft": 0,
+        }
 
         enrolled = post(c, "/console/auth/two-step/enroll").json()
         assert enrolled["qrCode"].startswith("data:image/svg+xml")

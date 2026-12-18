@@ -26,15 +26,20 @@ def _https_only(value: str) -> str:
 Link = Annotated[str, StringConstraints(strip_whitespace=True, max_length=300), AfterValidator(_https_only)]
 
 
+# Capitals are allowed in, then lowercased: pydantic checks the pattern first.
+ProjectId = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, to_lower=True, pattern=r"^[A-Za-z0-9][A-Za-z0-9-]{0,40}$"),
+]
+
+
 class Part(BaseModel):
     name: Short
     tech: Short
 
 
 class ProjectBody(BaseModel):
-    id: Annotated[
-        str, StringConstraints(strip_whitespace=True, to_lower=True, pattern=r"^[a-z0-9][a-z0-9-]{0,40}$")
-    ]
+    id: ProjectId
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
     description: Text = ""
     summary: Text = ""
