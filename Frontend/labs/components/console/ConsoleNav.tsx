@@ -13,7 +13,6 @@ import {
   DocIcon,
   FolderIcon,
   GridIcon,
-  PanelIcon,
   ServerIcon,
   SignOutIcon,
   SlidersIcon,
@@ -61,6 +60,13 @@ export function ConsoleNav({ user, pending, startCollapsed }: Props) {
     window.location.assign("/sign-in");
   }
 
+  const brand = (
+    <>
+      <Image src="/brand/ll-mark-nav.svg" alt="" width={16} height={25} priority />
+      <span className={styles.wordmark}>LEGEND LABS</span>
+    </>
+  );
+
   return (
     <nav
       className={`${styles.nav} ${open ? styles.open : ""} ${collapsed ? styles.collapsed : ""}`}
@@ -70,10 +76,19 @@ export function ConsoleNav({ user, pending, startCollapsed }: Props) {
       }}
     >
       <div className={styles.bar}>
-        <div className={styles.brand}>
-          <Image src="/brand/ll-mark-nav.svg" alt="" width={16} height={25} priority />
-          <span className={styles.wordmark}>LEGEND LABS</span>
-        </div>
+        {/* Wide screens: the logo collapses and expands the panel. Narrow ones use the menu button. */}
+        <button
+          type="button"
+          className={`${styles.brand} ${styles.brandButton}`}
+          aria-expanded={!collapsed}
+          aria-controls="console-menu"
+          aria-label="Legend Labs side panel"
+          title={collapsed ? "Expand side panel" : "Collapse side panel"}
+          onClick={toggleCollapsed}
+        >
+          {brand}
+        </button>
+        <div className={`${styles.brand} ${styles.brandPlain}`}>{brand}</div>
         <button
           type="button"
           className={styles.toggle}
@@ -98,18 +113,6 @@ export function ConsoleNav({ user, pending, startCollapsed }: Props) {
       </div>
 
       <div id="console-menu" className={styles.panel}>
-        <button
-          type="button"
-          className={styles.collapse}
-          aria-expanded={!collapsed}
-          aria-controls="console-menu"
-          aria-label="Side panel"
-          title={collapsed ? "Expand side panel" : "Collapse side panel"}
-          onClick={toggleCollapsed}
-        >
-          <PanelIcon />
-          <span className={styles.label}>Collapse</span>
-        </button>
         <ul className={styles.menu}>
           {ITEMS.map((item) => {
             const count = item.countsRequests ? pending : 0;

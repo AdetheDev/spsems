@@ -6,7 +6,7 @@ import { useState, type MouseEvent } from "react";
 import { api } from "@/lib/api/client";
 import type { CurrentUser } from "@/lib/types";
 import { Avatar } from "./profile/Avatar";
-import { ChatIcon, CloseIcon, DocIcon, GridIcon, HomeIcon, KeyIcon, MenuIcon, PanelIcon, SignOutIcon, TaskIcon, TeamIcon } from "./Icons";
+import { ChatIcon, CloseIcon, DocIcon, GridIcon, HomeIcon, KeyIcon, MenuIcon, SignOutIcon, TaskIcon, TeamIcon } from "./Icons";
 import { NAV_COOKIE } from "@/lib/nav";
 import { SpsemsMark } from "./SpsemsMark";
 import styles from "./ConsoleNav.module.css";
@@ -49,6 +49,14 @@ export function ConsoleNav({ user, openSupport, startCollapsed }: Props) {
     window.location.assign("/sign-in");
   }
 
+  const brand = (
+    <>
+      <SpsemsMark />
+      <span className={styles.wordmark}>SPSEMS</span>
+      <span className={styles.pill}>Console</span>
+    </>
+  );
+
   return (
     <nav
       className={`${styles.nav} ${open ? styles.open : ""} ${collapsed ? styles.collapsed : ""}`}
@@ -58,11 +66,19 @@ export function ConsoleNav({ user, openSupport, startCollapsed }: Props) {
       }}
     >
       <div className={styles.bar}>
-        <div className={styles.brand}>
-          <SpsemsMark />
-          <span className={styles.wordmark}>SPSEMS</span>
-          <span className={styles.pill}>Console</span>
-        </div>
+        {/* Wide screens: the logo collapses and expands the panel. Narrow ones use the menu button. */}
+        <button
+          type="button"
+          className={`${styles.brand} ${styles.brandButton}`}
+          aria-expanded={!collapsed}
+          aria-controls="console-menu"
+          aria-label="SPSEMS Console side panel"
+          title={collapsed ? "Expand side panel" : "Collapse side panel"}
+          onClick={toggleCollapsed}
+        >
+          {brand}
+        </button>
+        <div className={`${styles.brand} ${styles.brandPlain}`}>{brand}</div>
         <button
           type="button"
           className={styles.toggle}
@@ -76,18 +92,6 @@ export function ConsoleNav({ user, openSupport, startCollapsed }: Props) {
       </div>
 
       <div id="console-menu" className={styles.panel}>
-        <button
-          type="button"
-          className={styles.collapse}
-          aria-expanded={!collapsed}
-          aria-controls="console-menu"
-          aria-label="Side panel"
-          title={collapsed ? "Expand side panel" : "Collapse side panel"}
-          onClick={toggleCollapsed}
-        >
-          <PanelIcon />
-          <span className={styles.label}>Collapse</span>
-        </button>
         <ul className={styles.menu}>
           {ITEMS.map(({ href, label, Icon, countsSupport }) => {
             const count = countsSupport ? openSupport : 0;

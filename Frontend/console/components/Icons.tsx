@@ -119,13 +119,6 @@ export const TaskIcon = () => (
   </svg>
 );
 
-export const PanelIcon = () => (
-  <svg {...base}>
-    <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
-    <path d="M9.5 4.5v15" />
-  </svg>
-);
-
 export const SignOutIcon = () => (
   <svg {...base} width={18} height={18}>
     <path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9" />
