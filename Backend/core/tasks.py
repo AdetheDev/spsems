@@ -1,6 +1,9 @@
 """
 The team task sheet, in either app: task, description, who, start and finish dates, status.
 Mounted at /labs/tasks and /console/tasks. Download gives a CSV file that opens in Excel.
+
+Everyone sees every task, but only leads see who each one is assigned to. Anyone else is told
+which tasks are their own and nothing about whose the rest are.
 """
 
 import csv
@@ -83,6 +86,10 @@ def _assignee(app: str, teams: Teams, me: Member, assignee_id: str | None) -> Me
 def _rows(app: str, request: HttpRequest, teams: Teams, me: Member):
     rows = Task.objects.filter(app=app)
     who = request.GET.get("member")
+    is_lead = teams.is_lead(me.user_id)
+    if who and not is_lead and who != me.user_id:
+        # Filtering by person would give away what the sheet hides.
+        raise ApiError(403, "forbidden", "Only leads can see who tasks are assigned to.")
     if who == "team":
         rows = rows.filter(assignee_id__in=[me.user_id, *teams.team_of(me.user_id)])
     elif who:
@@ -94,17 +101,20 @@ def _rows(app: str, request: HttpRequest, teams: Teams, me: Member):
     q = request.GET.get("q", "").strip()[:100]
     if q:
         rows = rows.filter(Q(title__icontains=q) | Q(description__icontains=q))
-    return rows.order_by("-start_date", "assignee_name", "created_at")
+    return rows.order_by("-start_date", *(["assignee_name"] if is_lead else []), "created_at")
 
 
 def _team(app: str, teams: Teams, me: Member) -> list[dict]:
     people = _member_model(app).objects.order_by("name").values("user_id", "name")
+    my_team = set(teams.team_of(me.user_id))
     return [
         {
             "id": (uid := str(p["user_id"])),
             "name": p["name"],
             "isLead": teams.is_lead(uid),
             "leadId": teams.lead_of(uid),
+            # On a team I lead (or me).
+            "onMyTeam": uid == me.user_id or uid in my_team,
             # Can I give this person tasks?
             "assignable": uid == me.user_id or teams.can_manage(me.user_id, uid),
         }
@@ -139,6 +149,10 @@ def tasks(request: HttpRequest, app: str) -> HttpResponse:
         assignee = _who(t["assigneeId"])
         t["canEdit"] = _can_change(teams, me, assignee, _who(t["createdById"]))
         t["canDecide"] = _can_decide(teams, me, assignee)
+        t["isMine"] = assignee == me.user_id
+        del t["createdById"]
+        if not is_lead:
+            del t["assigneeId"], t["assigneeName"]
         rows.append(t)
     waiting = Task.objects.filter(app=app, approval="pending").values_list("assignee_id", flat=True)
     return ok(
@@ -147,6 +161,8 @@ def tasks(request: HttpRequest, app: str) -> HttpResponse:
             "team": _team(app, teams, me),
             "me": me.user_id,
             "isLead": is_lead,
+            # Only the console places people under leads here; Labs has teams on each project.
+            "placements": app == "console",
             "canArrange": teams.can_arrange(me.user_id),
             # Waiting for *my* approval.
             "waiting": sum(1 for a in waiting if _can_decide(teams, me, _who(a))),
@@ -171,11 +187,16 @@ def update(request: HttpRequest, app: str, task_id: str) -> HttpResponse:
     teams = load(app)
     task = _task(app, teams, me, task_id)
     body = read_json(request, TaskBody)
-    person = _assignee(app, teams, me, body.assignee_id or _who(task.assignee_id) or me.user_id)
+    current = _who(task.assignee_id)
+    if body.assignee_id in (None, current):
+        # Staying with the same person, who may have left, and whose name a member isn't told.
+        person = Member(current, task.assignee_name, "")
+    else:
+        person = _assignee(app, teams, me, body.assignee_id)
     # Unless the change comes from a lead who manages this person, changing what the task is
     # (not just its progress) asks their lead again.
     what = (person.user_id, body.title, body.description, body.start_date, body.finish_date)
-    before = (_who(task.assignee_id), task.title, task.description, task.start_date, task.finish_date)
+    before = (current, task.title, task.description, task.start_date, task.finish_date)
     approval = task.approval
     trusted = _can_decide(teams, me, person.user_id)
     if not trusted and (what != before or approval == "declined"):
@@ -236,13 +257,15 @@ def _cell(value) -> str:
 def download(request: HttpRequest, app: str) -> HttpResponse:
     me = _me(request, app)
     teams = load(app)
+    is_lead = teams.is_lead(me.user_id)
     out = io.StringIO()
     writer = csv.writer(out)
-    writer.writerow(["Team member", "Task", "Description", "Start date", "Finish date", "Status", "Approval"])
+    columns = ["Task", "Description", "Start date", "Finish date", "Status", "Approval"]
+    writer.writerow(["Assigned to", *columns] if is_lead else columns)
     for t in _rows(app, request, teams, me).values(*FIELDS):
         writer.writerow(
             [
-                _cell(t["assignee_name"]),
+                *([_cell(t["assignee_name"])] if is_lead else []),
                 _cell(t["title"]),
                 _cell(t["description"]),
                 t["start_date"].isoformat(),

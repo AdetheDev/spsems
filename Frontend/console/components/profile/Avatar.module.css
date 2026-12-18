@@ -8,6 +8,6 @@
   display: grid;
   place-items: center;
   background: var(--color-text);
-  color: #fff;
+  color: var(--color-surface);
   font-weight: 700;
 }

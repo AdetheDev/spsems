@@ -261,7 +261,7 @@
   border: 0;
   border-radius: var(--radius);
   background: var(--color-primary);
-  color: #fff;
+  color: var(--color-on-primary);
   font-weight: 600;
   font-size: 15px;
   line-height: 19px;
@@ -269,7 +269,7 @@
 }
 
 .submit:hover:not(:disabled) {
-  background: #184f9f;
+  background: var(--color-primary-hover);
 }
 
 .submit:focus-visible {

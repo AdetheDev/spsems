@@ -2,7 +2,7 @@ from django.urls import include, path
 
 from core.urls import auth_urls, profile_urls
 
-from . import analytics, changes, hosting, jobs, uptime, views
+from . import analytics, changes, hosting, jobs, teams, uptime, views
 
 urlpatterns = [
     path("auth/", include(auth_urls("labs"))),
@@ -22,6 +22,14 @@ urlpatterns = [
     path("projects/<str:project_id>/console", changes.change_console_link),
     path("projects/<str:project_id>/people", changes.add_person),
     path("projects/<str:project_id>/people/<str:user_id>/remove", changes.remove_person),
+    path("projects/<str:project_id>/teams", teams.create),
+    path("teams/choices", teams.choices),
+    path("teams/mine", teams.choose),
+    path("teams/<str:team_id>", teams.rename),
+    path("teams/<str:team_id>/remove", teams.remove),
+    path("teams/<str:team_id>/people", teams.add_person),
+    path("teams/<str:team_id>/people/<str:user_id>/lead", teams.set_lead),
+    path("teams/<str:team_id>/people/<str:user_id>/remove", teams.remove_person),
     path("projects/<str:project_id>/hosting", hosting.connect),
     path("hosting/<str:connection_id>/keys", hosting.save_keys),
     path("hosting/<str:connection_id>/new-secret", hosting.new_secret),

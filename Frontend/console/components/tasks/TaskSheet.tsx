@@ -9,8 +9,10 @@ type Status = "not_started" | "in_progress" | "done";
 
 export type TaskRow = {
   id: string;
-  assigneeId: string | null;
-  assigneeName: string;
+  /** Who it's assigned to. Only leads are told. */
+  assigneeId?: string | null;
+  assigneeName?: string;
+  isMine: boolean;
   title: string;
   description: string;
   startDate: string;
@@ -19,7 +21,6 @@ export type TaskRow = {
   approval: Approval;
   decidedByName: string | null;
   decidedAt: string | null;
-  createdById: string | null;
   /** May I change this row? (It's mine, I added it, or I lead this person.) */
   canEdit: boolean;
   /** May I approve or decline it? (I'm this person's lead, or the owner.) */
@@ -39,6 +40,8 @@ export type TaskSheetData = {
   team: TeamPerson[];
   me: string;
   isLead: boolean;
+  /** The console places people under leads here. Labs has teams on each project instead. */
+  placements: boolean;
   /** The owner (or, with no owner on the team, any lead) puts people under leads. */
   canArrange: boolean;
   /** Tasks waiting for a lead to approve them. */
@@ -50,6 +53,8 @@ export type TeamPerson = {
   name: string;
   isLead: boolean;
   leadId: string | null;
+  /** Me, or someone on a team I lead. */
+  onMyTeam: boolean;
   /** Can I give this person tasks? */
   assignable: boolean;
 };
@@ -62,7 +67,7 @@ const STATUSES: { value: Status; label: string }[] = [
 
 type Draft = Omit<
   TaskRow,
-  "id" | "assigneeName" | "createdById" | "approval" | "decidedByName" | "decidedAt" | "canEdit" | "canDecide"
+  "id" | "assigneeName" | "isMine" | "approval" | "decidedByName" | "decidedAt" | "canEdit" | "canDecide"
 >;
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -135,25 +140,27 @@ function Row({ task, n, data }: { task: TaskRow; n: number; data: TaskSheetData 
       <th scope="row" className={styles.num}>
         {n}
       </th>
-      <td>
-        {canReassign ? (
-          <select
-            className={styles.cell}
-            aria-label={label("Team member")}
-            value={draft.assigneeId ?? ""}
-            onChange={(e) => set("assigneeId", e.target.value, true)}
-          >
-            {!onTeam ? <option value={draft.assigneeId ?? ""}>{task.assigneeName} (left the team)</option> : null}
-            {assignable.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name}
-              </option>
-            ))}
-          </select>
-        ) : (
-          <span className={styles.static}>{task.assigneeName}</span>
-        )}
-      </td>
+      {data.isLead ? (
+        <td>
+          {canReassign ? (
+            <select
+              className={styles.cell}
+              aria-label={label("Assigned to")}
+              value={draft.assigneeId ?? ""}
+              onChange={(e) => set("assigneeId", e.target.value, true)}
+            >
+              {!onTeam ? <option value={draft.assigneeId ?? ""}>{task.assigneeName} (left the team)</option> : null}
+              {assignable.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <span className={styles.static}>{task.assigneeName}</span>
+          )}
+        </td>
+      ) : null}
       <td>
         <input
           className={styles.cell}
@@ -165,6 +172,7 @@ function Row({ task, n, data }: { task: TaskRow; n: number; data: TaskSheetData 
           onBlur={() => void commit()}
           onKeyDown={(e) => e.key === "Enter" && void commit()}
         />
+        {task.isMine && !data.isLead ? <span className={styles.mine}>Yours</span> : null}
       </td>
       <td>
         <span className={`${styles.approval} ${styles[`approval_${task.approval}`]}`}>
@@ -284,11 +292,11 @@ function NewRow({ data, n }: { data: TaskSheetData; n: number }) {
       <th scope="row" className={styles.num}>
         {n}
       </th>
-      <td>
-        {data.isLead ? (
+      {data.isLead ? (
+        <td>
           <select
             className={styles.cell}
-            aria-label="Team member for the new task"
+            aria-label="Assign the new task to"
             value={draft.assigneeId ?? data.me}
             onChange={(e) => setDraft({ ...draft, assigneeId: e.target.value })}
             form="new-task"
@@ -301,10 +309,8 @@ function NewRow({ data, n }: { data: TaskSheetData; n: number }) {
               </option>
             ))}
           </select>
-        ) : (
-          <span className={styles.static}>You</span>
-        )}
-      </td>
+        </td>
+      ) : null}
       <td>
         <form id="new-task" onSubmit={submit} />
         <input
@@ -385,7 +391,8 @@ function NewRow({ data, n }: { data: TaskSheetData; n: number }) {
 
 /**
  * The team's task sheet: one row per task, edited in place like a spreadsheet. Changes save when
- * you leave a cell (or press Enter). Everyone adds their own; leads can add and change anyone's.
+ * you leave a cell (or press Enter). Everyone adds their own; leads can add and change
+ * their people's, and only leads see who each task is assigned to.
  */
 export function TaskSheet({ data }: { data: TaskSheetData }) {
   const [member, setMember] = useState("");
@@ -395,10 +402,12 @@ export function TaskSheet({ data }: { data: TaskSheetData }) {
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const myTeam = new Set([data.me, ...data.team.filter((m) => m.leadId === data.me).map((m) => m.id)]);
+    const myTeam = new Set(data.team.filter((m) => m.onMyTeam).map((m) => m.id));
+    const isFor = (t: TaskRow) =>
+      member === data.me ? t.isMine : member === "team" ? myTeam.has(t.assigneeId ?? "") : t.assigneeId === member;
     return data.tasks.filter(
       (t) =>
-        (!member || (member === "team" ? myTeam.has(t.assigneeId ?? "") : t.assigneeId === member)) &&
+        (!member || isFor(t)) &&
         (!status || t.status === status) &&
         (!approval || t.approval === approval) &&
         (!q || t.title.toLowerCase().includes(q) || t.description.toLowerCase().includes(q)),
@@ -415,19 +424,26 @@ export function TaskSheet({ data }: { data: TaskSheetData }) {
 
   return (
     <div className={styles.wrap}>
-      <TeamsPanel data={data} />
+      {data.placements ? <TeamsPanel data={data} /> : null}
       <div className={styles.toolbar}>
         <label className={styles.filter}>
-          <span>Team member</span>
-          <select value={member} onChange={(e) => setMember(e.target.value)}>
-            <option value="">Everyone</option>
-            {data.isLead ? <option value="team">My team</option> : null}
-            {data.team.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.id === data.me ? `${m.name} (you)` : m.name}
-              </option>
-            ))}
-          </select>
+          <span>{data.isLead ? "Assigned to" : "Show"}</span>
+          {data.isLead ? (
+            <select value={member} onChange={(e) => setMember(e.target.value)}>
+              <option value="">Everyone</option>
+              <option value="team">My team</option>
+              {data.team.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.id === data.me ? `${m.name} (you)` : m.name}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <select value={member} onChange={(e) => setMember(e.target.value)}>
+              <option value="">All tasks</option>
+              <option value={data.me}>My tasks</option>
+            </select>
+          )}
         </label>
         <label className={styles.filter}>
           <span>Status</span>
@@ -475,10 +491,10 @@ export function TaskSheet({ data }: { data: TaskSheetData }) {
         {rows.length} task{rows.length === 1 ? "" : "s"}, {doneCount} done
       </p>
       <div className={styles.scroll}>
-        <table className={styles.sheet}>
+        <table className={`${styles.sheet} ${data.isLead ? styles.withAssignee : ""}`}>
           <colgroup>
             <col style={{ width: 40 }} />
-            <col style={{ width: 140 }} />
+            {data.isLead ? <col style={{ width: 140 }} /> : null}
             <col style={{ width: 190 }} />
             <col style={{ width: 172 }} />
             <col />
@@ -492,7 +508,7 @@ export function TaskSheet({ data }: { data: TaskSheetData }) {
               <th scope="col" className={styles.num}>
                 #
               </th>
-              <th scope="col">Team member</th>
+              {data.isLead ? <th scope="col">Assigned to</th> : null}
               <th scope="col">Task</th>
               <th scope="col">Approval</th>
               <th scope="col">Description</th>

@@ -9,6 +9,7 @@ import { Avatar } from "./profile/Avatar";
 import { ChatIcon, CloseIcon, DocIcon, GridIcon, HomeIcon, KeyIcon, MenuIcon, SignOutIcon, TaskIcon, TeamIcon } from "./Icons";
 import { NAV_COOKIE } from "@/lib/nav";
 import { SpsemsMark } from "./SpsemsMark";
+import { ThemeToggle } from "./ThemeToggle";
 import styles from "./ConsoleNav.module.css";
 
 const ITEMS = [
@@ -117,6 +118,8 @@ export function ConsoleNav({ user, openSupport, startCollapsed }: Props) {
             );
           })}
         </ul>
+
+        <ThemeToggle compact={collapsed} />
 
         <div className={styles.user}>
           <Link

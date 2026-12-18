@@ -78,7 +78,7 @@ SERIES = {
                 *("Removed the console", "Set the address", "Stopped checking", "Set up analytics"),
             ),
         ),
-        ("team", "Team and access", ("Invited", "Made ", "Sent ", "Approved", "Declined")),
+        ("team", "Team and access", ("Invited", "Made ", "Sent ", "Approved", "Declined", "Joined ")),
         ("profile", "Profile and settings", ("Updated their", "Changed their", "Removed their", "Changed ")),
     ],
     "console": [

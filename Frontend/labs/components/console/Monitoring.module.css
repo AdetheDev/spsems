@@ -49,12 +49,12 @@
 
 .up {
   background: rgb(10 172 35 / 16%);
-  color: #6fd982;
+  color: var(--color-up);
 }
 
 .down {
   background: rgb(235 98 99 / 16%);
-  color: #f19a9b;
+  color: var(--color-down);
 }
 
 .unknown {
@@ -73,7 +73,7 @@
 .downFor {
   margin: 0;
   font-size: 13px;
-  color: #f19a9b;
+  color: var(--color-down);
 }
 
 .stats {

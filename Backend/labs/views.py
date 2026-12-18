@@ -33,6 +33,7 @@ from core.profile import summary as profile_summary
 from core.session import Session, require_session
 from core.supabase import get_gateway
 
+from .changelog import CONSOLE
 from .models import (
     AccessRequest,
     Deploy,
@@ -87,6 +88,8 @@ def deploy_blocker(
 
 @methods("GET")
 def me(request: HttpRequest) -> HttpResponse:
+    from .teams import should_choose  # That module imports this one.
+
     m = require_member(request)
     return ok(
         {
@@ -96,6 +99,7 @@ def me(request: HttpRequest) -> HttpResponse:
             "role": m.role,
             "consoleAccess": find_member("console", m.user_id) is not None,
             "alerts": LabsMember.objects.filter(user_id=m.user_id).values_list("alerts", flat=True).first(),
+            "chooseTeams": should_choose(m),
             **profile_summary(m.user_id),
         }
     )
@@ -335,6 +339,7 @@ def project_detail(request: HttpRequest, project_id: str) -> HttpResponse:
     # These modules import this one.
     from .alerts import recent as recent_alerts
     from .hosting import connections_for
+    from .teams import teams_of_project
     from .uptime import stats as uptime_stats
 
     me_ = require_member(request)
@@ -395,6 +400,12 @@ def project_detail(request: HttpRequest, project_id: str) -> HttpResponse:
                     "isYou": str(p["id"]) == me_.user_id,
                 }
                 for p in people
+            ],
+            "teams": teams_of_project(project.id, me_.user_id),
+            "consoleChanges": [
+                {"date": day, "text": text}
+                for day, text in CONSOLE
+                if project.id == "spsems-console" or _is_spsems_console(project.console_url)
             ],
             "lastDeploy": camel(last) if last else None,
             "recentDeploys": camel_all(recent),

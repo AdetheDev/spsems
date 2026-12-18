@@ -13,6 +13,14 @@
   min-width: 0;
 }
 
+:global(:root[data-theme="light"]) .wrap {
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --series-4: #f2a600;
+  --series-5: #ee7fac;
+}
+
 .legend {
   display: flex;
   flex-wrap: wrap;

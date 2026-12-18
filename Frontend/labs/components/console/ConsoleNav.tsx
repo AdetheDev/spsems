@@ -19,6 +19,7 @@ import {
   TaskIcon,
   TeamIcon,
 } from "./NavIcons";
+import { ThemeToggle } from "./ThemeToggle";
 import styles from "./ConsoleNav.module.css";
 
 const ITEMS = [
@@ -138,6 +139,8 @@ export function ConsoleNav({ user, pending, startCollapsed }: Props) {
             );
           })}
         </ul>
+
+        <ThemeToggle compact={collapsed} />
 
         <div className={styles.user}>
           <Link

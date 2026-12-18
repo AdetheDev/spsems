@@ -10,7 +10,7 @@ from core.http import ApiError, methods, not_found, ok, parse_slug, parse_uuid, 
 from core.members import audit, change_member
 
 from . import alerts
-from .models import Deploy, Environment, LabsMember, Project, ProjectMember, Settings
+from .models import Deploy, Environment, LabsMember, Project, ProjectMember, Settings, TeamMember
 from .views import APP, ROLE_LABEL, deploy_blocker, my_project_ids, require_member, require_member_session
 
 Text = Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)]
@@ -155,7 +155,10 @@ def remove_person(request: HttpRequest, project_id: str, user_id: str) -> HttpRe
     if row is None:
         raise not_found("That person on this project")
     name = row.member.name
-    row.delete()
+    with transaction.atomic():
+        # Off the project means off its teams too.
+        TeamMember.objects.filter(team__project=project, member_id=row.member_id).delete()
+        row.delete()
     audit(APP, me, f"Removed {name} from {project.name}")
     return ok({"ok": True})
 

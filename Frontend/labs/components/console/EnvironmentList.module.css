@@ -17,7 +17,7 @@
 }
 
 .environment:hover {
-  background: #26262c;
+  background: var(--color-hover);
 }
 
 .environment:focus-visible {

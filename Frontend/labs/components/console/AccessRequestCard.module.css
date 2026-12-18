@@ -61,7 +61,7 @@
 }
 
 .approve:hover {
-  background: #ffffff;
+  background: var(--color-solid-hover);
 }
 
 .decline {

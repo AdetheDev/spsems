@@ -1,5 +1,6 @@
 from django.urls import include, path
 
+from core.teams import set_lead
 from core.urls import auth_urls, profile_urls
 
 from . import institutions, people, views
@@ -21,6 +22,7 @@ urlpatterns = [
     path("team", views.team),
     path("team/<str:member_id>/role", people.change_role),
     path("team/<str:member_id>/remove", people.remove),
+    path("teams/<str:user_id>/lead", set_lead, {"app": "console"}),
     path("invites", people.invite),
     path("access-requests", people.access_requests),
     path("access-requests/mine", people.my_request),

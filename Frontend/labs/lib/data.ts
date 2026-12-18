@@ -14,8 +14,10 @@ import {
   type Environment,
   type Member,
   type ProjectRow,
+  type ProjectTeam,
   type Stage,
   type Role,
+  type TeamChoices,
 } from "./types";
 
 type ApiMember = { id: string; name: string; role: string; lastActiveAt: string | null; twoStepOn: boolean; isYou: boolean };
@@ -66,6 +68,7 @@ export async function getMe(): Promise<CurrentUser> {
     username: string | null;
     avatarUrl: string | null;
     alerts: "none" | "production" | "all";
+    chooseTeams: boolean;
   }>("/me");
   return { ...me, role: roleLabel(me.role) };
 }
@@ -202,6 +205,8 @@ export async function getProject(id: string) {
     environments: ApiProjectEnvironment[];
     alerts: ApiAlert[];
     people: { id: string; name: string; role: string; twoStepOn: boolean; canReachProduction: boolean; isYou: boolean }[];
+    teams: ProjectTeam[];
+    consoleChanges: { date: string; text: string }[];
     lastDeploy: { at: string; byName: string; environmentName: string } | null;
     recentDeploys: ApiProjectDeploy[];
     hosting: HostingConnection[];
@@ -230,6 +235,11 @@ export async function getProject(id: string) {
       }),
     ),
     alerts: data.alerts.map(toAlert),
+    teams: data.teams,
+    consoleChanges: data.consoleChanges.map((c) => ({
+      ...c,
+      date: new Date(c.date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }),
+    })),
     people: data.people.map((p) => ({
       id: p.id,
       name: p.name,
@@ -364,6 +374,11 @@ export type Analytics =
 /** A project's analytics dashboard, over the last 7, 30 or 90 days. */
 export async function getAnalytics(id: string, days: number) {
   return serverGet<Analytics>(`/projects/${encodeURIComponent(id)}/analytics?days=${days}`);
+}
+
+/** The teams a new person can put themselves on, and whether to ask them. */
+export async function getTeamChoices() {
+  return serverGet<TeamChoices>("/teams/choices");
 }
 
 /** The team task sheet. */

@@ -12,12 +12,58 @@
   --color-success: #6fd39b;
   --color-warning: #f5b85c;
   --color-warning-bg: #2c2214;
+  --color-warning-bg-hover: #3a2c18;
+  --color-nav: #121215;
+  --color-hover: #26262c;
+  /* Solid buttons are the text colour; this is what they turn when pointed at. */
+  --color-solid-hover: #ffffff;
+  --color-danger-tile: #241614;
+  --color-danger-tile-border: #3a2420;
+  --color-chip-border: #3a3a42;
+  --color-chip-text: #c9c9ce;
+  --color-up: #6fd982;
+  --color-down: #f19a9b;
+  --color-pending: #e0a21d;
 
   --font-sans: var(--font-inter), system-ui, sans-serif;
   --font-display: var(--font-space-grotesk), var(--font-sans);
 
   --radius: 10px;
   color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+  --color-bg: #f5f5f3;
+  --color-surface: #ffffff;
+  --color-surface-raised: #ededea;
+  --color-border: #dfdfda;
+  --color-border-input: #c3c3bd;
+  --color-border-strong: #85858d;
+  --color-text: #16161a;
+  --color-text-muted: #5b5b64;
+  --color-accent: #cf3420;
+  --color-danger: #b3261e;
+  --color-success: #1a7345;
+  --color-warning: #855000;
+  --color-warning-bg: #fbeed4;
+  --color-warning-bg-hover: #f5e1ba;
+  --color-nav: #ffffff;
+  --color-hover: #e6e6e2;
+  --color-solid-hover: #35353c;
+  --color-danger-tile: #fbe9e6;
+  --color-danger-tile-border: #f2cdc7;
+  --color-chip-border: #c9c9c3;
+  --color-chip-text: #45454d;
+  --color-up: #14702a;
+  --color-down: #b3322f;
+  --color-pending: #855000;
+  color-scheme: light;
+}
+
+/* The logo and icon files are drawn in pale greys for the dark theme. Inverting flips them for
+   the light one; turning the hue back keeps the red dot red. */
+:root[data-theme="light"] :is(img[src*="/brand/ll-mark"], img[src*="/icons/"]) {
+  filter: invert(1) hue-rotate(180deg);
 }
 
 *,

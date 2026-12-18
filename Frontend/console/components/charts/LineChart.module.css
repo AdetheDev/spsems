@@ -13,6 +13,14 @@
   min-width: 0;
 }
 
+:global(:root[data-theme="dark"]) .wrap {
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --series-4: #d28e05;
+  --series-5: #e24d8b;
+}
+
 .legend {
   display: flex;
   flex-wrap: wrap;
@@ -100,7 +108,7 @@
 }
 
 .baseline {
-  stroke: #b8bec7;
+  stroke: var(--color-chart-rule);
   stroke-width: 1;
 }
 

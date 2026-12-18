@@ -1,10 +1,14 @@
 """
-Teams inside an app: which lead each person reports to, and who may manage whose tasks.
+Who leads whom inside an app, and so who may manage whose tasks.
 
-The owner is the Labs owner, in both apps: they arrange the teams and can manage everyone.
-Leads (Labs admins, console team leads) manage the people placed under them. Someone with no
-lead can be handled by any lead, so nobody's tasks get stuck. If the owner isn't on the
-console team, its team leads arrange the console's teams between them.
+Labs: people are on teams, per project, and each team has its own leads (labs/teams.py). A team
+lead manages the people on the teams they lead. Admins manage the teams they lead, plus anyone
+who has no team lead.
+
+Console: team leads manage the people placed under them (TeamPlacement), and anyone placed under
+nobody. The owner arranges this, or the team leads between them if the owner isn't on the team.
+
+In both, the Labs owner can manage everyone.
 """
 
 from dataclasses import dataclass
@@ -18,44 +22,54 @@ from .members import Member, _member_model, find_member
 from .models import TeamPlacement
 from .profile import _me
 
-LEADS = {"labs": ("owner", "admin"), "console": ("team_lead",)}
+# Roles that lead whatever teams there are, and look after people who have no lead.
+SENIOR = {"labs": ("owner", "admin"), "console": ("team_lead",)}
 
 
 @dataclass(frozen=True)
 class Teams:
     app: str
-    roles: dict[str, str]  # user_id -> role, for everyone on the team
-    leads_of: dict[str, str]  # member user_id -> their lead's user_id (current leads only)
-    owners: frozenset[str]  # Labs owners who are on this app's team
+    roles: dict[str, str]  # user_id -> role, for everyone in the app
+    leads_of: dict[str, frozenset[str]]  # user_id -> the people who lead them
+    team_leads: frozenset[str]  # Labs: everyone who leads at least one team
+    owners: frozenset[str]  # Labs owners who are in this app
 
     def is_top(self, user_id: str) -> bool:
         return user_id in self.owners
 
+    def is_senior(self, user_id: str) -> bool:
+        return self.is_top(user_id) or self.roles.get(user_id) in SENIOR[self.app]
+
     def is_lead(self, user_id: str) -> bool:
-        return self.is_top(user_id) or self.roles.get(user_id) in LEADS[self.app]
+        return self.is_senior(user_id) or user_id in self.team_leads
 
     def lead_of(self, user_id: str) -> str | None:
-        return self.leads_of.get(user_id)
+        """The console's one lead per person."""
+        return next(iter(self.leads_of.get(user_id, ())), None)
 
     def can_arrange(self, user_id: str) -> bool:
+        """Place people under leads: the console only. Labs teams are arranged on each project."""
+        if self.app != "console":
+            return False
         return self.is_top(user_id) if self.owners else self.is_lead(user_id)
 
     def can_manage(self, me: str, person: str | None) -> bool:
         """Can `me` assign `person` tasks and approve theirs?"""
         if self.is_top(me) or (person is not None and person == me and self.is_lead(me)):
             return True
-        if not self.is_lead(me):
+        if person is not None and me in self.leads_of.get(person, ()):
+            return True
+        if not self.is_senior(me):
             return False
         if person is None or person not in self.roles:
-            return True  # they've left the team: any lead can tidy up
-        if self.is_lead(person):
-            # Leads answer to the owner; with no owner on the team, leads work side by side.
+            return True  # they've left: any senior can tidy up
+        if self.is_senior(person):
+            # Seniors answer to the owner; with no owner here, they work side by side.
             return not self.owners
-        lead = self.lead_of(person)
-        return lead is None or lead == me
+        return not self.leads_of.get(person)
 
     def team_of(self, lead: str) -> list[str]:
-        return [member for member, their_lead in self.leads_of.items() if their_lead == lead]
+        return [member for member, leads in self.leads_of.items() if lead in leads]
 
 
 def load(app: str) -> Teams:
@@ -67,19 +81,42 @@ def load(app: str) -> Teams:
         for u in map(str, LabsMember.objects.filter(role="owner").values_list("user_id", flat=True))
         if u in roles
     )
+    if app == "labs":
+        leads_of, team_leads = _labs_leads(owners)
+    else:
+        leads_of, team_leads = _console_leads(roles, owners), frozenset()
+    return Teams(app, roles, leads_of, team_leads, owners)
+
+
+def _labs_leads(owners: frozenset[str]) -> tuple[dict[str, frozenset[str]], frozenset[str]]:
+    from labs.models import TeamMember
+
+    leads: dict[str, set[str]] = {}  # team -> its leads
+    members: dict[str, set[str]] = {}  # team -> everyone else on it
+    for team, user, is_lead in TeamMember.objects.values_list("team_id", "member_id", "is_lead"):
+        (leads if is_lead else members).setdefault(str(team), set()).add(str(user))
+    leads_of: dict[str, frozenset[str]] = {}
+    for team, people in members.items():
+        for person in people - owners:  # nobody manages the owner's tasks
+            leads_of[person] = leads_of.get(person, frozenset()) | leads.get(team, set())
+    return leads_of, frozenset().union(*leads.values())
+
+
+def _console_leads(roles: dict[str, str], owners: frozenset[str]) -> dict[str, frozenset[str]]:
     leads_of = {}
-    for member, lead in TeamPlacement.objects.filter(app=app).values_list("member_id", "lead_id"):
+    placements = TeamPlacement.objects.filter(app="console").values_list("member_id", "lead_id")
+    for member, lead in placements:
         member, lead = str(member), str(lead)
         # Ignore placements left over from someone who has left or is now a lead themselves,
         # and ones whose lead has left or stepped down.
         if (
             member in roles
             and member not in owners
-            and roles[member] not in LEADS[app]
-            and (roles.get(lead) in LEADS[app] or lead in owners)
+            and roles[member] not in SENIOR["console"]
+            and (roles.get(lead) in SENIOR["console"] or lead in owners)
         ):
-            leads_of[member] = lead
-    return Teams(app, roles, leads_of, owners)
+            leads_of[member] = frozenset((lead,))
+    return leads_of
 
 
 class LeadBody(BaseModel):

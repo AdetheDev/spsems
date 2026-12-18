@@ -1,0 +1,81 @@
+.project {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.project legend {
+  padding: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.team {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.team:hover {
+  background: var(--color-surface-raised);
+}
+
+.team:has(:checked) {
+  border-color: var(--color-text);
+}
+
+.team:has(:focus-visible) {
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
+}
+
+.team input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  outline: none;
+  accent-color: var(--color-text);
+}
+
+.join {
+  flex: 1;
+}
+
+.join:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.later {
+  flex: 1;
+  height: 48px;
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.later:hover {
+  background: var(--color-border);
+}
+
+.later:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
+}

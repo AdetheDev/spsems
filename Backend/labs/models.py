@@ -1,7 +1,8 @@
 """Legend Labs console: the team that builds SPSEMS and its other projects."""
 
 from django.db import models
-from django.db.models.functions import Now
+from django.db.models.functions import Length, Lower, Now
+from django.db.models.lookups import LessThanOrEqual
 
 from core.models import AuthUser
 
@@ -27,6 +28,8 @@ class LabsMember(models.Model):
     created_at = models.DateTimeField(db_default=Now())
     last_active_at = models.DateTimeField(null=True)
     alerts = models.TextField(choices=Alerts.choices, db_default="production")
+    # When they picked their teams. Null: ask them when they next open Labs (labs/teams.py).
+    teams_chosen_at = models.DateTimeField(null=True)
 
     class Meta:
         db_table = "labs_members"
@@ -96,6 +99,36 @@ class ProjectMember(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["project", "member"], name="labs_project_members_unique")
         ]
+
+
+class Team(models.Model):
+    """A team on one project. Owners and admins add them; not every project needs the same ones."""
+
+    id = models.UUIDField(primary_key=True, db_default=models.Func(function="gen_random_uuid"))
+    project = models.ForeignKey(Project, on_delete=models.DB_CASCADE, related_name="+")
+    name = models.TextField()
+    created_at = models.DateTimeField(db_default=Now())
+
+    class Meta:
+        db_table = "labs_teams"
+        constraints = [
+            models.UniqueConstraint("project", Lower("name"), name="labs_teams_name_unique"),
+            models.CheckConstraint(
+                condition=LessThanOrEqual(Length("name"), 60), name="labs_teams_name_length"
+            ),
+        ]
+
+
+class TeamMember(models.Model):
+    """Someone on a team. People can be on several, and lead some of them without leading others."""
+
+    team = models.ForeignKey(Team, on_delete=models.DB_CASCADE, related_name="+")
+    member = models.ForeignKey(LabsMember, on_delete=models.DB_CASCADE, db_column="user_id", related_name="+")
+    is_lead = models.BooleanField(db_default=False)
+
+    class Meta:
+        db_table = "labs_team_members"
+        constraints = [models.UniqueConstraint(fields=["team", "member"], name="labs_team_members_unique")]
 
 
 class Environment(models.Model):

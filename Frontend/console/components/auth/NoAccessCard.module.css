@@ -61,8 +61,8 @@
   width: 88px;
   height: 88px;
   border-radius: 50%;
-  background: #f8e8e6;
-  color: #a64038;
+  background: var(--color-danger-tile);
+  color: var(--color-danger-tile-text);
 }
 
 .iconInfo {
@@ -114,11 +114,11 @@
 
 .primary {
   background: var(--color-primary);
-  color: #fff;
+  color: var(--color-on-primary);
 }
 
 .primary:hover:not(:disabled) {
-  background: #184f9f;
+  background: var(--color-primary-hover);
 }
 
 .primary:disabled {

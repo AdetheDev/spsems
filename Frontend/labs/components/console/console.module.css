@@ -35,7 +35,7 @@
 }
 
 .primaryButton:hover {
-  background: #ffffff;
+  background: var(--color-solid-hover);
 }
 
 .secondaryButton {
@@ -183,7 +183,7 @@ button.warningPill {
 }
 
 button.warningPill:hover {
-  background: #3a2c18;
+  background: var(--color-warning-bg-hover);
 }
 
 /* `tr th.x` outranks the shared `.table th` weight reset. */

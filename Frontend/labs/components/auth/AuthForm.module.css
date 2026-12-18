@@ -178,7 +178,7 @@
 }
 
 .submit:hover {
-  background: #ffffff;
+  background: var(--color-solid-hover);
 }
 
 /* Footer notice with red dot */

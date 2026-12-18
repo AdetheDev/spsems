@@ -63,6 +63,7 @@ Vercel doesn't run migrations. Run them yourself **before** deploying code that 
 
 ```
 python manage.py migrate
+python manage.py record_changes   # new Labs changes into its audit log
 ```
 
 `python manage.py showmigrations` lists any not applied yet. `core/0005_rate_limits` is required:

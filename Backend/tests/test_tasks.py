@@ -39,13 +39,14 @@ def test_people_add_their_own_tasks_and_leads_add_anyones(labs):
     res = post(owner, "/labs/tasks", {**mine, "title": "Write tests", "assigneeId": uid("Ola Other")})
     assert res.status_code == 201
 
-    sheet = dev.get("/labs/tasks").json()
+    assert dev.get("/labs/tasks").json()["isLead"] is False
+    sheet = owner.get("/labs/tasks").json()
     assert {t["title"]: t["assigneeName"] for t in sheet["tasks"]} == {
         "Build sign-in page": "Dami Dev",
         "Write tests": "Ola Other",
     }
-    assert sheet["isLead"] is False and len(sheet["team"]) == 3
-    assert len(dev.get(f"/labs/tasks?member={uid('Ola Other')}").json()["tasks"]) == 1
+    assert sheet["isLead"] is True and len(sheet["team"]) == 3
+    assert len(owner.get(f"/labs/tasks?member={uid('Ola Other')}").json()["tasks"]) == 1
 
     # Only the person, whoever added it, or a lead can change it.
     theirs = Task.objects.get(title="Write tests").id
@@ -60,12 +61,12 @@ def test_people_add_their_own_tasks_and_leads_add_anyones(labs):
 
 
 def test_download_opens_in_excel_without_running_formulas(labs):
-    _, dev, _ = labs
+    owner, dev, _ = labs
     post(dev, "/labs/tasks", {"title": "=HYPERLINK(1)", "startDate": "2026-12-01", "status": "in_progress"})
-    res = dev.get("/labs/tasks/download")
+    res = owner.get("/labs/tasks/download")
     assert res["Content-Type"].startswith("text/csv") and "labs-tasks-" in res["Content-Disposition"]
     text = res.content.decode("utf-8")
-    assert text.startswith("﻿Team member,Task,Description,Start date,Finish date,Status,Approval")
+    assert text.startswith("﻿Assigned to,Task,Description,Start date,Finish date,Status,Approval")
     assert "Dami Dev,'=HYPERLINK(1),,2026-12-01,,In progress,Waiting for approval" in text
 
 
@@ -77,7 +78,7 @@ def test_console_team_leads_manage_the_console_sheet(auth):
     help_id = helper.get("/console/tasks").json()["me"]
     body = {"title": "Answer tickets", "startDate": "2026-12-10", "assigneeId": help_id}
     assert post(lead, "/console/tasks", body).status_code == 201
-    assert helper.get("/console/tasks").json()["tasks"][0]["assigneeName"] == "Sam Support"
+    assert helper.get("/console/tasks").json()["tasks"][0]["isMine"] is True
 
 
 def test_tasks_people_add_wait_for_a_lead(labs):

@@ -8,6 +8,7 @@ import { EnvironmentList } from "@/components/console/EnvironmentList";
 import { HostingCard } from "@/components/console/HostingCard";
 import { AlertList, UptimeCard } from "@/components/console/Monitoring";
 import { PageHeader } from "@/components/console/PageHeader";
+import { ProjectTeams } from "@/components/console/ProjectTeams";
 import { getMe, getMembers, getProject } from "@/lib/data";
 import { stageLabel, STAGES, type Role } from "@/lib/types";
 import styles from "./page.module.css";
@@ -22,7 +23,8 @@ export default function ProjectPage({ params }: PageProps<"/projects/[id]">) {
         const canManage = me.role === "Owner" || me.role === "Admin";
         const onProject = new Set(project.people.map((p) => p.id));
         const candidates = canManage ? members.filter((m) => !onProject.has(m.id)).map((m) => ({ id: m.id, name: m.name })) : [];
-        return <ProjectDetail project={project} canManage={canManage} candidates={candidates} />;
+        const everyone = canManage ? members.map((m) => ({ id: m.id, name: m.name })) : [];
+        return <ProjectDetail project={project} canManage={canManage} candidates={candidates} everyone={everyone} />;
       })}
     </Suspense>
   );
@@ -46,9 +48,10 @@ type DetailProps = {
   project: Awaited<ReturnType<typeof getProject>>;
   canManage: boolean;
   candidates: { id: string; name: string }[];
+  everyone: { id: string; name: string }[];
 };
 
-function ProjectDetail({ project, canManage, candidates }: DetailProps) {
+function ProjectDetail({ project, canManage, candidates, everyone }: DetailProps) {
   const people = project.people;
   const healthy = project.environments.filter((e) => e.healthy).length;
   const allHealthy = healthy === project.environments.length;
@@ -65,6 +68,11 @@ function ProjectDetail({ project, canManage, candidates }: DetailProps) {
             <Link href={`/projects/${project.id}/analytics`} className={ui.secondaryButton}>
               Analytics
             </Link>
+            {project.consoleChanges.length ? (
+              <Link href={`/projects/${project.id}/changes`} className={ui.secondaryButton}>
+                Console changes
+              </Link>
+            ) : null}
             {project.consoleUrl ? <OpenConsole url={project.consoleUrl} signIn={project.consoleSignIn} /> : null}
             {project.repoUrl ? (
               <a
@@ -161,6 +169,7 @@ function ProjectDetail({ project, canManage, candidates }: DetailProps) {
               </tbody>
             </table>
           </section>
+          <ProjectTeams projectId={project.id} teams={project.teams} everyone={everyone} canManage={canManage} />
           <AlertList alerts={project.alerts} />
           <DeployHistory deploys={project.recentDeploys} />
         </div>

@@ -12,10 +12,48 @@
   --color-success-bg: #e3f3ea;
   --color-success-text: #176b4c;
   --color-danger: #b42318;
+  --color-danger-soft: #fdecea;
+  --color-primary-hover: #184f9f;
+  --color-on-primary: #ffffff;
+  --color-danger-tile: #f8e8e6;
+  --color-danger-tile-text: #a64038;
+  /* The dark brand panel beside the sign-in forms, in both themes. */
+  --color-brand-panel: #20252f;
+  --color-chart-rule: #b8bec7;
+  --color-up: #14702a;
+  --color-down: #b3322f;
+  --color-pending: #855000;
 
   --font-sans: var(--font-jakarta), system-ui, sans-serif;
   --radius: 10px;
   color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --color-bg: #12151b;
+  --color-surface: #1b2029;
+  --color-border: #2e3542;
+  --color-border-input: #465062;
+  --color-text: #eef1f6;
+  --color-text-muted: #a6afbe;
+  --color-primary: #7db0f5;
+  --color-primary-soft: #1f2f49;
+  --color-primary-hover: #9cc4f9;
+  --color-on-primary: #0f1724;
+  --color-warning-bg: #3a2c14;
+  --color-warning-text: #f3c47c;
+  --color-success-bg: #16352a;
+  --color-success-text: #7fd6ae;
+  --color-danger: #ff9488;
+  --color-danger-soft: #3b1f1d;
+  --color-danger-tile: #3b1f1d;
+  --color-danger-tile-text: #ff9488;
+  --color-brand-panel: #0c0f14;
+  --color-chart-rule: #566074;
+  --color-up: #6fd982;
+  --color-down: #f19a9b;
+  --color-pending: #e0a21d;
+  color-scheme: dark;
 }
 
 *,

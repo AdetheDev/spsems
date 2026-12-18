@@ -72,11 +72,11 @@
 .button {
   border: 0;
   background: var(--color-primary);
-  color: #fff;
+  color: var(--color-on-primary);
 }
 
 .button:hover:not(:disabled) {
-  background: #184f9f;
+  background: var(--color-primary-hover);
 }
 
 .secondary {
@@ -96,7 +96,7 @@
 }
 
 .danger:hover:not(:disabled) {
-  background: #fdecea;
+  background: var(--color-danger-soft);
 }
 
 .small {

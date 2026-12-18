@@ -8,7 +8,7 @@
   width: 221px;
   height: 100vh;
   padding: 24px 16px;
-  background: #121215;
+  background: var(--color-nav);
   border-right: 1px solid var(--color-border);
 }
 

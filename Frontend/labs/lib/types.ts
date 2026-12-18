@@ -79,6 +79,21 @@ export type CurrentUser = {
   username?: string | null;
   avatarUrl?: string | null;
   alerts?: AlertLevel;
+  /** New here, with teams to pick from and none picked yet. */
+  chooseTeams?: boolean;
+};
+
+/** A team on one project. */
+export type ProjectTeam = {
+  id: string;
+  name: string;
+  people: { id: string; name: string; isLead: boolean; isYou: boolean }[];
+};
+
+/** The teams a new person can pick from, by project. */
+export type TeamChoices = {
+  chooseTeams: boolean;
+  projects: { id: string; name: string; teams: { id: string; name: string }[] }[];
 };
 
 export type AlertLevel = "none" | "production" | "all";
