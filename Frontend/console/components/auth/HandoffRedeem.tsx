@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { api, pageAfterAuth, type AuthNext } from "@/lib/api/client";
+import { labsHref } from "@/lib/labs-url";
 import styles from "./auth.module.css";
 
 /**
@@ -21,7 +21,7 @@ export function HandoffRedeem() {
     window.history.replaceState(null, "", window.location.pathname);
     const redeem = code
       ? api<{ next: AuthNext }>("/auth/handoff/redeem", { body: { code } })
-      : Promise.reject(new Error("This link is missing its code. Go back and open the console again."));
+      : Promise.reject(new Error("This link is missing its code. Go back to Legend Labs and open the console again."));
     redeem
       .then(({ next }) => window.location.replace(pageAfterAuth(next, "/overview")))
       .catch((err) => setError(err instanceof Error ? err.message : "Couldn't open the console. Try again."));
@@ -34,9 +34,9 @@ export function HandoffRedeem() {
         <p>{error ?? "Signing you in with your Legend Labs session."}</p>
       </div>
       {error ? (
-        <Link href="/sign-in" className={styles.submit}>
-          Sign in instead
-        </Link>
+        <a href={labsHref("/overview")} className={styles.submit}>
+          Return to Legend Labs
+        </a>
       ) : null}
     </div>
   );

@@ -90,3 +90,32 @@ export const MoonIcon = () => (
     <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z" />
   </svg>
 );
+
+export const SearchIcon = () => (
+  <svg {...base} width={16} height={16}>
+    <circle cx="11" cy="11" r="6.5" />
+    <path d="m20 20-4.3-4.3" />
+  </svg>
+);
+
+export const PaletteIcon = () => (
+  <svg {...base} width={18} height={18}>
+    <circle cx="12" cy="12" r="9" />
+    <circle cx="9.5" cy="9.5" r="1.2" fill="currentColor" stroke="none" />
+    <circle cx="14.5" cy="9.5" r="1.2" fill="currentColor" stroke="none" />
+    <circle cx="9.5" cy="14.5" r="1.2" fill="currentColor" stroke="none" />
+    <path d="M14.5 14.5a2 2 0 1 0 3 1.7" />
+  </svg>
+);
+
+export const PlusIcon = () => (
+  <svg {...base} width={20} height={20} strokeWidth={2.2}>
+    <path d="M12 5v14M5 12h14" />
+  </svg>
+);
+
+export const SwapIcon = () => (
+  <svg {...base} width={15} height={15}>
+    <path d="M7 15l5 5 5-5M7 9l5-5 5 5" />
+  </svg>
+);

@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 import { BackIcon } from "@/components/Icons";
 import { OtpInput } from "@/components/OtpInput";
 import { api, pageAfterAuth, type AuthNext } from "@/lib/api/client";
+import { labsHref } from "@/lib/labs-url";
 import styles from "./auth.module.css";
 
 export function VerifyForm() {
@@ -31,10 +32,10 @@ export function VerifyForm() {
 
   return (
     <form className={styles.form} onSubmit={handleSubmit} noValidate>
-      <Link href="/sign-in" className={styles.back}>
+      <a href={labsHref("/overview")} className={styles.back}>
         <BackIcon />
-        Back
-      </Link>
+        Back to Legend Labs
+      </a>
 
       <div className={styles.heading}>
         <h1>Enter your 6-digit code</h1>

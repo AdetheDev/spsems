@@ -1,21 +1,11 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { Suspense } from "react";
 import { SpsemsMark } from "@/components/SpsemsMark";
+import { labsHref } from "@/lib/labs-url";
 import styles from "@/components/auth/NoAccessCard.module.css";
 
 export const metadata: Metadata = { title: "You've been signed out — SPSEMS Console" };
 
-// Only same-site paths, so the link can't be used to bounce people to another site.
-function signInHref(next: string | string[] | undefined) {
-  const path = Array.isArray(next) ? next[0] : next;
-  return path && path.startsWith("/") && !path.startsWith("//")
-    ? `/sign-in?next=${encodeURIComponent(path)}`
-    : "/sign-in";
-}
-
-// Reached as /session-ended?next=/support/… so signing in again returns to that page.
-export default function SessionEndedPage({ searchParams }: PageProps<"/session-ended">) {
+export default function SessionEndedPage() {
   return (
     <div className={`${styles.page} ${styles.muted}`}>
       <header className={styles.brand}>
@@ -33,27 +23,17 @@ export default function SessionEndedPage({ searchParams }: PageProps<"/session-e
           </span>
 
           <h1 id="session-title" className={styles.title}>
-            You&apos;ve been signed out
+            Your console session ended
           </h1>
           <p className={styles.body}>
-            Your console session ended after 30 minutes without activity. Sign in again to carry on
-            where you were.
+            Sessions close after 30 minutes without activity. Reopen SPSEMS Console from Legend Labs
+            to pick up where you left off.
           </p>
 
           <div className={styles.actions}>
-            <Suspense
-              fallback={
-                <Link href="/sign-in" className={styles.primary}>
-                  Sign in again
-                </Link>
-              }
-            >
-              {searchParams.then((params) => (
-                <Link href={signInHref(params.next)} className={styles.primary}>
-                  Sign in again
-                </Link>
-              ))}
-            </Suspense>
+            <a href={labsHref("/overview")} className={styles.primary}>
+              Open from Legend Labs
+            </a>
           </div>
 
           <p className={styles.note}>Changes you hadn&apos;t saved on the last page weren&apos;t kept.</p>
