@@ -1,60 +1,146 @@
-:root {
-  --color-bg: #f2f4f7;
-  --color-surface: #ffffff;
-  --color-border: #e2e5e9;
-  --color-border-input: #c9ced6;
-  --color-text: #20252f;
-  --color-text-muted: #5b6270;
-  --color-primary: #1d5fbf;
-  --color-primary-soft: #e8effa;
-  --color-warning-bg: #f8eedc;
-  --color-warning-text: #7a4c10;
-  --color-success-bg: #e3f3ea;
-  --color-success-text: #176b4c;
-  --color-danger: #b42318;
-  --color-danger-soft: #fdecea;
-  --color-primary-hover: #184f9f;
-  --color-on-primary: #ffffff;
-  --color-danger-tile: #f8e8e6;
-  --color-danger-tile-text: #a64038;
-  /* The dark brand panel beside the sign-in forms, in both themes. */
-  --color-brand-panel: #20252f;
-  --color-chart-rule: #b8bec7;
-  --color-up: #14702a;
-  --color-down: #b3322f;
-  --color-pending: #855000;
+/* ==========================================================================
+   Warm Editorial × Meridian Glass Design System — Shared Tokens (SPSEMS Console)
+   ========================================================================== */
 
-  --font-sans: var(--font-jakarta), system-ui, sans-serif;
+:root {
+  /* Warm alabaster rail + inset paper sheet + Apple frosted glass */
+  --color-rail: #f1efe8;
+  --color-bg: #f1efe8;
+  --color-canvas: #fffefb;
+  --color-surface: #ffffff;
+  --color-surface-raised: #f6f4ee;
+  --color-nav: #f1efe8;
+  --color-hover: rgba(28, 27, 24, 0.055);
+  --color-glass: rgba(255, 254, 251, 0.76);
+  --color-glass-dock: rgba(255, 254, 251, 0.84);
+  --color-glass-sheet: rgba(255, 254, 251, 0.92);
+  --color-glass-edge: rgba(255, 255, 255, 0.88);
+
+  --color-border: rgba(28, 27, 24, 0.095);
+  --color-border-input: rgba(28, 27, 24, 0.18);
+  --color-border-strong: rgba(28, 27, 24, 0.28);
+  --color-text: #1c1b18;
+  --color-text-secondary: #49463e;
+  --color-text-muted: #6e6a60;
+  /* The dark brand panel beside the sign-in forms, in both themes. */
+  --color-brand-panel: #191815;
+  --color-chart-rule: rgba(28, 27, 24, 0.18);
+
+  /* Default accent: Pine Teal (overridden by data-palette below) */
+  --color-primary: #0f766e;
+  --color-primary-hover: #0d5f59;
+  --color-primary-soft: rgba(15, 118, 110, 0.11);
+  --color-primary-border: rgba(15, 118, 110, 0.26);
+  --color-on-primary: #ffffff;
+
+  /* LOCKED SEMANTIC STATUS COLOURS — IDENTICAL ACROSS ALL 6 THEMES */
+  --color-success-bg: rgba(22, 163, 74, 0.11);
+  --color-success-text: #146c38;
+  --color-up: #16a34a;
+
+  --color-warning-bg: rgba(217, 119, 6, 0.13);
+  --color-warning-text: #9a5206;
+  --color-pending: #d97706;
+
+  --color-danger: #b4232c;
+  --color-danger-soft: rgba(220, 38, 38, 0.11);
+  --color-danger-tile: rgba(220, 38, 38, 0.09);
+  --color-danger-tile-text: #b4232c;
+  --color-down: #dc2626;
+
+  /* Elevation & Motion */
+  --shadow-sheet: 0 2px 12px rgba(28, 27, 24, 0.055), 0 0 0 1px var(--color-border), inset 0 1px 0 var(--color-glass-edge);
+  --shadow-card: 0 1px 3px rgba(28, 27, 24, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --shadow-dock: 0 10px 28px rgba(28, 27, 24, 0.14), 0 0 0 1px var(--color-border), inset 0 1px 0 var(--color-glass-edge);
+  --shadow-pop: 0 22px 54px rgba(28, 27, 24, 0.18), 0 0 0 1px var(--color-border), inset 0 1px 0 var(--color-glass-edge);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+
+  /* Typography */
+  --font-sans: var(--font-instrument), -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  --font-display: var(--font-fraunces), Georgia, serif;
+  --font-mono: var(--font-ibm-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --tracking-display: -0.022em;
+
   --radius: 10px;
+  --radius-lg: 16px;
+  --details-col: 360px;
   color-scheme: light;
 }
 
 :root[data-theme="dark"] {
-  --color-bg: #12151b;
-  --color-surface: #1b2029;
-  --color-border: #2e3542;
-  --color-border-input: #465062;
-  --color-text: #eef1f6;
-  --color-text-muted: #a6afbe;
-  --color-primary: #7db0f5;
-  --color-primary-soft: #1f2f49;
-  --color-primary-hover: #9cc4f9;
-  --color-on-primary: #0f1724;
-  --color-warning-bg: #3a2c14;
-  --color-warning-text: #f3c47c;
-  --color-success-bg: #16352a;
-  --color-success-text: #7fd6ae;
-  --color-danger: #ff9488;
-  --color-danger-soft: #3b1f1d;
-  --color-danger-tile: #3b1f1d;
-  --color-danger-tile-text: #ff9488;
-  --color-brand-panel: #0c0f14;
-  --color-chart-rule: #566074;
-  --color-up: #6fd982;
-  --color-down: #f19a9b;
-  --color-pending: #e0a21d;
+  --color-rail: #11100e;
+  --color-bg: #11100e;
+  --color-canvas: #191815;
+  --color-surface: #21201c;
+  --color-surface-raised: #282621;
+  --color-nav: #11100e;
+  --color-hover: rgba(255, 248, 235, 0.075);
+  --color-glass: rgba(25, 24, 21, 0.78);
+  --color-glass-dock: rgba(33, 32, 28, 0.84);
+  --color-glass-sheet: rgba(33, 32, 28, 0.92);
+  --color-glass-edge: rgba(255, 250, 240, 0.1);
+
+  --color-border: rgba(255, 248, 235, 0.1);
+  --color-border-input: rgba(255, 248, 235, 0.18);
+  --color-border-strong: rgba(255, 248, 235, 0.3);
+  --color-text: #f4f1ea;
+  --color-text-secondary: #c5c0b4;
+  --color-text-muted: #989286;
+  --color-brand-panel: #0b0a09;
+  --color-chart-rule: rgba(255, 248, 235, 0.18);
+
+  /* Default dark accent: Pine Teal */
+  --color-primary: #2dd4bf;
+  --color-primary-hover: #5eead4;
+  --color-primary-soft: rgba(45, 212, 191, 0.15);
+  --color-primary-border: rgba(45, 212, 191, 0.32);
+  --color-on-primary: #0b1917;
+
+  /* LOCKED SEMANTIC STATUS COLOURS (DARK) — IDENTICAL ACROSS ALL 6 THEMES */
+  --color-success-bg: rgba(74, 222, 128, 0.14);
+  --color-success-text: #4ade80;
+  --color-up: #4ade80;
+
+  --color-warning-bg: rgba(251, 191, 36, 0.15);
+  --color-warning-text: #fbbf24;
+  --color-pending: #fbbf24;
+
+  --color-danger: #f87171;
+  --color-danger-soft: rgba(248, 113, 113, 0.16);
+  --color-danger-tile: rgba(248, 113, 113, 0.14);
+  --color-danger-tile-text: #f87171;
+  --color-down: #f87171;
+
+  --shadow-sheet: 0 4px 22px rgba(0, 0, 0, 0.42), 0 0 0 1px var(--color-border), inset 0 1px 0 var(--color-glass-edge);
+  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 250, 240, 0.05);
+  --shadow-dock: 0 14px 36px rgba(0, 0, 0, 0.56), 0 0 0 1px var(--color-border-input), inset 0 1px 0 var(--color-glass-edge);
+  --shadow-pop: 0 28px 68px rgba(0, 0, 0, 0.68), 0 0 0 1px var(--color-border-input), inset 0 1px 0 var(--color-glass-edge);
   color-scheme: dark;
 }
+
+/* 6 Colour Themes — Light & Dark (Status colours stay locked above) */
+:root[data-palette="pine"][data-theme="light"] { --color-primary: #0f766e; --color-primary-hover: #0d5f59; --color-primary-soft: rgba(15, 118, 110, 0.11); --color-primary-border: rgba(15, 118, 110, 0.26); --color-on-primary: #ffffff; }
+:root[data-palette="pine"][data-theme="dark"]  { --color-primary: #2dd4bf; --color-primary-hover: #5eead4; --color-primary-soft: rgba(45, 212, 191, 0.15); --color-primary-border: rgba(45, 212, 191, 0.32); --color-on-primary: #0b1917; }
+
+:root[data-palette="cobalt"][data-theme="light"] { --color-primary: #0066ff; --color-primary-hover: #0052d4; --color-primary-soft: rgba(0, 102, 255, 0.1); --color-primary-border: rgba(0, 102, 255, 0.24); --color-on-primary: #ffffff; }
+:root[data-palette="cobalt"][data-theme="dark"]  { --color-primary: #4da3ff; --color-primary-hover: #7cc0ff; --color-primary-soft: rgba(77, 163, 255, 0.16); --color-primary-border: rgba(77, 163, 255, 0.32); --color-on-primary: #07111e; }
+
+:root[data-palette="terracotta"][data-theme="light"] { --color-primary: #c83724; --color-primary-hover: #a82c1c; --color-primary-soft: rgba(200, 55, 36, 0.1); --color-primary-border: rgba(200, 55, 36, 0.25); --color-on-primary: #ffffff; }
+:root[data-palette="terracotta"][data-theme="dark"]  { --color-primary: #f8715e; --color-primary-hover: #fa9385; --color-primary-soft: rgba(248, 113, 94, 0.16); --color-primary-border: rgba(248, 113, 94, 0.32); --color-on-primary: #1d0906; }
+
+:root[data-palette="indigo"][data-theme="light"] { --color-primary: #4338ca; --color-primary-hover: #3730a3; --color-primary-soft: rgba(67, 56, 202, 0.1); --color-primary-border: rgba(67, 56, 202, 0.24); --color-on-primary: #ffffff; }
+:root[data-palette="indigo"][data-theme="dark"]  { --color-primary: #818cf8; --color-primary-hover: #a5b4fc; --color-primary-soft: rgba(129, 140, 248, 0.17); --color-primary-border: rgba(129, 140, 248, 0.34); --color-on-primary: #0e1026; }
+
+:root[data-palette="sage"][data-theme="light"] { --color-primary: #1e6b4a; --color-primary-hover: #16543a; --color-primary-soft: rgba(30, 107, 74, 0.11); --color-primary-border: rgba(30, 107, 74, 0.26); --color-on-primary: #ffffff; }
+:root[data-palette="sage"][data-theme="dark"]  { --color-primary: #4ade9c; --color-primary-hover: #74eab5; --color-primary-soft: rgba(74, 222, 156, 0.15); --color-primary-border: rgba(74, 222, 156, 0.32); --color-on-primary: #071b12; }
+
+:root[data-palette="ink"][data-theme="light"] { --color-primary: #1c1b18; --color-primary-hover: #35332d; --color-primary-soft: rgba(28, 27, 24, 0.085); --color-primary-border: rgba(28, 27, 24, 0.22); --color-on-primary: #fffefb; }
+:root[data-palette="ink"][data-theme="dark"]  { --color-primary: #f4f1ea; --color-primary-hover: #ffffff; --color-primary-soft: rgba(244, 241, 234, 0.14); --color-primary-border: rgba(244, 241, 234, 0.28); --color-on-primary: #141311; }
+
+/* 3 Heading-Font Options */
+:root[data-font="fraunces"]   { --font-display: var(--font-fraunces), Georgia, serif; --tracking-display: -0.022em; }
+:root[data-font="instrument"] { --font-display: var(--font-instrument), -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif; --tracking-display: -0.028em; }
+:root[data-font="grotesk"]    { --font-display: var(--font-space-grotesk), -apple-system, system-ui, sans-serif; --tracking-display: -0.03em; }
 
 *,
 *::before,
@@ -69,10 +155,12 @@ body {
 }
 
 body {
-  background: var(--color-bg);
+  background: var(--color-rail);
   color: var(--color-text);
   font-family: var(--font-sans);
+  font-optical-sizing: auto;
   -webkit-font-smoothing: antialiased;
+  transition: background-color 220ms ease, color 220ms ease;
 }
 
 h1,
@@ -88,11 +176,42 @@ textarea {
   font: inherit;
 }
 
+button {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
 /* iOS Safari zooms into any field with text under 16px. Phones get 16px fields instead. */
 @media (max-width: 640px) {
   input:not([inputmode="numeric"]),
   select,
   textarea {
     font-size: 16px !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body {
+    transition: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root,
+  :root[data-theme="dark"] {
+    --color-glass: var(--color-canvas);
+    --color-glass-dock: var(--color-surface);
+    --color-glass-sheet: var(--color-surface);
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --color-border: rgba(28, 27, 24, 0.28);
+    --color-border-input: rgba(28, 27, 24, 0.48);
+  }
+  :root[data-theme="dark"] {
+    --color-border: rgba(255, 248, 235, 0.28);
+    --color-border-input: rgba(255, 248, 235, 0.48);
   }
 }

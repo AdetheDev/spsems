@@ -1,167 +1,443 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useState, type MouseEvent } from "react";
-import { api } from "@/lib/api/client";
-import { NAV_COOKIE } from "@/lib/nav";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useMemo, useState, type ComponentType, type MouseEvent, type ReactNode } from "react";
+import { api, redirectForAuthError } from "@/lib/api/client";
+import { HEADING_FONTS, PALETTES, setHeadingFont, setPalette, setTheme, currentTheme } from "@/lib/theme";
 import type { CurrentUser } from "@/lib/types";
 import { Avatar } from "./Avatar";
+import { LabsMark } from "./LabsMark";
 import {
-  PersonAddIcon,
   DocIcon,
   FolderIcon,
   GridIcon,
+  PersonAddIcon,
+  PlusIcon,
+  SearchIcon,
   ServerIcon,
   SignOutIcon,
   SlidersIcon,
+  SwapIcon,
   TaskIcon,
   TeamIcon,
 } from "./NavIcons";
-import { ThemeToggle } from "./ThemeToggle";
+import { ThemePicker, ThemeToggle } from "./ThemeToggle";
 import styles from "./ConsoleNav.module.css";
 
-const ITEMS = [
-  { href: "/overview", label: "Overview", Icon: GridIcon },
-  { href: "/projects", label: "Projects", Icon: FolderIcon },
-  { href: "/tasks", label: "Tasks", Icon: TaskIcon },
-  { href: "/environments", label: "Environments", Icon: ServerIcon },
-  { href: "/team", label: "Team and access", Icon: TeamIcon },
-  { href: "/access-requests", label: "Access requests", Icon: PersonAddIcon, countsRequests: true },
-  { href: "/audit-log", label: "Audit log", Icon: DocIcon },
-  { href: "/settings", label: "Settings", Icon: SlidersIcon },
-];
+type NavItem = { href: string; label: string; Icon: ComponentType; badge?: number };
+type NavGroup = { label: string; items: NavItem[] };
 
-type Props = { user: CurrentUser | null; pending: number; startCollapsed: boolean };
+type Props = {
+  user: CurrentUser | null;
+  pendingRequests: number;
+  pendingTasks: number;
+  children: ReactNode;
+};
 
 /**
- * Sidebar on wide screens, which collapses to just its icons; a top bar with a menu button on
- * narrow ones.
+ * Responsive shell for Legend Labs:
+ * - <768px: frosted topbar + floating liquid-glass bottom tabs with role quick-action "+" sheet
+ * - 768–1023px: automatic 68px icon rail
+ * - 1024px+: full 248px role-filtered grouped sidebar framing an inset workspace sheet
  */
-export function ConsoleNav({ user, pending, startCollapsed }: Props) {
+export function ConsoleNav({ user, pendingRequests, pendingTasks, children }: Props) {
   const pathname = usePathname();
-  const [open, setOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState(startCollapsed);
-  const close = () => setOpen(false);
+  const router = useRouter();
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [cmdQuery, setCmdQuery] = useState("");
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [switching, setSwitching] = useState(false);
 
-  function toggleCollapsed() {
-    const next = !collapsed;
-    setCollapsed(next);
-    // A cookie, so the server draws the panel at the right width on the next visit.
-    document.cookie = `${NAV_COOKIE}=${next ? "1" : "0"}; path=/; max-age=31536000; samesite=lax`;
+  const isAdmin = user?.role === "Owner" || user?.role === "Admin";
+
+  const groups: NavGroup[] = useMemo(() => {
+    const list: NavGroup[] = [
+      {
+        label: "Workspace",
+        items: [
+          { href: "/overview", label: "Overview", Icon: GridIcon },
+          { href: "/projects", label: "Projects", Icon: FolderIcon },
+          { href: "/tasks", label: "Tasks", Icon: TaskIcon, badge: pendingTasks },
+        ],
+      },
+      {
+        label: "Infrastructure",
+        items: [{ href: "/environments", label: "Environments", Icon: ServerIcon }],
+      },
+    ];
+    if (isAdmin) {
+      list.push({
+        label: "Governance",
+        items: [
+          { href: "/team", label: "Team and access", Icon: TeamIcon },
+          { href: "/access-requests", label: "Access requests", Icon: PersonAddIcon, badge: pendingRequests },
+          { href: "/audit-log", label: "Audit log", Icon: DocIcon },
+          { href: "/settings", label: "Settings", Icon: SlidersIcon },
+        ],
+      });
+    }
+    return list;
+  }, [isAdmin, pendingRequests, pendingTasks]);
+
+  const flatItems = useMemo(() => groups.flatMap((g) => g.items.map((item) => ({ ...item, group: g.label }))), [groups]);
+
+  const currentLabel = useMemo(() => {
+    if (pathname.startsWith("/profile")) return "Your profile";
+    if (pathname.startsWith("/account")) return "Account & security";
+    const found = flatItems.find((i) => pathname === i.href || pathname.startsWith(`${i.href}/`));
+    return found?.label ?? "Legend Labs";
+  }, [flatItems, pathname]);
+
+  const quickActions = useMemo(() => {
+    if (isAdmin) {
+      return [
+        { href: "/projects/new", label: "New project", hint: "Create staging & production environments" },
+        { href: "/team/invite", label: "Invite teammate", hint: "Send an email invite with a role" },
+        { href: "/tasks", label: "Add task", hint: "Assign or approve team tasks" },
+      ];
+    }
+    return [{ href: "/tasks", label: "Add task", hint: "Propose a task for your lead to approve" }];
+  }, [isAdmin]);
+
+  // Global ⌘K / Ctrl+K instant command palette
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCmdQuery("");
+        setCmdOpen((o) => !o);
+      } else if (e.key === "Escape") {
+        setCmdOpen(false);
+        setSheetOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  async function switchToConsole() {
+    setSwitching(true);
+    try {
+      const { url } = await api<{ url: string }>("/auth/handoff", { body: { to: "console" } });
+      window.location.assign(url);
+    } catch (err) {
+      setSwitching(false);
+      redirectForAuthError(err);
+    }
   }
 
   async function signOut(event: MouseEvent<HTMLAnchorElement>) {
     event.preventDefault();
-    // Ends the session on the server too; go to sign-in whatever happens.
     await api("/auth/sign-out", { method: "POST" }).catch(() => {});
-    // Full page load on purpose: drops anything cached for the old session.
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.assign("/sign-in");
   }
 
-  const brand = (
+  const cmdEntries = useMemo(() => {
+    const q = cmdQuery.trim().toLowerCase();
+    const list: { key: string; label: string; tag: string; run: () => void }[] = [
+      ...flatItems.map((item) => ({
+        key: `nav-${item.href}`,
+        label: item.label,
+        tag: item.group,
+        run: () => router.push(item.href),
+      })),
+      { key: "nav-profile", label: "Your profile & appearance", tag: "Account", run: () => router.push("/profile") },
+      { key: "nav-account", label: "Account & security", tag: "Account", run: () => router.push("/account") },
+      ...(user?.consoleAccess
+        ? [{ key: "switch-console", label: "Switch to SPSEMS Console", tag: "Workspace", run: () => void switchToConsole() }]
+        : []),
+      {
+        key: "toggle-mode",
+        label: "Toggle Light / Dark mode",
+        tag: "Appearance",
+        run: () => setTheme(currentTheme() === "dark" ? "light" : "dark"),
+      },
+      ...PALETTES.map((p) => ({
+        key: `pal-${p.id}`,
+        label: `Theme: ${p.label}`,
+        tag: "Colour",
+        run: () => setPalette(p.id),
+      })),
+      ...HEADING_FONTS.map((f) => ({
+        key: `font-${f.id}`,
+        label: `Heading font: ${f.label}`,
+        tag: "Font",
+        run: () => setHeadingFont(f.id),
+      })),
+    ];
+    return q ? list.filter((e) => `${e.label} ${e.tag}`.toLowerCase().includes(q)) : list;
+  }, [cmdQuery, flatItems, router, user?.consoleAccess]);
+
+  const phoneTabs = [
+    { href: "/overview", label: "Overview", Icon: GridIcon, badge: 0 },
+    { href: "/projects", label: "Projects", Icon: FolderIcon, badge: 0 },
+    null, // centre "+" button
+    { href: "/tasks", label: "Tasks", Icon: TaskIcon, badge: pendingTasks },
+    isAdmin
+      ? { href: "/access-requests", label: "Access", Icon: PersonAddIcon, badge: pendingRequests }
+      : { href: "/environments", label: "Envs", Icon: ServerIcon, badge: 0 },
+  ];
+
+  const brandContent = (
     <>
-      <Image src="/brand/ll-mark-nav.svg" alt="" width={16} height={25} priority />
-      <span className={styles.wordmark}>LEGEND LABS</span>
+      <span className={styles.squircle}>
+        <LabsMark size={13} />
+      </span>
+      <span className={styles.brandText}>
+        <span className={styles.brandName}>Legend Labs</span>
+        <span className={styles.brandSub}>{switching ? "Opening Console…" : user?.consoleAccess ? "Switch to SPSEMS" : "Team console"}</span>
+      </span>
+      {user?.consoleAccess ? (
+        <span className={styles.swapIcon}>
+          <SwapIcon />
+        </span>
+      ) : null}
     </>
   );
 
   return (
-    <nav
-      className={`${styles.nav} ${open ? styles.open : ""} ${collapsed ? styles.collapsed : ""}`}
-      aria-label="Console"
-      onKeyDown={(e) => {
-        if (e.key === "Escape") close();
-      }}
-    >
-      <div className={styles.bar}>
-        {/* Wide screens: the logo collapses and expands the panel. Narrow ones use the menu button. */}
+    <div className={styles.shell}>
+      <aside className={styles.sidebar} aria-label="Primary navigation">
+        {user?.consoleAccess ? (
+          <button
+            type="button"
+            className={styles.brandRow}
+            title="Switch to SPSEMS Console"
+            disabled={switching}
+            onClick={() => void switchToConsole()}
+          >
+            {brandContent}
+          </button>
+        ) : (
+          <Link href="/overview" className={styles.brandRow} title="Legend Labs">
+            {brandContent}
+          </Link>
+        )}
+
         <button
           type="button"
-          className={`${styles.brand} ${styles.brandButton}`}
-          aria-expanded={!collapsed}
-          aria-controls="console-menu"
-          aria-label="Legend Labs side panel"
-          title={collapsed ? "Expand side panel" : "Collapse side panel"}
-          onClick={toggleCollapsed}
+          className={styles.cmdTrigger}
+          title="Quick jump (Ctrl+K)"
+          onClick={() => {
+            setCmdQuery("");
+            setCmdOpen(true);
+          }}
         >
-          {brand}
+          <SearchIcon />
+          <span className={styles.cmdText}>Quick jump…</span>
+          <span className={styles.kbd}>⌘K</span>
         </button>
-        <div className={`${styles.brand} ${styles.brandPlain}`}>{brand}</div>
-        <button
-          type="button"
-          className={styles.toggle}
-          aria-expanded={open}
-          aria-controls="console-menu"
-          onClick={() => setOpen((o) => !o)}
-        >
-          <svg
-            width="22"
-            height="22"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={1.8}
-            strokeLinecap="round"
-            aria-hidden="true"
-          >
-            <path d={open ? "M6 6l12 12M18 6 6 18" : "M4 7h16M4 12h16M4 17h16"} />
-          </svg>
-          <span className={styles.srOnly}>{open ? "Close menu" : "Open menu"}</span>
-        </button>
-      </div>
 
-      <div id="console-menu" className={styles.panel}>
-        <ul className={styles.menu}>
-          {ITEMS.map((item) => {
-            const count = item.countsRequests ? pending : 0;
-            const current = pathname === item.href || pathname.startsWith(`${item.href}/`);
-            return (
-              <li key={item.href}>
-                <Link
-                  href={item.href}
-                  className={`${styles.item} ${current ? styles.current : ""}`}
-                  aria-current={current ? "page" : undefined}
-                  title={collapsed ? item.label : undefined}
-                  onClick={close}
-                >
-                  <item.Icon />
-                  <span className={styles.label}>{item.label}</span>
-                  {count ? (
-                    <span className={styles.count} aria-label={`${count} pending`}>
-                      {count}
-                    </span>
-                  ) : null}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+        <nav className={styles.navScroll} aria-label="Console sections">
+          {groups.map((group) => (
+            <div key={group.label}>
+              <div className={styles.groupLabel}>{group.label}</div>
+              <ul className={styles.menu}>
+                {group.items.map(({ href, label, Icon, badge }) => {
+                  const current = pathname === href || pathname.startsWith(`${href}/`);
+                  return (
+                    <li key={href}>
+                      <Link
+                        href={href}
+                        className={`${styles.item} ${current ? styles.current : ""}`}
+                        aria-current={current ? "page" : undefined}
+                        title={label}
+                      >
+                        <Icon />
+                        <span className={styles.label}>{label}</span>
+                        {badge ? (
+                          <span className={styles.count} aria-label={`${badge} pending`}>
+                            {badge}
+                          </span>
+                        ) : null}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </nav>
 
-        <ThemeToggle compact={collapsed} />
+        <div className={styles.footer}>
+          <ThemePicker />
+          <div className={styles.userRow}>
+            <Link
+              href="/profile"
+              className={styles.who}
+              aria-label={`Your profile: ${user?.name ?? ""}`}
+              title="Your profile"
+            >
+              <Avatar url={user?.avatarUrl} initials={user?.initials ?? ""} />
+              <span className={styles.whoText}>
+                <span className={styles.name}>{user?.username ? `@${user.username}` : (user?.name ?? "")}</span>
+                <span className={styles.role}>{user && !user.username ? "Set a username" : (user?.role ?? "")}</span>
+              </span>
+            </Link>
+            <Link href="/sign-in" className={styles.signOutIcon} onClick={signOut} title="Sign out" aria-label="Sign out">
+              <SignOutIcon />
+            </Link>
+          </div>
+        </div>
+      </aside>
 
-        <div className={styles.user}>
-          <Link
-            href="/profile"
-            className={styles.who}
-            aria-label={`Your profile: ${user?.name ?? ""}`}
-            title={collapsed ? "Your profile" : undefined}
-            onClick={close}
-          >
-            <Avatar url={user?.avatarUrl} initials={user?.initials ?? ""} />
-            <span className={styles.whoText}>
-              <span className={styles.name}>{user?.username ? `@${user.username}` : (user?.name ?? "")}</span>
-              <span className={styles.role}>{user && !user.username ? "Set a username" : (user?.role ?? "")}</span>
-            </span>
-          </Link>
-          <Link href="/sign-in" className={styles.signOut} onClick={signOut} title={collapsed ? "Sign out" : undefined}>
-            <SignOutIcon />
-            <span className={styles.label}>Sign out</span>
-          </Link>
+      <div className={styles.workspaceWrap}>
+        <div className={styles.workspace}>
+          <header className={styles.topbar}>
+            <div className={styles.topbarLeft}>
+              <Link href="/overview" className={styles.phoneBrand}>
+                <span className={styles.squircle} style={{ width: 28, height: 28 }}>
+                  <LabsMark size={11} />
+                </span>
+                <span className={styles.brandName}>Legend Labs</span>
+              </Link>
+              <span className={styles.crumbText}>{currentLabel}</span>
+            </div>
+
+            <div className={styles.topbarRight}>
+              <button
+                type="button"
+                className={`${styles.iconBtn} ${styles.phoneOnly}`}
+                aria-label="Quick jump"
+                onClick={() => {
+                  setCmdQuery("");
+                  setCmdOpen(true);
+                }}
+              >
+                <SearchIcon />
+              </button>
+              <ThemeToggle />
+              <Link href="/profile" className={styles.phoneOnly} aria-label="Your profile" style={{ borderRadius: "50%" }}>
+                <Avatar url={user?.avatarUrl} initials={user?.initials ?? ""} size={32} />
+              </Link>
+            </div>
+          </header>
+
+          {children}
         </div>
       </div>
-    </nav>
+
+      {/* Floating Apple Liquid-Glass Bottom Tabs (<768px) */}
+      <div className={styles.dockWrap}>
+        <nav className={styles.dock} aria-label="Mobile navigation">
+          {phoneTabs.map((tab, idx) =>
+            tab === null ? (
+              <button
+                key={`fab-${idx}`}
+                type="button"
+                className={styles.fab}
+                aria-label="Quick actions"
+                onClick={() => setSheetOpen(true)}
+              >
+                <PlusIcon />
+              </button>
+            ) : (
+              <Link
+                key={tab.href}
+                href={tab.href}
+                className={`${styles.tab} ${pathname === tab.href || pathname.startsWith(`${tab.href}/`) ? styles.tabCurrent : ""}`}
+                aria-current={pathname === tab.href || pathname.startsWith(`${tab.href}/`) ? "page" : undefined}
+              >
+                <tab.Icon />
+                <span>{tab.label}</span>
+                {tab.badge ? <span className={styles.tabBadge}>{tab.badge}</span> : null}
+              </Link>
+            ),
+          )}
+        </nav>
+      </div>
+
+      {/* Role-Tailored Phone Quick-Action Sheet */}
+      {sheetOpen ? (
+        <div
+          className={styles.sheetBackdrop}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Quick actions"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSheetOpen(false);
+          }}
+        >
+          <div className={styles.sheet}>
+            <div className={styles.sheetHead}>
+              <span className={styles.sheetTitle}>Quick actions</span>
+              <button type="button" className={styles.iconBtn} aria-label="Close" onClick={() => setSheetOpen(false)}>
+                ✕
+              </button>
+            </div>
+            {quickActions.map((a) => (
+              <Link key={a.href} href={a.href} className={styles.sheetLink} onClick={() => setSheetOpen(false)}>
+                <span>
+                  {a.label}
+                  <br />
+                  <span className={styles.sheetHint}>{a.hint}</span>
+                </span>
+                <span aria-hidden="true">→</span>
+              </Link>
+            ))}
+            {user?.consoleAccess ? (
+              <button
+                type="button"
+                className={styles.sheetLink}
+                style={{ cursor: "pointer", textAlign: "left" }}
+                onClick={() => {
+                  setSheetOpen(false);
+                  void switchToConsole();
+                }}
+              >
+                <span>
+                  Open SPSEMS Console
+                  <br />
+                  <span className={styles.sheetHint}>Switch workspace seamlessly</span>
+                </span>
+                <span aria-hidden="true">↗</span>
+              </button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
+      {/* Instant ⌘K Command Palette (zero animation on keyboard action) */}
+      {cmdOpen ? (
+        <div
+          className={styles.backdrop}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Quick jump"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setCmdOpen(false);
+          }}
+        >
+          <div className={styles.cmdDialog}>
+            <input
+              type="text"
+              className={styles.cmdInput}
+              placeholder="Jump to a screen, theme, or font…"
+              value={cmdQuery}
+              onChange={(e) => setCmdQuery(e.target.value)}
+              autoFocus
+            />
+            <div className={styles.cmdList}>
+              {cmdEntries.map((entry) => (
+                <button
+                  key={entry.key}
+                  type="button"
+                  className={styles.cmdItem}
+                  onClick={() => {
+                    setCmdOpen(false);
+                    entry.run();
+                  }}
+                >
+                  <span>{entry.label}</span>
+                  <span className={styles.kbd}>{entry.tag}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </div>
   );
 }

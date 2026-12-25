@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { LineChart } from "@/components/charts/LineChart";
 import { ProfileCard } from "@/components/profile/ProfileCard";
 import styles from "@/components/profile/ProfileCard.module.css";
+import { AppearanceCard } from "@/components/ThemeToggle";
 import ui from "@/components/ui/ui.module.css";
 import { getProfile } from "@/lib/data";
 
@@ -24,6 +25,7 @@ async function Profile() {
   return (
     <div className={ui.page}>
       <ProfileCard profile={{ ...profile, joined: joinedLabel(profile.joinedAt) }} />
+      <AppearanceCard />
 
       <section className={ui.metrics} aria-label="Your numbers">
         <div className={ui.metric}>

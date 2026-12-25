@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useState, type MouseEvent } from "react";
 import { ApiError, api } from "@/lib/api/client";
+import { labsHref } from "@/lib/labs-url";
 import { useAccessRequest } from "@/lib/useAccessRequest";
 import styles from "./NoAccessCard.module.css";
 
@@ -31,9 +31,7 @@ export function NoAccessCard({ email }: { email: string }) {
   async function signOut(event: MouseEvent<HTMLAnchorElement>) {
     event.preventDefault();
     await api("/auth/sign-out", { method: "POST" }).catch(() => {});
-    // Full page load on purpose: drops anything cached for the old session.
-    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-    window.location.assign("/sign-in");
+    window.location.assign(labsHref("/overview"));
   }
 
   if (approved) {
@@ -43,13 +41,13 @@ export function NoAccessCard({ email }: { email: string }) {
           You&apos;ve been approved
         </h1>
         <p className={styles.body} role="status">
-          Your request for console access was approved. Sign in again to start using the console. We&apos;ve sent
-          you an email too.
+          Your request for console access was approved. Reopen SPSEMS Console from Legend Labs to
+          start using it. We&apos;ve sent you an email too.
         </p>
         <div className={styles.actions}>
-          <Link href="/sign-in" className={styles.primary} onClick={signOut}>
-            Sign in now
-          </Link>
+          <a href={labsHref("/overview")} className={styles.primary} onClick={signOut}>
+            Open from Legend Labs
+          </a>
         </div>
       </section>
     );
@@ -82,9 +80,9 @@ export function NoAccessCard({ email }: { email: string }) {
         >
           {requested ? "Request sent" : sending ? "Sending…" : "Request access"}
         </button>
-        <Link href="/sign-in" className={styles.secondary} onClick={signOut}>
-          Sign out
-        </Link>
+        <a href={labsHref("/overview")} className={styles.secondary} onClick={signOut}>
+          Return to Legend Labs
+        </a>
       </div>
 
       <p className={styles.note} role="status">

@@ -1,28 +1,31 @@
-import { cookies } from "next/headers";
 import { Suspense } from "react";
 import { ConsoleNav } from "@/components/ConsoleNav";
-import { getMe, getSupportRequests } from "@/lib/data";
-import { NAV_COOKIE } from "@/lib/nav";
+import { getAccessRequests, getMe, getSupportRequests, getTasks } from "@/lib/data";
 import styles from "./layout.module.css";
 
 export default function ConsoleLayout({ children }: LayoutProps<"/">) {
   return (
-    <div className={styles.shell}>
-      <Suspense fallback={null}>
-        <Nav />
-      </Suspense>
-      <main className={styles.main}>{children}</main>
-    </div>
+    <Suspense fallback={<div className={styles.shell}><div className={styles.workspaceWrap}><div className={styles.workspace}><main className={styles.main}>{children}</main></div></div></div>}>
+      <Shell>{children}</Shell>
+    </Suspense>
   );
 }
 
-async function Nav() {
-  const [user, requests, jar] = await Promise.all([getMe(), getSupportRequests(), cookies()]);
+async function Shell({ children }: { children: React.ReactNode }) {
+  const [user, support, tasks, requests] = await Promise.all([
+    getMe(),
+    getSupportRequests(),
+    getTasks().catch(() => null),
+    getAccessRequests().catch(() => null),
+  ]);
   return (
     <ConsoleNav
       user={user}
-      openSupport={requests.filter((r) => r.status !== "Solved").length}
-      startCollapsed={jar.get(NAV_COOKIE)?.value === "1"}
-    />
+      openSupport={support.filter((r) => r.status !== "Solved").length}
+      pendingTasks={tasks?.waiting ?? 0}
+      pendingRequests={requests?.waiting.length ?? 0}
+    >
+      <main className={styles.main}>{children}</main>
+    </ConsoleNav>
   );
 }

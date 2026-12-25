@@ -5,6 +5,7 @@ import { LineChart } from "@/components/charts/LineChart";
 import ui from "@/components/console/console.module.css";
 import { ProfileCard } from "@/components/console/ProfileCard";
 import styles from "@/components/console/ProfileCard.module.css";
+import { AppearanceCard } from "@/components/console/ThemeToggle";
 import { getProfile } from "@/lib/data";
 import { stageLabel } from "@/lib/types";
 
@@ -26,6 +27,7 @@ async function Profile() {
   return (
     <div className={ui.page}>
       <ProfileCard profile={{ ...profile, joined: joinedLabel(profile.joinedAt) }} />
+      <AppearanceCard />
 
       <section className={ui.metrics} aria-label="Your numbers">
         <div className={ui.metric}>

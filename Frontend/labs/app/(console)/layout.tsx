@@ -2,29 +2,33 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { ConsoleNav } from "@/components/console/ConsoleNav";
-import { getAccessRequests, getMe } from "@/lib/data";
-import { NAV_COOKIE, TEAMS_LATER_COOKIE } from "@/lib/nav";
+import { getAccessRequests, getMe, getTasks } from "@/lib/data";
+import { TEAMS_LATER_COOKIE } from "@/lib/nav";
 import styles from "./layout.module.css";
 
 export default function ConsoleLayout({ children }: LayoutProps<"/">) {
   return (
-    <div className={styles.shell}>
-      <Suspense fallback={null}>
-        <Nav />
-      </Suspense>
-      <main className={styles.main}>{children}</main>
-    </div>
+    <Suspense fallback={<div className={styles.shell}><div className={styles.workspaceWrap}><div className={styles.workspace}><main className={styles.main}>{children}</main></div></div></div>}>
+      <Shell>{children}</Shell>
+    </Suspense>
   );
 }
 
-async function Nav() {
-  const [user, requests, jar] = await Promise.all([getMe(), getAccessRequests(), cookies()]);
+async function Shell({ children }: { children: React.ReactNode }) {
+  const [user, requests, tasks, jar] = await Promise.all([
+    getMe(),
+    getAccessRequests(),
+    getTasks().catch(() => null),
+    cookies(),
+  ]);
   if (user.chooseTeams && !jar.has(TEAMS_LATER_COOKIE)) redirect("/choose-teams");
   return (
     <ConsoleNav
       user={user}
-      pending={requests?.waiting.length ?? 0}
-      startCollapsed={jar.get(NAV_COOKIE)?.value === "1"}
-    />
+      pendingRequests={requests?.waiting.length ?? 0}
+      pendingTasks={tasks?.waiting ?? 0}
+    >
+      <main className={styles.main}>{children}</main>
+    </ConsoleNav>
   );
 }
