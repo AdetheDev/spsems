@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type ComponentType, type MouseEvent, type ReactNode } from "react";
-import { api, redirectForAuthError } from "@/lib/api/client";
+import { api } from "@/lib/api/client";
 import { HEADING_FONTS, PALETTES, setHeadingFont, setPalette, setTheme, currentTheme } from "@/lib/theme";
 import type { CurrentUser } from "@/lib/types";
 import { Avatar } from "./Avatar";
@@ -18,7 +18,6 @@ import {
   ServerIcon,
   SignOutIcon,
   SlidersIcon,
-  SwapIcon,
   TaskIcon,
   TeamIcon,
 } from "./NavIcons";
@@ -47,7 +46,6 @@ export function ConsoleNav({ user, pendingRequests, pendingTasks, children }: Pr
   const [cmdOpen, setCmdOpen] = useState(false);
   const [cmdQuery, setCmdQuery] = useState("");
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [switching, setSwitching] = useState(false);
 
   const isAdmin = user?.role === "Owner" || user?.role === "Admin";
 
@@ -116,17 +114,6 @@ export function ConsoleNav({ user, pendingRequests, pendingTasks, children }: Pr
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  async function switchToConsole() {
-    setSwitching(true);
-    try {
-      const { url } = await api<{ url: string }>("/auth/handoff", { body: { to: "console" } });
-      window.location.assign(url);
-    } catch (err) {
-      setSwitching(false);
-      redirectForAuthError(err);
-    }
-  }
-
   async function signOut(event: MouseEvent<HTMLAnchorElement>) {
     event.preventDefault();
     await api("/auth/sign-out", { method: "POST" }).catch(() => {});
@@ -145,9 +132,6 @@ export function ConsoleNav({ user, pendingRequests, pendingTasks, children }: Pr
       })),
       { key: "nav-profile", label: "Your profile & appearance", tag: "Account", run: () => router.push("/profile") },
       { key: "nav-account", label: "Account & security", tag: "Account", run: () => router.push("/account") },
-      ...(user?.consoleAccess
-        ? [{ key: "switch-console", label: "Switch to SPSEMS Console", tag: "Workspace", run: () => void switchToConsole() }]
-        : []),
       {
         key: "toggle-mode",
         label: "Toggle Light / Dark mode",
@@ -168,7 +152,7 @@ export function ConsoleNav({ user, pendingRequests, pendingTasks, children }: Pr
       })),
     ];
     return q ? list.filter((e) => `${e.label} ${e.tag}`.toLowerCase().includes(q)) : list;
-  }, [cmdQuery, flatItems, router, user?.consoleAccess]);
+  }, [cmdQuery, flatItems, router]);
 
   const phoneTabs = [
     { href: "/overview", label: "Overview", Icon: GridIcon, badge: 0 },
@@ -180,41 +164,18 @@ export function ConsoleNav({ user, pendingRequests, pendingTasks, children }: Pr
       : { href: "/environments", label: "Envs", Icon: ServerIcon, badge: 0 },
   ];
 
-  const brandContent = (
-    <>
-      <span className={styles.squircle}>
-        <LabsMark size={13} />
-      </span>
-      <span className={styles.brandText}>
-        <span className={styles.brandName}>Legend Labs</span>
-        <span className={styles.brandSub}>{switching ? "Opening Console…" : user?.consoleAccess ? "Switch to SPSEMS" : "Team console"}</span>
-      </span>
-      {user?.consoleAccess ? (
-        <span className={styles.swapIcon}>
-          <SwapIcon />
-        </span>
-      ) : null}
-    </>
-  );
-
   return (
     <div className={styles.shell}>
       <aside className={styles.sidebar} aria-label="Primary navigation">
-        {user?.consoleAccess ? (
-          <button
-            type="button"
-            className={styles.brandRow}
-            title="Switch to SPSEMS Console"
-            disabled={switching}
-            onClick={() => void switchToConsole()}
-          >
-            {brandContent}
-          </button>
-        ) : (
-          <Link href="/overview" className={styles.brandRow} title="Legend Labs">
-            {brandContent}
-          </Link>
-        )}
+        <Link href="/overview" className={styles.brandRow} title="Legend Labs">
+          <span className={styles.squircle}>
+            <LabsMark size={13} />
+          </span>
+          <span className={styles.brandText}>
+            <span className={styles.brandName}>Legend Labs</span>
+            <span className={styles.brandSub}>Team console</span>
+          </span>
+        </Link>
 
         <button
           type="button"
@@ -377,24 +338,6 @@ export function ConsoleNav({ user, pendingRequests, pendingTasks, children }: Pr
                 <span aria-hidden="true">→</span>
               </Link>
             ))}
-            {user?.consoleAccess ? (
-              <button
-                type="button"
-                className={styles.sheetLink}
-                style={{ cursor: "pointer", textAlign: "left" }}
-                onClick={() => {
-                  setSheetOpen(false);
-                  void switchToConsole();
-                }}
-              >
-                <span>
-                  Open SPSEMS Console
-                  <br />
-                  <span className={styles.sheetHint}>Switch workspace seamlessly</span>
-                </span>
-                <span aria-hidden="true">↗</span>
-              </button>
-            ) : null}
           </div>
         </div>
       ) : null}

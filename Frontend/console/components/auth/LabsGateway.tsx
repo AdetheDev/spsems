@@ -25,7 +25,7 @@ export function LabsGateway({ mode = "access" }: Props) {
         <p>
           {isPassword
             ? "Direct sign-in is disabled on product consoles. Reset your password or manage two-step sign-in on your Legend Labs account."
-            : "Direct console sign-in has been removed. Sign in to Legend Labs once, then launch SPSEMS Console from your workspace sidebar or project page."}
+            : "Direct console sign-in has been removed. Sign in to Legend Labs once, then open SPSEMS Console from its project page."}
         </p>
       </div>
 
@@ -41,7 +41,7 @@ export function LabsGateway({ mode = "access" }: Props) {
           <span className={styles.stepNum} aria-hidden="true">2</span>
           <div>
             <strong>Launch SPSEMS Console</strong>
-            <span>Click “Switch to SPSEMS Console” in the sidebar or on the project page.</span>
+            <span>Open the project page in Legend Labs and click “Open console” to launch via SSO.</span>
           </div>
         </li>
       </ol>

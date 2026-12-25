@@ -23,9 +23,59 @@ type StageTab = "overview" | "handoff" | "analytics" | "environments";
 
 const STAGE_TABS: { id: StageTab; label: string }[] = [
   { id: "overview", label: "Overview" },
-  { id: "handoff", label: "Console SSO" },
+  { id: "handoff", label: "Project → Console" },
   { id: "analytics", label: "Analytics" },
   { id: "environments", label: "Environments" },
+];
+
+type StoryChapter = {
+  num: string;
+  tag: string;
+  title: string;
+  body: string;
+  caption: string;
+  mediaKind: "image" | "video";
+  src: string;
+  poster?: string;
+  alt: string;
+  bullets: string[];
+};
+
+const STORY_CHAPTERS: StoryChapter[] = [
+  {
+    num: "01",
+    tag: "Architecture",
+    title: "Every product starts in one quiet room.",
+    body: "Before anyone opens a production console, Legend Labs holds the complete map: repositories, staging and production URLs, team roles, and two-step sign-in posture.",
+    caption: "Legend Labs · Unified Engineering Registry",
+    mediaKind: "image",
+    src: "/landing/scene-architecture.jpg",
+    alt: "Minimalist dark basalt and frosted glass atrium illuminated by warm architectural light",
+    bullets: ["Role-filtered navigation", "TOTP production gates", "Immutable audit log"],
+  },
+  {
+    num: "02",
+    tag: "Per-Project SSO",
+    title: "Open each console straight from its project.",
+    body: "Direct login pages on product consoles are retired. Open any project inside Legend Labs and click Open console to mint a single-use 256-bit handoff session that expires in 60 seconds.",
+    caption: "SHA-256 Fragment Handoff · Zero Duplicate Passwords",
+    mediaKind: "video",
+    src: "/landing/reel-optics.mp4",
+    poster: "/landing/scene-optics.jpg",
+    alt: "Abstract dark liquid glass motion representing encrypted console handoff",
+    bullets: ["Launched per project", "60-second one-time code", "2FA status carried over"],
+  },
+  {
+    num: "03",
+    tag: "Live Telemetry",
+    title: "Traffic, errors, and uptime without bloat.",
+    body: "A 1.3 KB cookie-free script tracks page views and browser errors across every environment while 5-minute probes watch response latency and alert owners automatically.",
+    caption: "First-Party track.js · 90-Day Privacy-Safe Retention",
+    mediaKind: "image",
+    src: "/landing/scene-workspace.jpg",
+    alt: "Minimalist travertine and walnut engineering workspace bathed in natural architectural light",
+    bullets: ["No cookies or stored IPs", "Uncaught JS error capture", "5-minute uptime checks"],
+  },
 ];
 
 const TRAFFIC_BARS = [42, 58, 51, 74, 68, 86, 79, 94, 88, 72, 91, 98];
@@ -66,7 +116,6 @@ function CountUp({
     const start = performance.now();
     const tick = (now: number) => {
       const t = Math.min(1, (now - start) / duration);
-      // Strong ease-out quart for crisp arrival
       const eased = 1 - Math.pow(1 - t, 4);
       setValue(target * eased);
       if (t < 1) frame = requestAnimationFrame(tick);
@@ -88,16 +137,80 @@ function CountUp({
 
 export function LandingPage() {
   const [activeTab, setActiveTab] = useState<StageTab>("overview");
+  const [activeChapter, setActiveChapter] = useState(0);
   const [metricsVisible, setMetricsVisible] = useState(false);
-  const metricsRef = useRef<HTMLElement | null>(null);
+
   const pageRef = useRef<HTMLDivElement | null>(null);
+  const heroMediaRef = useRef<HTMLDivElement | null>(null);
+  const heroVideoRef = useRef<HTMLVideoElement | null>(null);
+  const storyVideoRef = useRef<HTMLVideoElement | null>(null);
+  const metricsRef = useRef<HTMLElement | null>(null);
+  const chapterRefs = useRef<(HTMLElement | null)[]>([]);
 
   const mode = useSyncExternalStore(onThemeChange, currentTheme, () => DEFAULT_THEME);
   const palette = useSyncExternalStore(onThemeChange, currentPalette, () => DEFAULT_PALETTE);
   const font = useSyncExternalStore(onThemeChange, currentHeadingFont, () => DEFAULT_FONT);
   const reducedMotion = useSyncExternalStore(subscribeReducedMotion, getReducedMotion, () => false);
 
-  // Scroll-triggered reveals using IntersectionObserver
+  // Pause ambient videos when user prefers reduced motion
+  useEffect(() => {
+    const videos = [heroVideoRef.current, storyVideoRef.current].filter(Boolean) as HTMLVideoElement[];
+    for (const v of videos) {
+      if (reducedMotion) {
+        v.pause();
+      } else {
+        v.play().catch(() => {});
+      }
+    }
+  }, [reducedMotion, activeChapter]);
+
+  // Subtle GPU-composited scroll parallax on the hero cinema frame
+  useEffect(() => {
+    const el = heroMediaRef.current;
+    if (!el || reducedMotion) return;
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      const y = Math.min(window.scrollY, 900);
+      const progress = y / 900;
+      const scale = 1 + progress * 0.08;
+      const ty = progress * 44;
+      el.style.transform = `translate3d(0, ${ty.toFixed(1)}px, 0) scale(${scale.toFixed(4)})`;
+    };
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, [reducedMotion]);
+
+  // Observe story chapters as user scrolls through the sticky cinema reel
+  useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") return;
+    const nodes = chapterRefs.current.filter(Boolean) as HTMLElement[];
+    if (!nodes.length) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            const idx = Number(entry.target.getAttribute("data-chapter"));
+            if (!Number.isNaN(idx)) setActiveChapter(idx);
+          }
+        }
+      },
+      { rootMargin: "-35% 0px -45% 0px", threshold: 0.05 },
+    );
+
+    nodes.forEach((n) => observer.observe(n));
+    return () => observer.disconnect();
+  }, []);
+
+  // Scroll-triggered reveals for sections below the fold
   useEffect(() => {
     const root = pageRef.current;
     if (!root) return;
@@ -125,14 +238,16 @@ export function LandingPage() {
     return () => observer.disconnect();
   }, [reducedMotion]);
 
+  function jumpToChapter(index: number) {
+    setActiveChapter(index);
+    chapterRefs.current[index]?.scrollIntoView({
+      behavior: reducedMotion ? "auto" : "smooth",
+      block: "center",
+    });
+  }
+
   return (
     <div ref={pageRef} className={styles.page}>
-      <div className={styles.ambient} aria-hidden="true">
-        <div className={styles.orbPrimary} />
-        <div className={styles.orbSecondary} />
-        <div className={styles.gridOverlay} />
-      </div>
-
       {/* Floating frosted-glass Apple header */}
       <header className={styles.headerWrap}>
         <nav className={styles.header} aria-label="Primary">
@@ -144,82 +259,217 @@ export function LandingPage() {
           </Link>
 
           <div className={styles.navLinks}>
+            <a href="#story">Overview</a>
             <a href="#workspace">Workspace</a>
-            <a href="#handoff">Console SSO</a>
             <a href="#telemetry">Telemetry</a>
             <a href="#security">Security</a>
           </div>
 
           <div className={styles.headerActions}>
             <ThemeToggle />
-            <Link href="/sign-in" className={styles.ghostBtn}>
+            <Link href="/sign-in" className={styles.primaryBtn}>
               Sign in
-            </Link>
-            <Link href="/overview" className={styles.primaryBtn}>
-              Open workspace
             </Link>
           </div>
         </nav>
       </header>
 
-      <main className={styles.main}>
-        {/* Hero */}
-        <section className={styles.hero}>
-          <div className={styles.heroCopy}>
-            <div className={`${styles.eyebrow} ${styles.enter1}`}>
-              <span className={styles.liveDot} aria-hidden="true" />
-              <span>Legend Labs · Product Operations Hub</span>
-            </div>
+      {/* Act 1: Full-Bleed Architectural Cinema Hero — First Point of Contact */}
+      <section className={styles.cinemaHero} aria-label="Legend Labs introduction">
+        <div className={styles.cinemaBackdrop} aria-hidden="true">
+          <div ref={heroMediaRef} className={styles.cinemaMediaLayer}>
+            <video
+              ref={heroVideoRef}
+              className={styles.cinemaVideo}
+              autoPlay={!reducedMotion}
+              muted
+              loop
+              playsInline
+              preload="metadata"
+              poster="/landing/scene-architecture.jpg"
+            >
+              <source src="/landing/reel-architecture.mp4" type="video/mp4" />
+            </video>
+          </div>
+          <div className={styles.cinemaScrim} />
+        </div>
 
-            <h1 className={`${styles.headline} ${styles.enter2}`}>
-              One calm command deck for <em>every product console.</em>
-            </h1>
-
-            <p className={`${styles.subhead} ${styles.enter3}`}>
-              Govern engineering teams, monitor staging and production health, track live analytics,
-              and launch SPSEMS Console or any product workspace through single-use handoff — with
-              zero duplicate logins.
-            </p>
-
-            <div className={`${styles.ctaRow} ${styles.enter4}`}>
-              <Link href="/sign-in" className={styles.heroPrimary}>
-                Sign in to Legend Labs
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M5 12h14" />
-                  <path d="m13 6 6 6-6 6" />
-                </svg>
-              </Link>
-              <Link href="/overview" className={styles.heroSecondary}>
-                Open workspace
-              </Link>
-            </div>
-
-            {/* Live palette preview */}
-            <div className={`${styles.paletteBar} ${styles.enter5}`} role="group" aria-label="Try theme accent">
-              <span className={styles.paletteLabel}>Try palette</span>
-              <div className={styles.swatches}>
-                {PALETTES.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    className={`${styles.swatch} ${palette === p.id ? styles.swatchActive : ""}`}
-                    onClick={() => setPalette(p.id)}
-                    aria-label={`${p.label} theme`}
-                    aria-pressed={palette === p.id}
-                    title={p.label}
-                  >
-                    <span className={styles.swatchDot} style={{ background: mode === "dark" ? p.dark : p.light }} />
-                  </button>
-                ))}
-              </div>
-              <span className={styles.paletteActiveName}>
-                {PALETTES.find((p) => p.id === palette)?.label}
-              </span>
-            </div>
+        <div className={styles.cinemaContent}>
+          <div className={`${styles.cinemaEyebrow} ${styles.enter1}`}>
+            <span className={styles.liveDot} aria-hidden="true" />
+            <span>Legend Labs · Product Engineering & Operations</span>
           </div>
 
-          {/* Interactive Desktop + Floating Phone Stage */}
-          <div id="workspace" className={`${styles.stageWrap} ${styles.enter5}`}>
+          <h1 className={`${styles.cinemaHeadline} ${styles.enter2}`}>
+            One calm command deck for <em>every product console.</em>
+          </h1>
+
+          <p className={`${styles.cinemaSubhead} ${styles.enter3}`}>
+            Govern teams, monitor live deployments and analytics, and open SPSEMS Console or any
+            product workspace directly from its project page — with zero duplicate logins.
+          </p>
+
+          <div className={`${styles.ctaRow} ${styles.enter4}`}>
+            <Link href="/sign-in" className={styles.heroPrimary}>
+              Sign in to Legend Labs
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M5 12h14" />
+                <path d="m13 6 6 6-6 6" />
+              </svg>
+            </Link>
+            <a href="#story" className={styles.cinemaSecondary}>
+              Scroll to explore
+            </a>
+          </div>
+
+          {/* Live palette switcher */}
+          <div className={`${styles.cinemaPaletteBar} ${styles.enter5}`} role="group" aria-label="Try theme accent">
+            <span className={styles.paletteLabel}>Palette</span>
+            <div className={styles.swatches}>
+              {PALETTES.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  className={`${styles.swatch} ${palette === p.id ? styles.swatchActive : ""}`}
+                  onClick={() => setPalette(p.id)}
+                  aria-label={`${p.label} theme`}
+                  aria-pressed={palette === p.id}
+                  title={p.label}
+                >
+                  <span className={styles.swatchDot} style={{ background: mode === "dark" ? p.dark : p.light }} />
+                </button>
+              ))}
+            </div>
+            <span className={styles.paletteActiveName}>
+              {PALETTES.find((p) => p.id === palette)?.label}
+            </span>
+          </div>
+        </div>
+
+        <a href="#story" className={styles.scrollCue} aria-label="Scroll to story">
+          <span className={styles.scrollLine} aria-hidden="true" />
+          <span>Scroll</span>
+        </a>
+      </section>
+
+      <main className={styles.main}>
+        {/* Act 2: Sticky Scroll-Driven Photo & Video Storyboard */}
+        <section id="story" className={styles.storySection} aria-label="Platform walkthrough">
+          <div className={styles.storyGrid}>
+            {/* Scrolling Narrative Chapters */}
+            <div className={styles.storySteps}>
+              {STORY_CHAPTERS.map((chapter, idx) => (
+                <article
+                  key={chapter.num}
+                  ref={(el) => {
+                    chapterRefs.current[idx] = el;
+                  }}
+                  data-chapter={idx}
+                  className={`${styles.storyStep} ${activeChapter === idx ? styles.storyStepActive : ""}`}
+                  onClick={() => setActiveChapter(idx)}
+                >
+                  <div className={styles.stepMeta}>
+                    <span className={styles.stepNum}>{chapter.num}</span>
+                    <span className={styles.stepTag}>{chapter.tag}</span>
+                  </div>
+                  <h2>{chapter.title}</h2>
+                  <p>{chapter.body}</p>
+                  <ul className={styles.stepBullets}>
+                    {chapter.bullets.map((b) => (
+                      <li key={b}>{b}</li>
+                    ))}
+                  </ul>
+
+                  {/* Mobile inline visual frame (hidden on desktop where sticky frame is active) */}
+                  <div className={styles.mobileMediaCard}>
+                    {chapter.mediaKind === "video" ? (
+                      <video
+                        className={styles.storyMediaEl}
+                        autoPlay={!reducedMotion}
+                        muted
+                        loop
+                        playsInline
+                        preload="metadata"
+                        poster={chapter.poster}
+                      >
+                        <source src={chapter.src} type="video/mp4" />
+                      </video>
+                    ) : (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={chapter.src} alt={chapter.alt} className={styles.storyMediaEl} loading="lazy" />
+                    )}
+                    <span className={styles.mediaCaption}>{chapter.caption}</span>
+                  </div>
+                </article>
+              ))}
+            </div>
+
+            {/* Sticky Desktop Visual Cinema Frame */}
+            <div className={styles.storyStickyCol}>
+              <div className={styles.storyViewport}>
+                {STORY_CHAPTERS.map((chapter, idx) => (
+                  <div
+                    key={chapter.num}
+                    className={`${styles.storySlide} ${activeChapter === idx ? styles.storySlideActive : ""}`}
+                    aria-hidden={activeChapter !== idx}
+                  >
+                    {chapter.mediaKind === "video" ? (
+                      <video
+                        ref={idx === 1 ? storyVideoRef : undefined}
+                        className={styles.storyMediaEl}
+                        autoPlay={!reducedMotion}
+                        muted
+                        loop
+                        playsInline
+                        preload="metadata"
+                        poster={chapter.poster}
+                      >
+                        <source src={chapter.src} type="video/mp4" />
+                      </video>
+                    ) : (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={chapter.src} alt={chapter.alt} className={styles.storyMediaEl} />
+                    )}
+                    <div className={styles.storySlideScrim} />
+                    <div className={styles.storySlideFooter}>
+                      <span className={styles.mediaCaption}>{chapter.caption}</span>
+                    </div>
+                  </div>
+                ))}
+
+                {/* Interactive chapter indicator pill */}
+                <div className={styles.chapterRail} role="tablist" aria-label="Story chapters">
+                  {STORY_CHAPTERS.map((chapter, idx) => (
+                    <button
+                      key={chapter.num}
+                      type="button"
+                      role="tab"
+                      aria-selected={activeChapter === idx}
+                      className={`${styles.chapterDot} ${activeChapter === idx ? styles.chapterDotActive : ""}`}
+                      onClick={() => jumpToChapter(idx)}
+                    >
+                      <span>{chapter.num}</span>
+                      <span>{chapter.tag}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Act 3: Interactive Live Workspace Preview (Desktop + Phone Mockup) */}
+        <section id="workspace" className={styles.stageSection} data-reveal>
+          <div className={styles.sectionHeader}>
+            <span className={styles.sectionEyebrow}>Inside Legend Labs</span>
+            <h2>Built for calm, high-density operations.</h2>
+            <p>
+              Preview the actual workspace before signing in — responsive across desktop, tablet
+              rail, and floating liquid-glass mobile dock.
+            </p>
+          </div>
+
+          <div className={styles.stageWrap}>
             <div className={styles.stageTabs} role="tablist" aria-label="Workspace preview">
               {STAGE_TABS.map((tab) => (
                 <button
@@ -236,7 +486,6 @@ export function LandingPage() {
             </div>
 
             <div className={styles.deviceRig}>
-              {/* Desktop inset workspace sheet */}
               <div className={styles.desktopFrame}>
                 <div className={styles.windowChrome}>
                   <div className={styles.trafficLights} aria-hidden="true">
@@ -244,7 +493,9 @@ export function LandingPage() {
                     <span />
                     <span />
                   </div>
-                  <div className={styles.addressPill}>legend-labs.vercel.app/{activeTab === "handoff" ? "projects/spsems" : activeTab}</div>
+                  <div className={styles.addressPill}>
+                    legend-labs.vercel.app/{activeTab === "handoff" ? "projects/spsems" : activeTab}
+                  </div>
                   <span className={styles.kbdHint}>⌘K</span>
                 </div>
 
@@ -267,10 +518,6 @@ export function LandingPage() {
                       Access requests <span className={styles.miniBadge}>2</span>
                     </div>
                     <div className={styles.miniItem}>Audit log</div>
-                    <div className={styles.miniSwitch}>
-                      <span className={styles.miniSwitchDot} />
-                      SPSEMS Console ↗
-                    </div>
                   </aside>
 
                   <div key={activeTab} className={styles.stageSheet}>
@@ -302,12 +549,8 @@ export function LandingPage() {
                         </div>
                         <div className={styles.miniTable}>
                           <div className={styles.miniRow}>
-                            <span><strong>SPSEMS Platform</strong> · Production</span>
-                            <span className={styles.monoChip}>99.99% uptime</span>
-                          </div>
-                          <div className={styles.miniRow}>
-                            <span><strong>SPSEMS Console</strong> · Operations SSO</span>
-                            <span className={styles.accentChip}>Handoff ready</span>
+                            <span><strong>SPSEMS</strong> · Live · Console connected</span>
+                            <span className={styles.accentChip}>Open project →</span>
                           </div>
                           <div className={styles.miniRow}>
                             <span><strong>Admission Portal</strong> · Staging</span>
@@ -321,16 +564,16 @@ export function LandingPage() {
                       <div className={styles.stagePane}>
                         <div className={styles.paneHeader}>
                           <div>
-                            <div className={styles.paneTitle}>Single Sign-On Console Handoff</div>
-                            <div className={styles.paneSub}>Every product console is launched directly from Legend Labs.</div>
+                            <div className={styles.paneTitle}>Projects / SPSEMS</div>
+                            <div className={styles.paneSub}>Launch each project&apos;s dedicated console directly from its page.</div>
                           </div>
-                          <span className={styles.accentChip}>Zero console logins</span>
+                          <span className={styles.accentChip}>Open console ↗</span>
                         </div>
                         <div className={styles.handoffFlow}>
                           <div className={styles.handoffNode}>
-                            <span className={styles.nodeTag}>Origin</span>
-                            <strong>Legend Labs</strong>
-                            <small>TOTP 2FA verified session</small>
+                            <span className={styles.nodeTag}>Project Page</span>
+                            <strong>SPSEMS in Labs</strong>
+                            <small>Click “Open console”</small>
                           </div>
                           <div className={styles.handoffBridge} aria-hidden="true">
                             <span className={styles.bridgeLine} />
@@ -338,19 +581,19 @@ export function LandingPage() {
                             <span className={styles.bridgeLine} />
                           </div>
                           <div className={styles.handoffNode}>
-                            <span className={styles.nodeTag}>Target</span>
+                            <span className={styles.nodeTag}>Product Console</span>
                             <strong>SPSEMS Console</strong>
-                            <small>Scoped httpOnly session</small>
+                            <small>Signed in automatically</small>
                           </div>
                         </div>
                         <div className={styles.miniTable}>
                           <div className={styles.miniRow}>
-                            <span>Fragment-only token transport</span>
-                            <span className={styles.okText}>Never logged</span>
+                            <span>Direct console sign-in forms</span>
+                            <span className={styles.okText}>Removed</span>
                           </div>
                           <div className={styles.miniRow}>
-                            <span>Atomic single-use redemption</span>
-                            <span className={styles.okText}>Enforced</span>
+                            <span>Fragment-only one-time token</span>
+                            <span className={styles.okText}>Never logged</span>
                           </div>
                         </div>
                       </div>
@@ -361,20 +604,20 @@ export function LandingPage() {
                         <div className={styles.paneHeader}>
                           <div>
                             <div className={styles.paneTitle}>Live Project Analytics</div>
-                            <div className={styles.paneSub}>First-party page views, error telemetry, and response health.</div>
+                            <div className={styles.paneSub}>Cookie-free page views, browser errors, and deploy history.</div>
                           </div>
-                          <span className={styles.monoChip}>Last 7 days</span>
+                          <span className={styles.monoChip}>Last 30 days</span>
                         </div>
                         <div className={styles.miniMetrics}>
                           <div className={styles.miniMetric}>
                             <span>Page views</span>
                             <strong>48,920</strong>
-                            <small className={styles.okText}>+18.4% vs prior</small>
+                            <small className={styles.okText}>34% on phones</small>
                           </div>
                           <div className={styles.miniMetric}>
-                            <span>Error-free rate</span>
-                            <strong>99.94%</strong>
-                            <small>2 warnings</small>
+                            <span>Browser errors</span>
+                            <strong>0</strong>
+                            <small className={styles.okText}>None</small>
                           </div>
                           <div className={styles.miniMetric}>
                             <span>p95 response</span>
@@ -387,10 +630,7 @@ export function LandingPage() {
                             <span
                               key={idx}
                               className={styles.bar}
-                              style={{
-                                height: `${height}%`,
-                                animationDelay: `${idx * 35}ms`,
-                              }}
+                              style={{ height: `${height}%`, animationDelay: `${idx * 35}ms` }}
                             />
                           ))}
                         </div>
@@ -442,9 +682,9 @@ export function LandingPage() {
                 </div>
                 <div className={styles.phoneBody}>
                   <div className={styles.phoneCard}>
-                    <span className={styles.phoneLabel}>Active consoles</span>
-                    <strong>SPSEMS Console</strong>
-                    <span className={styles.phoneBadge}>Tap to launch via SSO</span>
+                    <span className={styles.phoneLabel}>Project console</span>
+                    <strong>SPSEMS Platform</strong>
+                    <span className={styles.phoneBadge}>Open console via SSO ↗</span>
                   </div>
                   <div className={styles.phoneRow}>
                     <div>
@@ -466,7 +706,7 @@ export function LandingPage() {
                   <span>Projects</span>
                   <span className={styles.dockPlus}>+</span>
                   <span>Tasks</span>
-                  <span>Team</span>
+                  <span>Access</span>
                 </div>
               </div>
             </div>
@@ -485,7 +725,7 @@ export function LandingPage() {
             <span className={styles.kpiValue}>
               <CountUp target={60} suffix="s" active={metricsVisible} reduced={reducedMotion} />
             </span>
-            <span className={styles.kpiLabel}>One-time SHA-256 handoff window into product consoles</span>
+            <span className={styles.kpiLabel}>One-time SHA-256 handoff window per project console</span>
           </div>
           <div className={styles.kpiCard}>
             <span className={styles.kpiValue}>
@@ -501,25 +741,16 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* Bento Pillars */}
-        <section id="handoff" className={styles.bentoSection}>
-          <div className={styles.sectionHeader} data-reveal>
-            <span className={styles.sectionEyebrow}>Architecture</span>
-            <h2>Everything behind the products, unified.</h2>
-            <p>
-              Legend Labs is the single source of truth for team identity, environments, and product
-              consoles. Sign in once here and move seamlessly wherever your role grants access.
-            </p>
-          </div>
-
+        {/* Architecture & Telemetry Bento */}
+        <section id="telemetry" className={styles.bentoSection}>
           <div className={styles.bentoGrid}>
             <article className={`${styles.bentoCard} ${styles.bentoWide}`} data-reveal>
-              <span className={styles.cardTag}>Console SSO</span>
-              <h3>No more separate console logins</h3>
+              <span className={styles.cardTag}>Per-Project Console SSO</span>
+              <h3>Every console lives under its own project</h3>
               <p>
-                Direct login screens on product consoles like SPSEMS Console are retired. Every
-                console session is minted from Legend Labs using a 256-bit single-use handoff code
-                carried only in the URL fragment — never touching a server log.
+                Direct login screens on product consoles are removed. Open any project in Legend
+                Labs and launch its console from the project header — minting a scoped session
+                through a 256-bit single-use URL fragment code.
               </p>
               <div className={styles.pillRow}>
                 <span>httpOnly __Host- cookies</span>
@@ -529,12 +760,13 @@ export function LandingPage() {
               </div>
             </article>
 
-            <article id="telemetry" className={styles.bentoCard} data-reveal>
-              <span className={styles.cardTag}>Telemetry</span>
-              <h3>Built-in analytics & uptime</h3>
+            <article className={styles.bentoCard} data-reveal>
+              <span className={styles.cardTag}>Site Tracking</span>
+              <h3>1.3 KB cookie-free analytics</h3>
               <p>
-                Track live page views, runtime errors, and automated 5-minute health checks per
-                project without bolting on third-party scripts or leaking user data.
+                Drop one defer script onto any product site to record daily unique visitors, top
+                pages, referrers, and uncaught JS errors — with daily salted hashes and zero stored
+                IPs.
               </p>
             </article>
 
@@ -543,17 +775,16 @@ export function LandingPage() {
               <h3>Role-filtered down to the sidebar</h3>
               <p>
                 Owners, admins, and developers see only what their role permits. Production access
-                is gated behind two-step authentication, and every approval is immutably logged.
+                stays gated behind two-step verification until enabled.
               </p>
             </article>
 
             <article className={`${styles.bentoCard} ${styles.bentoWide}`} data-reveal>
-              <span className={styles.cardTag}>Adaptive Craft</span>
-              <h3>Warm Editorial Ledger meets Apple Glass</h3>
+              <span className={styles.cardTag}>Typography & Craft</span>
+              <h3>Switch heading fonts live</h3>
               <p>
-                Fluid responsive shell from a floating liquid-glass phone dock to an automatic
-                tablet rail and desktop workspace sheet — with instant ⌘K navigation and three
-                heading typefaces you can switch right now.
+                Warm Editorial Ledger meets Apple Glass — pick your preferred heading typeface and
+                device theme here or anytime inside your profile.
               </p>
               <div className={styles.fontRow} role="group" aria-label="Try heading font">
                 {HEADING_FONTS.map((f) => (
@@ -573,21 +804,25 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* Closing CTA */}
+        {/* Closing Sign-In Gateway CTA */}
         <section className={styles.ctaBanner} data-reveal>
           <div>
-            <h2>Ready to enter the workspace?</h2>
+            <h2>Ready to sign in?</h2>
             <p>
-              Sign in with your Legend Labs account to manage projects, monitor environments, and
-              open SPSEMS Console with one click.
+              Continue to Legend Labs sign-in to manage projects, review analytics, and launch each
+              product&apos;s console directly from its project page.
             </p>
           </div>
           <div className={styles.ctaBannerActions}>
             <Link href="/sign-in" className={styles.heroPrimary}>
-              Sign in to Legend Labs
+              Continue to sign in
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M5 12h14" />
+                <path d="m13 6 6 6-6 6" />
+              </svg>
             </Link>
             <Link href="/overview" className={styles.heroSecondary}>
-              Go to Overview
+              Already signed in? Open workspace
             </Link>
           </div>
         </section>

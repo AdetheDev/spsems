@@ -38,5 +38,5 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   // Pages only: not the API proxy, build output or the public/ folders.
-  matcher: ["/((?!api|_next/static|_next/image|favicon.ico|icons|brand|track.js).*)"],
+  matcher: ["/((?!api|_next/static|_next/image|favicon.ico|icons|brand|landing|track.js).*)"],
 };

@@ -9,19 +9,22 @@
   background: var(--color-rail);
 }
 
-/* Desktop Sidebar (1024px+) & Tablet Icon Rail (768–1023px) */
+/* Desktop Sidebar (1024px+) & Tablet Icon Rail (768–1023px): Fixed without scroll */
 .sidebar {
-  position: sticky;
+  position: fixed;
   top: 0;
+  left: 0;
+  bottom: 0;
   z-index: 30;
   display: flex;
   flex-direction: column;
-  gap: 13px;
+  gap: 10px;
   width: 248px;
   flex: none;
-  height: 100vh;
-  padding: 14px 12px;
+  height: 100dvh;
+  padding: 12px 12px;
   background: var(--color-rail);
+  overflow: visible;
   user-select: none;
 }
 
@@ -150,18 +153,18 @@ button.brandRow:active {
   color: var(--color-text-muted);
 }
 
-/* Role-Filtered Sidebar Groups */
+/* Role-Filtered Sidebar Groups (no internal scrollbar) */
 .navScroll {
   flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 15px;
-  overflow-y: auto;
-  padding-right: 2px;
+  gap: 11px;
+  overflow: hidden;
 }
 
 .groupLabel {
-  padding: 0 10px 5px;
+  padding: 0 10px 4px;
   font-size: 10.5px;
   font-weight: 600;
   letter-spacing: 0.065em;
@@ -183,7 +186,7 @@ button.brandRow:active {
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 36px;
+  height: 33px;
   padding: 0 10px;
   border-radius: var(--radius);
   color: var(--color-text-secondary);
@@ -334,6 +337,7 @@ button.brandRow:active {
 .workspaceWrap {
   flex: 1;
   min-width: 0;
+  margin-left: 248px;
   padding: 10px 10px 10px 0;
   display: flex;
   flex-direction: column;
@@ -558,8 +562,12 @@ button.brandRow:active {
 @media (max-width: 1023px) and (min-width: 768px) {
   .sidebar {
     width: 68px;
-    padding: 14px 10px;
+    padding: 12px 10px;
     align-items: center;
+  }
+
+  .workspaceWrap {
+    margin-left: 68px;
   }
 
   .brandText,
@@ -618,6 +626,7 @@ button.brandRow:active {
   }
 
   .workspaceWrap {
+    margin-left: 0;
     padding: 0;
   }
 
