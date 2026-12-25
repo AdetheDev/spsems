@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { ConsoleNav } from "@/components/console/ConsoleNav";
 import { getAccessRequests, getMe, getTasks } from "@/lib/data";
-import { TEAMS_LATER_COOKIE } from "@/lib/nav";
+import { NAV_COOKIE, TEAMS_LATER_COOKIE } from "@/lib/nav";
 import styles from "./layout.module.css";
 
 export default function ConsoleLayout({ children }: LayoutProps<"/">) {
@@ -27,6 +27,7 @@ async function Shell({ children }: { children: React.ReactNode }) {
       user={user}
       pendingRequests={requests?.waiting.length ?? 0}
       pendingTasks={tasks?.waiting ?? 0}
+      initialCollapsed={jar.get(NAV_COOKIE)?.value === "1"}
     >
       <main className={styles.main}>{children}</main>
     </ConsoleNav>

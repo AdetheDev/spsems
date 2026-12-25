@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type ComponentType, type MouseEvent, type ReactNode } from "react";
 import { api, redirectForAuthError } from "@/lib/api/client";
+import { labsHref } from "@/lib/labs-url";
 import { currentTheme, HEADING_FONTS, PALETTES, setHeadingFont, setPalette, setTheme } from "@/lib/theme";
 import type { CurrentUser } from "@/lib/types";
 import {
@@ -131,8 +132,7 @@ export function ConsoleNav({ user, openSupport, pendingTasks, pendingRequests, c
   async function signOut(event: MouseEvent<HTMLAnchorElement>) {
     event.preventDefault();
     await api("/auth/sign-out", { method: "POST" }).catch(() => {});
-    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-    window.location.assign("/sign-in");
+    window.location.assign(labsHref("/"));
   }
 
   const cmdEntries = useMemo(() => {
@@ -272,9 +272,9 @@ export function ConsoleNav({ user, openSupport, pendingTasks, pendingRequests, c
                 <span className={styles.role}>{user.username ? user.role : "Set a username"}</span>
               </span>
             </Link>
-            <Link href="/sign-in" className={styles.signOutIcon} onClick={signOut} title="Sign out" aria-label="Sign out">
+            <a href={labsHref("/")} className={styles.signOutIcon} onClick={signOut} title="Sign out" aria-label="Sign out">
               <SignOutIcon />
-            </Link>
+            </a>
           </div>
         </div>
       </aside>

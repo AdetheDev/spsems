@@ -557,6 +557,59 @@ button.brandRow:active {
 }
 
 /* ==========================================================================
+   COLLAPSED DESKTOP RAIL (toggled via Legend Labs logo)
+   ========================================================================== */
+@media (min-width: 1024px) {
+  .collapsed .sidebar {
+    width: 68px;
+    padding: 12px 10px;
+    align-items: center;
+  }
+
+  .collapsed .workspaceWrap {
+    margin-left: 68px;
+  }
+
+  .collapsed .brandText,
+  .collapsed .swapIcon,
+  .collapsed .cmdText,
+  .collapsed .kbd,
+  .collapsed .groupLabel,
+  .collapsed .label,
+  .collapsed .whoText {
+    display: none;
+  }
+
+  .collapsed .brandRow,
+  .collapsed .cmdTrigger,
+  .collapsed .item {
+    justify-content: center;
+    padding: 0;
+    width: 42px;
+    height: 36px;
+  }
+
+  .collapsed .count {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    font-size: 9.5px;
+  }
+
+  .collapsed .userRow {
+    flex-direction: column;
+  }
+
+  .collapsed .who {
+    justify-content: center;
+    padding: 4px;
+  }
+}
+
+/* ==========================================================================
    TABLET ICON RAIL (768px – 1023px)
    ========================================================================== */
 @media (max-width: 1023px) and (min-width: 768px) {

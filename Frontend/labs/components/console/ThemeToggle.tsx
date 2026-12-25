@@ -100,7 +100,7 @@ function PickerControls() {
 }
 
 /** Compact popover trigger in the sidebar footer (6 themes, light/dark, 3 heading fonts). */
-export function ThemePicker() {
+export function ThemePicker({ collapsed = false }: { collapsed?: boolean }) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
 
@@ -121,7 +121,7 @@ export function ThemePicker() {
   }, [open]);
 
   return (
-    <div ref={wrapRef} className={styles.pickerWrap}>
+    <div ref={wrapRef} className={`${styles.pickerWrap} ${collapsed ? styles.pickerCollapsed : ""}`}>
       <button
         type="button"
         className={styles.trigger}

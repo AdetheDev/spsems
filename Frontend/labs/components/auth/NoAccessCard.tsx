@@ -39,12 +39,11 @@ export function NoAccessCard({ email }: { email?: string }) {
     }
   }
 
-  async function signOut(event: MouseEvent<HTMLAnchorElement>) {
+  async function signOutTo(event: MouseEvent<HTMLAnchorElement>, destination: "/" | "/sign-in") {
     event.preventDefault();
     await api("/auth/sign-out", { method: "POST" }).catch(() => {});
     // Full page load on purpose: drops anything cached for the old session.
-    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-    window.location.assign("/sign-in");
+    window.location.assign(destination);
   }
 
   if (approved) {
@@ -55,7 +54,7 @@ export function NoAccessCard({ email }: { email?: string }) {
           too.
         </p>
         <div className={statusStyles.actions}>
-          <Link href="/sign-in" className={`${styles.submit} ${own.primary}`} onClick={signOut}>
+          <Link href="/sign-in" className={`${styles.submit} ${own.primary}`} onClick={(e) => void signOutTo(e, "/sign-in")}>
             Sign in now
           </Link>
         </div>
@@ -100,7 +99,7 @@ export function NoAccessCard({ email }: { email?: string }) {
           <button type="submit" className={`${styles.submit} ${own.primary}`} disabled={sending || waiting}>
             {waiting ? "Request sent" : sending ? "Sending…" : "Request access"}
           </button>
-          <Link href="/sign-in" className={own.secondary} onClick={signOut}>
+          <Link href="/" className={own.secondary} onClick={(e) => void signOutTo(e, "/")}>
             Sign out
           </Link>
         </div>

@@ -7,6 +7,7 @@ import { PasswordField } from "@/components/auth/PasswordField";
 import ui from "@/components/ui/ui.module.css";
 import { useAction } from "@/components/ui/useAction";
 import { api } from "@/lib/api/client";
+import { labsHref } from "@/lib/labs-url";
 
 type Props = { email: string; enrolled: boolean; recoveryCodesLeft: number };
 
@@ -221,8 +222,7 @@ function SessionsCard() {
             onClick={async () => {
               if (!window.confirm("Sign out of every device, including this one?")) return;
               const done = await run(() => api("/auth/sign-out-everywhere", { method: "POST" }).then(() => true), { refresh: false });
-              // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-              if (done) window.location.assign("/sign-in");
+              if (done) window.location.assign(labsHref("/"));
             }}
           >
             {busy ? "Signing out…" : "Sign out everywhere"}

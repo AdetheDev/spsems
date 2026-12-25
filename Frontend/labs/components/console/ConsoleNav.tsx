@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type ComponentType, type MouseEvent, type ReactNode } from "react";
 import { api } from "@/lib/api/client";
+import { NAV_COOKIE } from "@/lib/nav";
 import { HEADING_FONTS, PALETTES, setHeadingFont, setPalette, setTheme, currentTheme } from "@/lib/theme";
 import type { CurrentUser } from "@/lib/types";
 import { Avatar } from "./Avatar";
@@ -31,6 +32,7 @@ type Props = {
   user: CurrentUser | null;
   pendingRequests: number;
   pendingTasks: number;
+  initialCollapsed?: boolean;
   children: ReactNode;
 };
 
@@ -38,14 +40,23 @@ type Props = {
  * Responsive shell for Legend Labs:
  * - <768px: frosted topbar + floating liquid-glass bottom tabs with role quick-action "+" sheet
  * - 768–1023px: automatic 68px icon rail
- * - 1024px+: full 248px role-filtered grouped sidebar framing an inset workspace sheet
+ * - 1024px+: fixed 248px role-filtered grouped sidebar (collapsible to 68px rail via the Legend Labs logo)
  */
-export function ConsoleNav({ user, pendingRequests, pendingTasks, children }: Props) {
+export function ConsoleNav({ user, pendingRequests, pendingTasks, initialCollapsed = false, children }: Props) {
   const pathname = usePathname();
   const router = useRouter();
+  const [collapsed, setCollapsed] = useState(initialCollapsed);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [cmdQuery, setCmdQuery] = useState("");
   const [sheetOpen, setSheetOpen] = useState(false);
+
+  function toggleCollapsed() {
+    setCollapsed((prev) => {
+      const next = !prev;
+      document.cookie = `${NAV_COOKIE}=${next ? "1" : "0"}; path=/; max-age=31536000; SameSite=Lax`;
+      return next;
+    });
+  }
 
   const isAdmin = user?.role === "Owner" || user?.role === "Admin";
 
@@ -118,7 +129,7 @@ export function ConsoleNav({ user, pendingRequests, pendingTasks, children }: Pr
     event.preventDefault();
     await api("/auth/sign-out", { method: "POST" }).catch(() => {});
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-    window.location.assign("/sign-in");
+    window.location.assign("/");
   }
 
   const cmdEntries = useMemo(() => {
@@ -165,9 +176,15 @@ export function ConsoleNav({ user, pendingRequests, pendingTasks, children }: Pr
   ];
 
   return (
-    <div className={styles.shell}>
+    <div className={`${styles.shell} ${collapsed ? styles.collapsed : ""}`}>
       <aside className={styles.sidebar} aria-label="Primary navigation">
-        <Link href="/overview" className={styles.brandRow} title="Legend Labs">
+        <button
+          type="button"
+          className={styles.brandRow}
+          onClick={toggleCollapsed}
+          aria-expanded={!collapsed}
+          title={collapsed ? "Expand side panel" : "Collapse side panel"}
+        >
           <span className={styles.squircle}>
             <LabsMark size={13} />
           </span>
@@ -175,7 +192,7 @@ export function ConsoleNav({ user, pendingRequests, pendingTasks, children }: Pr
             <span className={styles.brandName}>Legend Labs</span>
             <span className={styles.brandSub}>Team console</span>
           </span>
-        </Link>
+        </button>
 
         <button
           type="button"
@@ -223,7 +240,7 @@ export function ConsoleNav({ user, pendingRequests, pendingTasks, children }: Pr
         </nav>
 
         <div className={styles.footer}>
-          <ThemePicker />
+          <ThemePicker collapsed={collapsed} />
           <div className={styles.userRow}>
             <Link
               href="/profile"
@@ -237,7 +254,7 @@ export function ConsoleNav({ user, pendingRequests, pendingTasks, children }: Pr
                 <span className={styles.role}>{user && !user.username ? "Set a username" : (user?.role ?? "")}</span>
               </span>
             </Link>
-            <Link href="/sign-in" className={styles.signOutIcon} onClick={signOut} title="Sign out" aria-label="Sign out">
+            <Link href="/" className={styles.signOutIcon} onClick={signOut} title="Sign out" aria-label="Sign out">
               <SignOutIcon />
             </Link>
           </div>
