@@ -98,6 +98,20 @@ export const SearchIcon = () => (
   </svg>
 );
 
+export const ChatIcon = () => (
+  <svg {...base}>
+    <path d="M21 12a8.5 8.5 0 0 1-12.4 7.5L3 21l1.5-5.6A8.5 8.5 0 1 1 21 12Z" />
+  </svg>
+);
+
+export const SupportIcon = () => (
+  <svg {...base}>
+    <circle cx="12" cy="12" r="9" />
+    <circle cx="12" cy="12" r="4" />
+    <path d="m4.9 4.9 4.2 4.2M14.9 14.9l4.2 4.2M19.1 4.9l-4.2 4.2M9.1 14.9l-4.2 4.2" />
+  </svg>
+);
+
 export const PaletteIcon = () => (
   <svg {...base} width={18} height={18}>
     <circle cx="12" cy="12" r="9" />

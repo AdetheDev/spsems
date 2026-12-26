@@ -60,6 +60,7 @@ export function ConsoleNav({ user, openSupport, pendingTasks, pendingRequests, c
         items: [
           { href: "/overview", label: "Overview", Icon: GridIcon },
           { href: "/support", label: "Support", Icon: ChatIcon, badge: openSupport },
+          { href: "/messages", label: "Messages", Icon: ChatIcon },
           { href: "/tasks", label: "Tasks", Icon: TaskIcon, badge: pendingTasks },
         ],
       },
@@ -98,10 +99,10 @@ export function ConsoleNav({ user, openSupport, pendingTasks, pendingRequests, c
         { href: "/setup-codes", label: "Issue setup code", hint: "14-day single-use university code" },
         { href: "/institutions/new", label: "Add institution", hint: "Onboard a new university" },
         { href: "/team/invite", label: "Invite teammate", hint: "Add a Team lead or Support member" },
-        { href: "/tasks", label: "Add task", hint: "Assign or approve team tasks" },
+        { href: "/tasks?new=1", label: "Add task", hint: "Assign or approve team tasks" },
       ];
     }
-    return [{ href: "/tasks", label: "Add task", hint: "Propose a task for your lead to approve" }];
+    return [{ href: "/tasks?new=1", label: "Add task", hint: "Propose a task for your lead to approve" }];
   }, [isLead]);
 
   useEffect(() => {

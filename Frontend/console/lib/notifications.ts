@@ -7,7 +7,7 @@
  */
 
 export type NotificationSeverity = "info" | "success" | "warning" | "error";
-export type NotificationKind = "alert" | "deploy" | "support" | "task" | "access" | "system";
+export type NotificationKind = "alert" | "deploy" | "support" | "task" | "access" | "message" | "system";
 
 export type LocalNotification = {
   id: string;
@@ -195,6 +195,22 @@ export function subscribeNotificationState(consoleId: string, onChange: () => vo
   };
 }
 
+let swRegistrationPromise: Promise<ServiceWorkerRegistration | null> | null = null;
+
+/** Registers `/sw.js` once so mobile phones (Android Chrome & iOS PWAs) can display native OS notifications. */
+export function ensureNotificationServiceWorker(): Promise<ServiceWorkerRegistration | null> {
+  if (typeof window === "undefined" || !("serviceWorker" in navigator)) {
+    return Promise.resolve(null);
+  }
+  if (!swRegistrationPromise) {
+    swRegistrationPromise = navigator.serviceWorker
+      .register("/sw.js")
+      .then(() => navigator.serviceWorker.ready)
+      .catch(() => null);
+  }
+  return swRegistrationPromise;
+}
+
 export function fireOsNotification(
   consoleId: string,
   consoleName: string,
@@ -202,12 +218,42 @@ export function fireOsNotification(
   options: { iconPath?: string; onNavigate?: (href: string) => void } = {},
 ): boolean {
   if (getBrowserPermission() !== "granted") return false;
-  try {
-    const n = new window.Notification(item.title, {
-      body: item.body || consoleName,
-      tag: `${consoleId}:${item.id}`,
-      icon: options.iconPath ?? "/icon.svg",
+  const tag = `${consoleId}:${item.id}`;
+  const icon = options.iconPath ?? "/icon.svg";
+  const body = item.body || consoleName;
+
+  // Prefer ServiceWorkerRegistration.showNotification() so Android Chrome & mobile PWAs
+  // receive native phone notifications (direct `new Notification()` throws on Android).
+  if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+    void ensureNotificationServiceWorker().then((reg) => {
+      if (reg && "showNotification" in reg) {
+        return reg
+          .showNotification(item.title, {
+            body,
+            tag,
+            icon,
+            badge: icon,
+            data: { href: item.href || "/overview" },
+          })
+          .catch(() => {});
+      }
+      try {
+        const n = new window.Notification(item.title, { body, tag, icon });
+        n.onclick = () => {
+          window.focus();
+          n.close();
+          if (item.href && options.onNavigate) options.onNavigate(item.href);
+        };
+      } catch {
+        // Unsupported direct Notification constructor on mobile browser.
+      }
+      return undefined;
     });
+    return true;
+  }
+
+  try {
+    const n = new window.Notification(item.title, { body, tag, icon });
     n.onclick = () => {
       window.focus();
       n.close();

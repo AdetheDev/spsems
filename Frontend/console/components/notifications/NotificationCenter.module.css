@@ -524,6 +524,129 @@
   color: var(--color-text-muted);
 }
 
+/* ---- Owner / Team Lead Send Broadcast Modal ---- */
+.sendBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 82;
+  background: rgba(15, 14, 12, 0.38);
+  backdrop-filter: blur(5px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.sendModal {
+  width: min(470px, 100%);
+  max-height: 88dvh;
+  display: flex;
+  flex-direction: column;
+  border-radius: 18px;
+  border: 1px solid var(--color-glass-edge);
+  background: var(--color-glass-sheet);
+  backdrop-filter: blur(28px) saturate(190%);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  box-shadow: var(--shadow-pop);
+  overflow: hidden;
+}
+
+.sendHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 15px 18px 12px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.sendHead h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  color: var(--color-text);
+}
+
+.sendBody {
+  padding: 16px 18px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.sendField {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.sendField input,
+.sendField select,
+.sendField textarea {
+  width: 100%;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--color-border-input);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 500;
+}
+
+.sendField textarea {
+  min-height: 82px;
+  resize: vertical;
+}
+
+.recipientChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.recipChip,
+.recipChipOn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border-input);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.recipChip {
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+}
+
+.recipChipOn {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.sendError {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--color-danger);
+}
+
+.sendFoot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--color-border);
+}
+
 /* ---- Mobile (<768px) ---- */
 @media (max-width: 767px) {
   .backdrop {

@@ -398,7 +398,8 @@ export async function getTeamChoices() {
   return serverGet<TeamChoices>("/teams/choices");
 }
 
-/** The team task sheet. */
-export async function getTasks() {
-  return serverGet<import("@/components/tasks/TaskSheet").TaskSheetData>("/tasks");
+/** The team task sheet (optionally filtered to one project). */
+export async function getTasks(project?: string) {
+  const qs = project ? `?project=${encodeURIComponent(project)}` : "";
+  return serverGet<import("@/components/tasks/TaskSheet").TaskSheetData>(`/tasks${qs}`);
 }

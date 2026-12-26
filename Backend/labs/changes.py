@@ -130,7 +130,7 @@ class PersonBody(BaseModel):
 
 @methods("POST")
 def add_person(request: HttpRequest, project_id: str) -> HttpResponse:
-    me = require_member(request, "owner", "admin")
+    me = require_member(request, "owner")
     body = read_json(request, PersonBody)
     project = _project(project_id)
     person = LabsMember.objects.filter(user_id=parse_uuid(body.userId)).first()
@@ -145,7 +145,7 @@ def add_person(request: HttpRequest, project_id: str) -> HttpResponse:
 
 @methods("POST")
 def remove_person(request: HttpRequest, project_id: str, user_id: str) -> HttpResponse:
-    me = require_member(request, "owner", "admin")
+    me = require_member(request, "owner")
     project = _project(project_id)
     row = (
         ProjectMember.objects.select_related("member")

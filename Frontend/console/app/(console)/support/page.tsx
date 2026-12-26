@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { MessagingWorkspace } from "@/components/messaging/MessagingWorkspace";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { SUPPORT_PILL } from "@/components/ui/status";
 import ui from "@/components/ui/ui.module.css";
@@ -16,6 +17,19 @@ export default function SupportPage() {
       <section className={`${ui.card} ${ui.tableWrap}`} aria-label="Support requests">
         <Suspense fallback={null}>
           <Requests />
+        </Suspense>
+      </section>
+      <section aria-label="Support messaging pipeline" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <div>
+          <h2 className={ui.cardTitle} style={{ margin: 0 }}>
+            Live support messaging pipeline
+          </h2>
+          <p className={ui.muted} style={{ margin: "3px 0 0", fontSize: 13 }}>
+            Messages sent here notify all related team members on their phone and desktop.
+          </p>
+        </div>
+        <Suspense fallback={null}>
+          <MessagingWorkspace mode="support" />
         </Suspense>
       </section>
     </div>

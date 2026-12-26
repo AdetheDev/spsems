@@ -176,7 +176,7 @@ export function StageSelect({ projectId, stage }: { projectId: string; stage: St
   );
 }
 
-/** Owners and admins: put a teammate on this project. */
+/** Owner only: put a teammate on this project. */
 export function AddPerson({ projectId, candidates }: { projectId: string; candidates: { id: string; name: string }[] }) {
   const { run, busy, error } = useAction();
   const [userId, setUserId] = useState("");
@@ -187,7 +187,7 @@ export function AddPerson({ projectId, candidates }: { projectId: string; candid
         Add someone to this project
       </label>
       <select id="add-person" className={`${f.select} ${f.smallSelect}`} value={userId} onChange={(e) => setUserId(e.target.value)}>
-        <option value="">Add person…</option>
+        <option value="">Add teammate…</option>
         {candidates.map((c) => (
           <option key={c.id} value={c.id}>
             {c.name}
@@ -209,18 +209,43 @@ export function AddPerson({ projectId, candidates }: { projectId: string; candid
   );
 }
 
+/** Owner only: remove a teammate from this project with inline confirmation. */
 export function RemovePerson({ projectId, userId, name }: { projectId: string; userId: string; name: string }) {
   const { run, busy, error } = useAction();
+  const [confirming, setConfirming] = useState(false);
+
+  if (confirming) {
+    return (
+      <span className={f.row}>
+        <button
+          type="button"
+          className={f.danger}
+          disabled={busy}
+          onClick={async () => {
+            if (await run(() => api(`/projects/${encodeURIComponent(projectId)}/people/${userId}/remove`, { method: "POST" }))) {
+              setConfirming(false);
+            }
+          }}
+        >
+          {busy ? "Removing…" : "Confirm"}
+        </button>
+        <button type="button" className={f.small} disabled={busy} onClick={() => setConfirming(false)}>
+          Cancel
+        </button>
+        {error ? <span className={f.error}>{error}</span> : null}
+      </span>
+    );
+  }
+
   return (
     <>
       <button
         type="button"
-        className={f.danger}
+        className={f.small}
+        style={{ color: "var(--color-danger)" }}
         disabled={busy}
-        onClick={() => {
-          if (window.confirm(`Take ${name} off this project?`))
-            void run(() => api(`/projects/${encodeURIComponent(projectId)}/people/${userId}/remove`, { method: "POST" }));
-        }}
+        aria-label={`Remove ${name} from project`}
+        onClick={() => setConfirming(true)}
       >
         Remove
       </button>

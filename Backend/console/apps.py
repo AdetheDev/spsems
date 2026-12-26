@@ -6,13 +6,35 @@ from django.apps import AppConfig
 def _console_notifications(me, now: datetime) -> list[dict]:
     from core.notifications import RECENT_WINDOW_DAYS, make_item
 
-    from .models import ConsoleAccessRequest, SetupCode, SupportRequest
+    from .models import ConsoleAccessRequest, SetupCode, SupportMessage, SupportRequest
 
     items: list[dict] = []
     is_lead = me.role == "team_lead"
     cutoff = now - timedelta(days=RECENT_WINDOW_DAYS)
 
-    # 1. Active support requests from university project offices.
+    # 1. Message-level support notifications: every reply in a university support thread notifies
+    # all related parties (leads, assigned teammate, and thread participants) except the sender.
+    recent_replies = (
+        SupportMessage.objects.select_related("request", "request__institution")
+        .filter(sent_at__gte=cutoff)
+        .exclude(author_id=me.user_id)
+        .order_by("-sent_at")[:10]
+    )
+    for msg in recent_replies:
+        req = msg.request
+        items.append(
+            make_item(
+                id=f"support-msg:{msg.id}",
+                kind="support",
+                severity="warning" if req.status != SupportRequest.Status.SOLVED else "info",
+                title=f"Support · {req.subject}",
+                body=f"{msg.author_name} ({req.institution.short_name}): {msg.body}"[:180],
+                href=f"/support/{req.id}",
+                at=msg.sent_at,
+            )
+        )
+
+    # 2. Active support requests from university project offices.
     tickets = (
         SupportRequest.objects.select_related("institution", "assigned_to")
         .exclude(status=SupportRequest.Status.SOLVED)

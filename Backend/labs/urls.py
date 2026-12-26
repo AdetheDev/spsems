@@ -2,9 +2,11 @@ from django.urls import include, path
 
 from core.urls import auth_urls, profile_urls
 
-from . import analytics, changes, hosting, jobs, teams, uptime, views
+from . import analytics, changes, hosting, jobs, onboarding, teams, uptime, views
 
 urlpatterns = [
+    path("auth/register/options", onboarding.register_options),
+    path("auth/register", onboarding.register),
     path("auth/", include(auth_urls("labs"))),
     *profile_urls("labs"),
     path("me", views.me),

@@ -87,6 +87,13 @@ export function SignInForm() {
         {loading ? "Signing in…" : "Continue"}
       </button>
 
+      <p style={{ textAlign: "center", fontSize: 13, color: "var(--color-text-muted)", margin: 0 }}>
+        Not onboarded yet?{" "}
+        <Link href="/create-account" className={styles.link}>
+          Create your account
+        </Link>
+      </p>
+
       <Notice>For the Legend Labs team only. Every sign-in and change is logged.</Notice>
     </form>
   );

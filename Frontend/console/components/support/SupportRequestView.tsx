@@ -91,6 +91,12 @@ export function SupportRequestView({ request, institution, me }: Props) {
         </div>
 
         <div className={styles.actions}>
+          <Link
+            href={`/tasks?new=1&refKind=support&refId=${encodeURIComponent(request.id)}&refLabel=${encodeURIComponent(`${institution.shortName} · ${request.subject}`)}&title=${encodeURIComponent(`Follow up: ${request.subject}`)}`}
+            className={`${styles.button} ${styles.secondary}`}
+          >
+            Create task
+          </Link>
           <button
             type="button"
             className={`${styles.button} ${styles.secondary}`}

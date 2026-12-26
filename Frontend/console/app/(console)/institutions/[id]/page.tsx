@@ -31,6 +31,14 @@ function Institution({ me, data }: { me: Awaited<ReturnType<typeof getMe>>; data
         title={institution.name}
         subtitle={`${institution.shortName} · Added ${institution.added}`}
         back={{ href: "/institutions", label: "Institutions" }}
+        actions={
+          <Link
+            href={`/tasks?new=1&refKind=institution&refId=${encodeURIComponent(institution.id)}&refLabel=${encodeURIComponent(institution.name)}`}
+            className={ui.secondary}
+          >
+            + Add task
+          </Link>
+        }
       />
 
       <div className={ui.columns}>

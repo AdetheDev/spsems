@@ -11,6 +11,7 @@ import { Avatar } from "./Avatar";
 import { LabsMark } from "./LabsMark";
 import { NotificationCenter } from "../notifications/NotificationCenter";
 import {
+  ChatIcon,
   DocIcon,
   FolderIcon,
   GridIcon,
@@ -20,6 +21,7 @@ import {
   ServerIcon,
   SignOutIcon,
   SlidersIcon,
+  SupportIcon,
   TaskIcon,
   TeamIcon,
 } from "./NavIcons";
@@ -69,6 +71,8 @@ export function ConsoleNav({ user, pendingRequests, pendingTasks, initialCollaps
           { href: "/overview", label: "Overview", Icon: GridIcon },
           { href: "/projects", label: "Projects", Icon: FolderIcon },
           { href: "/tasks", label: "Tasks", Icon: TaskIcon, badge: pendingTasks },
+          { href: "/messages", label: "Messages", Icon: ChatIcon },
+          { href: "/support", label: "Support", Icon: SupportIcon },
         ],
       },
       {
@@ -107,10 +111,10 @@ export function ConsoleNav({ user, pendingRequests, pendingTasks, initialCollaps
       return [
         { href: "/projects/new", label: "New project", hint: "Create staging & production environments" },
         { href: "/team/invite", label: "Invite teammate", hint: "Send an email invite with a role" },
-        { href: "/tasks", label: "Add task", hint: "Assign or approve team tasks" },
+        { href: "/tasks?new=1", label: "Add task", hint: "Assign or approve team tasks" },
       ];
     }
-    return [{ href: "/tasks", label: "Add task", hint: "Propose a task for your lead to approve" }];
+    return [{ href: "/tasks?new=1", label: "Add task", hint: "Propose a task for your lead to approve" }];
   }, [isAdmin]);
 
   // Global ⌘K / Ctrl+K instant command palette

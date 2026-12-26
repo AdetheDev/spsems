@@ -70,6 +70,9 @@ class AuthGateway(Protocol):
         self, token_hash: str, link_type: Literal["recovery", "invite"], password: str
     ) -> tuple[ResetStatus, str | None]: ...
     def invite(self, email: str, name: str, redirect_to: str) -> str | None: ...
+    def create_user(
+        self, email: str, password: str, name: str
+    ) -> tuple[Literal["ok", "email_exists", "weak_password"], str | None]: ...
     def check_password(self, email: str, password: str) -> bool: ...
     def set_password(self, user_id: str, password: str) -> Literal["ok", "weak_password"]: ...
     def session_for(self, email: str) -> Tokens | None: ...
@@ -336,6 +339,31 @@ class SupabaseAuth:
         if code == "email_address_invalid":
             raise ApiError(400, "invalid_input", "That email address can't receive invites. Check it.")
         raise ApiError(502, "invite_failed", "The invite couldn't be sent. Try again shortly.")
+
+    def create_user(
+        self, email: str, password: str, name: str
+    ) -> tuple[Literal["ok", "email_exists", "weak_password"], str | None]:
+        """Creates a confirmed Supabase Auth user with password for team self-onboarding."""
+        status, data = self._call(
+            "POST",
+            "/admin/users",
+            admin=True,
+            body={
+                "email": email,
+                "password": password,
+                "email_confirm": True,
+                "user_metadata": {"full_name": name},
+            },
+        )
+        if status in (200, 201) and isinstance(data.get("id"), str):
+            return "ok", data["id"]
+        code = self._error_code(data)
+        msg = str(data.get("msg") or data.get("message") or "").lower()
+        if code == "weak_password" or "weak" in msg:
+            return "weak_password", None
+        if code in ("email_exists", "user_already_exists") or "already" in msg or status == 422:
+            return "email_exists", None
+        raise SupabaseError(f"create_user failed: {status} {code}")
 
     def session_for(self, email: str) -> Tokens | None:
         """

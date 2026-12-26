@@ -3,7 +3,7 @@
 from django.urls import path
 
 from . import auth_views as v
-from . import handoff, notifications, profile, tasks
+from . import handoff, messaging, notifications, profile, tasks
 
 
 def profile_urls(app: str) -> list:
@@ -13,7 +13,14 @@ def profile_urls(app: str) -> list:
         path("profile/avatar", profile.avatar, kw),
         path("profile/avatar/<str:user_id>", profile.avatar_image, kw),
         path("notifications", notifications.feed, kw),
+        path("notifications/send", notifications.send_broadcast, kw),
+        path("messages", messaging.list_channels, kw),
+        path("messages/channels", messaging.create_channel, kw),
+        path("messages/channels/<str:channel_id>", messaging.channel_detail, kw),
+        path("messages/channels/<str:channel_id>/send", messaging.send_message, kw),
+        path("messages/channels/<str:channel_id>/status", messaging.set_channel_status, kw),
         path("tasks", tasks.tasks, kw),
+        path("tasks/approve-all", tasks.approve_all, kw),
         path("tasks/download", tasks.download, kw),
         path("tasks/<str:task_id>", tasks.update, kw),
         path("tasks/<str:task_id>/remove", tasks.remove, kw),

@@ -1,12 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { api } from "@/lib/api/client";
 import {
   type BrowserNotificationPermission,
   type LocalNotification,
+  type NotificationSeverity,
   type StoredNotificationState,
+  ensureNotificationServiceWorker,
   fireOsNotification,
   formatRelativeTime,
   getBrowserPermission,
@@ -31,7 +33,18 @@ type Props = {
   iconPath?: string;
 };
 
-const POLL_MS = 30_000;
+type SendCapabilities = {
+  enabled: boolean;
+  canEveryone: boolean;
+  canMyTeam: boolean;
+  myTeamCount?: number;
+  recipients: { id: string; name: string; label: string }[];
+  teams: { id: string; name: string; memberIds: string[] }[];
+};
+
+type Audience = "everyone" | "my_team" | "team" | "members";
+
+const POLL_MS = 12_000;
 const TOAST_TTL_MS = 6_000;
 const MAX_TOASTS = 3;
 const PERM_EVENT = "console:notifications:permission";
@@ -103,8 +116,8 @@ function severityClass(severity: LocalNotification["severity"]): string {
 }
 
 /**
- * Drop-in local notification bell, liquid-glass inbox popover, OS notification dispatcher,
- * and in-app toast stack. Mount once inside any console's shell topbar.
+ * Drop-in local notification bell, liquid-glass inbox popover, OS/mobile notification dispatcher,
+ * Owner/Team-Lead broadcast modal, and in-app toast stack. Mount once inside any console's topbar.
  */
 export function NotificationCenter({ consoleId, consoleName, iconPath = "/icon.svg" }: Props) {
   const router = useRouter();
@@ -114,9 +127,21 @@ export function NotificationCenter({ consoleId, consoleName, iconPath = "/icon.s
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState<"all" | "unread">("all");
   const [items, setItems] = useState<LocalNotification[]>([]);
+  const [canSend, setCanSend] = useState<SendCapabilities | null>(null);
   const [loading, setLoading] = useState(false);
   const [toasts, setToasts] = useState<LocalNotification[]>([]);
   const toastTimers = useRef<Map<string, number>>(new Map());
+
+  // Broadcast / targeted notification composer (Owner & Team Lead)
+  const [sendOpen, setSendOpen] = useState(false);
+  const [audience, setAudience] = useState<Audience>("everyone");
+  const [selectedTeamId, setSelectedTeamId] = useState("");
+  const [selectedMembers, setSelectedMembers] = useState<string[]>([]);
+  const [sendSeverity, setSendSeverity] = useState<NotificationSeverity>("info");
+  const [sendTitle, setSendTitle] = useState("");
+  const [sendBody, setSendBody] = useState("");
+  const [sendBusy, setSendBusy] = useState(false);
+  const [sendError, setSendError] = useState<string | null>(null);
 
   const dismissToast = useCallback((id: string) => {
     const timer = toastTimers.current.get(id);
@@ -127,22 +152,19 @@ export function NotificationCenter({ consoleId, consoleName, iconPath = "/icon.s
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  const pushToast = useCallback(
-    (item: LocalNotification) => {
-      setToasts((prev) => {
-        const deduped = prev.filter((t) => t.id !== item.id);
-        return [item, ...deduped].slice(0, MAX_TOASTS);
-      });
-      const existing = toastTimers.current.get(item.id);
-      if (existing !== undefined) window.clearTimeout(existing);
-      const id = window.setTimeout(() => {
-        toastTimers.current.delete(item.id);
-        setToasts((prev) => prev.filter((t) => t.id !== item.id));
-      }, TOAST_TTL_MS);
-      toastTimers.current.set(item.id, id);
-    },
-    [],
-  );
+  const pushToast = useCallback((item: LocalNotification) => {
+    setToasts((prev) => {
+      const deduped = prev.filter((t) => t.id !== item.id);
+      return [item, ...deduped].slice(0, MAX_TOASTS);
+    });
+    const existing = toastTimers.current.get(item.id);
+    if (existing !== undefined) window.clearTimeout(existing);
+    const id = window.setTimeout(() => {
+      toastTimers.current.delete(item.id);
+      setToasts((prev) => prev.filter((t) => t.id !== item.id));
+    }, TOAST_TTL_MS);
+    toastTimers.current.set(item.id, id);
+  }, []);
 
   const navigate = useCallback(
     (href: string) => {
@@ -155,9 +177,10 @@ export function NotificationCenter({ consoleId, consoleName, iconPath = "/icon.s
 
   const poll = useCallback(async () => {
     try {
-      const res = await api<{ notifications: LocalNotification[] }>("/notifications");
+      const res = await api<{ notifications: LocalNotification[]; canSend?: SendCapabilities }>("/notifications");
       const list = Array.isArray(res?.notifications) ? res.notifications : [];
       setItems(list);
+      if (res?.canSend) setCanSend(res.canSend);
       const { newlyArrived, state } = reconcileNotificationFeed(consoleId, list);
       if (newlyArrived.length > 0) {
         const latest = newlyArrived.slice(0, 3);
@@ -177,13 +200,14 @@ export function NotificationCenter({ consoleId, consoleName, iconPath = "/icon.s
     }
   }, [consoleId, consoleName, iconPath, navigate, pushToast]);
 
-  // Initial fetch, gentle 30s polling while visible, and instant refresh on tab focus.
+  // Initial fetch, SW registration for mobile phone notifications, gentle polling while visible, and focus refresh.
   useEffect(() => {
+    void ensureNotificationServiceWorker();
     let active = true;
     const run = () => {
       if (active) void poll();
     };
-    run();
+    const kick = window.setTimeout(run, 0);
     const interval = window.setInterval(() => {
       if (document.visibilityState === "visible") run();
     }, POLL_MS);
@@ -193,6 +217,7 @@ export function NotificationCenter({ consoleId, consoleName, iconPath = "/icon.s
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
       active = false;
+      window.clearTimeout(kick);
       window.clearInterval(interval);
       document.removeEventListener("visibilitychange", onVisibility);
     };
@@ -214,15 +239,18 @@ export function NotificationCenter({ consoleId, consoleName, iconPath = "/icon.s
     };
   }, []);
 
-  // Close popover on Escape.
+  // Close popover or composer on Escape.
   useEffect(() => {
-    if (!open) return;
+    if (!open && !sendOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") {
+        setOpen(false);
+        setSendOpen(false);
+      }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open]);
+  }, [open, sendOpen]);
 
   const readSet = useMemo(() => new Set(stored.readIds), [stored.readIds]);
   const unreadCount = useMemo(
@@ -246,6 +274,63 @@ export function NotificationCenter({ consoleId, consoleName, iconPath = "/icon.s
     markNotificationRead(consoleId, item.id);
     setOpen(false);
     navigate(item.href);
+  }
+
+  function openSendModal() {
+    if (!canSend?.enabled) return;
+    setOpen(false);
+    setAudience(canSend.canEveryone ? "everyone" : canSend.canMyTeam ? "my_team" : "members");
+    setSelectedTeamId(canSend.teams[0]?.id ?? "");
+    setSelectedMembers([]);
+    setSendSeverity("info");
+    setSendTitle("");
+    setSendBody("");
+    setSendError(null);
+    setSendOpen(true);
+  }
+
+  function toggleRecipient(id: string) {
+    setSelectedMembers((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  }
+
+  async function submitBroadcast(e: FormEvent) {
+    e.preventDefault();
+    if (!sendTitle.trim() || !sendBody.trim()) {
+      setSendError("Enter both a title and a message.");
+      return;
+    }
+    if (audience === "members" && selectedMembers.length === 0) {
+      setSendError("Select at least one team member.");
+      return;
+    }
+    setSendBusy(true);
+    setSendError(null);
+    try {
+      const res = await api<{ recipientCount: number; audienceLabel: string }>("/notifications/send", {
+        body: {
+          audience,
+          title: sendTitle.trim(),
+          body: sendBody.trim(),
+          severity: sendSeverity,
+          teamId: audience === "team" ? selectedTeamId : null,
+          recipientIds: audience === "members" ? selectedMembers : [],
+        },
+      });
+      setSendOpen(false);
+      pushToast({
+        id: `sent:${Date.now()}`,
+        kind: "system",
+        severity: "success",
+        title: `Notification sent to ${res.audienceLabel}`,
+        body: `Delivered to ${res.recipientCount} onboarded member${res.recipientCount === 1 ? "" : "s"}.`,
+        href: "/overview",
+        at: new Date().toISOString(),
+      });
+    } catch (err) {
+      setSendError(err instanceof Error ? err.message : "Couldn't send notification.");
+    } finally {
+      setSendBusy(false);
+    }
   }
 
   return (
@@ -286,6 +371,11 @@ export function NotificationCenter({ consoleId, consoleName, iconPath = "/icon.s
                 {unreadCount > 0 ? <span className={styles.popUnreadPill}>{unreadCount} new</span> : null}
               </div>
               <div className={styles.popHeadActions}>
+                {canSend?.enabled ? (
+                  <button type="button" className={styles.primaryMiniBtn} onClick={openSendModal}>
+                    + Send
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   className={styles.ghostBtn}
@@ -307,7 +397,7 @@ export function NotificationCenter({ consoleId, consoleName, iconPath = "/icon.s
 
             <div className={styles.permBar}>
               <div className={styles.permText}>
-                <span className={styles.permTitle}>Local desktop alerts</span>
+                <span className={styles.permTitle}>Phone &amp; desktop alerts</span>
                 <span className={styles.permHint}>
                   {permission === "unsupported"
                     ? "In-app banners only in this browser"
@@ -386,7 +476,7 @@ export function NotificationCenter({ consoleId, consoleName, iconPath = "/icon.s
                   <p className={styles.emptyHint}>
                     {filter === "unread"
                       ? "Every alert and activity item in this console has been read."
-                      : `New tasks, alerts, and operational events in ${consoleName} will appear here automatically.`}
+                      : `New tasks, messages, alerts, and announcements in ${consoleName} will appear here automatically.`}
                   </p>
                 </div>
               ) : (
@@ -412,6 +502,124 @@ export function NotificationCenter({ consoleId, consoleName, iconPath = "/icon.s
             </div>
           </section>
         </>
+      ) : null}
+
+      {sendOpen && canSend?.enabled ? (
+        <div
+          className={styles.sendBackdrop}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Send notification"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSendOpen(false);
+          }}
+        >
+          <form className={styles.sendModal} onSubmit={submitBroadcast}>
+            <div className={styles.sendHead}>
+              <h3>Send notification</h3>
+              <button type="button" className={styles.ghostBtn} onClick={() => setSendOpen(false)} aria-label="Close">
+                ✕
+              </button>
+            </div>
+            <div className={styles.sendBody}>
+              <label className={styles.sendField}>
+                <span>Audience</span>
+                <select value={audience} onChange={(e) => setAudience(e.target.value as Audience)}>
+                  {canSend.canEveryone ? <option value="everyone">Everyone onboarded on the system</option> : null}
+                  {canSend.canMyTeam ? (
+                    <option value="my_team">My team members ({canSend.myTeamCount ?? 0})</option>
+                  ) : null}
+                  {canSend.teams.length > 0 ? <option value="team">Specific project team</option> : null}
+                  <option value="members">Specific team members</option>
+                </select>
+              </label>
+
+              {audience === "team" && canSend.teams.length > 0 ? (
+                <label className={styles.sendField}>
+                  <span>Choose team</span>
+                  <select value={selectedTeamId} onChange={(e) => setSelectedTeamId(e.target.value)}>
+                    {canSend.teams.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name} ({t.memberIds.length})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
+
+              {audience === "members" ? (
+                <div className={styles.sendField}>
+                  <span>Choose recipients</span>
+                  <div className={styles.recipientChips}>
+                    {canSend.recipients.map((r) => {
+                      const active = selectedMembers.includes(r.id);
+                      return (
+                        <button
+                          key={r.id}
+                          type="button"
+                          aria-pressed={active}
+                          className={active ? styles.recipChipOn : styles.recipChip}
+                          onClick={() => toggleRecipient(r.id)}
+                        >
+                          {active ? "✓ " : ""}
+                          {r.name} · {r.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : null}
+
+              <label className={styles.sendField}>
+                <span>Priority</span>
+                <select value={sendSeverity} onChange={(e) => setSendSeverity(e.target.value as NotificationSeverity)}>
+                  <option value="info">Announcement (Info)</option>
+                  <option value="success">Update (Success)</option>
+                  <option value="warning">Important (Warning)</option>
+                  <option value="error">Urgent alert</option>
+                </select>
+              </label>
+
+              <label className={styles.sendField}>
+                <span>Title</span>
+                <input
+                  type="text"
+                  required
+                  maxLength={160}
+                  placeholder="e.g. Deploy freeze at 6 PM or Sprint check-in"
+                  value={sendTitle}
+                  onChange={(e) => setSendTitle(e.target.value)}
+                  autoFocus
+                />
+              </label>
+
+              <label className={styles.sendField}>
+                <span>Message</span>
+                <textarea
+                  required
+                  maxLength={1000}
+                  placeholder="Write the message that will appear on their phone and desktop…"
+                  value={sendBody}
+                  onChange={(e) => setSendBody(e.target.value)}
+                />
+              </label>
+
+              {sendError ? (
+                <p className={styles.sendError} role="alert">
+                  {sendError}
+                </p>
+              ) : null}
+            </div>
+            <div className={styles.sendFoot}>
+              <button type="button" className={styles.ghostBtn} onClick={() => setSendOpen(false)}>
+                Cancel
+              </button>
+              <button type="submit" className={styles.primaryMiniBtn} disabled={sendBusy}>
+                {sendBusy ? "Sending…" : "Send notification"}
+              </button>
+            </div>
+          </form>
+        </div>
       ) : null}
 
       {toasts.length > 0 ? (
@@ -470,7 +678,7 @@ export function NotificationPreferencesCard({ consoleId, consoleName, iconPath =
       const next = await requestPermission();
       if (next === "granted") {
         updateNotificationPrefs(consoleId, { desktopEnabled: true });
-        setFeedback("Desktop notifications enabled on this device.");
+        setFeedback("Phone & desktop notifications enabled on this device.");
       } else {
         setFeedback("Browser permission was not granted.");
       }
@@ -478,7 +686,7 @@ export function NotificationPreferencesCard({ consoleId, consoleName, iconPath =
     }
     const nextEnabled = !stored.prefs.desktopEnabled;
     updateNotificationPrefs(consoleId, { desktopEnabled: nextEnabled });
-    setFeedback(nextEnabled ? "Desktop notifications resumed." : "Desktop notifications paused on this device.");
+    setFeedback(nextEnabled ? "Phone & desktop notifications resumed." : "Phone & desktop notifications paused on this device.");
   }
 
   function handleTest() {
@@ -490,8 +698,8 @@ export function NotificationPreferencesCard({ consoleId, consoleName, iconPath =
     });
     setFeedback(
       res.osSent
-        ? "Sent both a native OS notification and an in-app banner."
-        : "Sent an in-app banner (enable desktop notifications above for OS popups).",
+        ? "Sent both a native phone/desktop notification and an in-app banner."
+        : "Sent an in-app banner (enable alerts above for native OS popups).",
     );
   }
 
@@ -513,13 +721,13 @@ export function NotificationPreferencesCard({ consoleId, consoleName, iconPath =
       <div className={styles.prefRows}>
         <div className={styles.prefRow}>
           <div className={styles.prefRowText}>
-            <span className={styles.prefRowLabel}>Desktop &amp; OS alerts</span>
+            <span className={styles.prefRowLabel}>Phone &amp; desktop OS alerts</span>
             <span className={styles.prefRowHint}>
               {permission === "denied"
                 ? "Blocked in browser settings — allow notifications for this site to turn on."
                 : permission === "unsupported"
                   ? "Not supported by this browser."
-                  : "Show system notifications when new tasks, alerts, or requests arrive."}
+                  : "Show system notifications when new tasks, messages, support updates, or announcements arrive."}
             </span>
           </div>
           <button
