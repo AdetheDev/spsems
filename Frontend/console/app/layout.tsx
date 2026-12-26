@@ -28,8 +28,9 @@ const ibmMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
+  applicationName: "SPSEMS Console",
   title: "SPSEMS Console",
-  description: "The SPSEMS team console.",
+  description: "The SPSEMS operations console.",
   appleWebApp: { capable: true, title: "SPSEMS Console", statusBarStyle: "default" },
 };
 

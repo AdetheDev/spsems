@@ -127,6 +127,10 @@ def run(now: datetime | None = None) -> dict:
     return {
         "checked": checked,
         "syncedDeploys": vercel_sync["synced"],
+        "vercelChecked": vercel_sync["checked"],
+        "vercelSkippedNoToken": vercel_sync["skippedNoToken"],
+        "vercelUnresolved": vercel_sync["unresolved"],
+        "vercelAuthError": vercel_sync["authError"],
         "summarySent": send_weekly_summary(now),
     }
 
