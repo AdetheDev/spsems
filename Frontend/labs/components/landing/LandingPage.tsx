@@ -6,6 +6,7 @@ import { LabsMark } from "@/components/console/LabsMark";
 import { ThemeToggle } from "@/components/console/ThemeToggle";
 import { DEFAULT_THEME, currentTheme, onThemeChange } from "@/lib/theme";
 import { InteractivePlayground, type DemoRole } from "./InteractivePlayground";
+import { LandingThreeScene } from "./LandingThreeScene";
 import { SystemTopology } from "./SystemTopology";
 import styles from "./LandingPage.module.css";
 
@@ -165,6 +166,7 @@ export function LandingPage() {
 
   return (
     <div ref={pageRef} className={styles.page}>
+      <LandingThreeScene mode={mode} reducedMotion={reducedMotion} />
       {/* Sticky Frosted-Glass Header + Scroll Progress Rail */}
       <header className={styles.header}>
         <div className={styles.headerInner}>
