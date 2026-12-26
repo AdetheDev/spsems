@@ -53,7 +53,7 @@ export function InteractivePlayground({ role, onRoleChange }: Props) {
       {/* Interactive role & 2FA controls */}
       <div className={styles.playControls}>
         <div className={styles.controlGroup}>
-          <span className={styles.controlLabel}>Preview as role</span>
+          <span className={styles.controlLabel}>Role</span>
           <div className={styles.segmented} role="group" aria-label="Preview role">
             {(["Owner", "Admin", "Developer"] as const).map((r) => (
               <button
@@ -73,7 +73,7 @@ export function InteractivePlayground({ role, onRoleChange }: Props) {
         </div>
 
         <div className={styles.controlGroup}>
-          <span className={styles.controlLabel}>Two-step sign-in</span>
+          <span className={styles.controlLabel}>Two-step</span>
           <button
             type="button"
             role="switch"
@@ -82,12 +82,12 @@ export function InteractivePlayground({ role, onRoleChange }: Props) {
             onClick={() => setTwoStepOn((v) => !v)}
           >
             <span className={styles.switchThumb} aria-hidden="true" />
-            <span>{twoStepOn ? "Enabled" : "Off"}</span>
+            <span>{twoStepOn ? "On" : "Off"}</span>
           </button>
         </div>
 
         <span className={styles.playTip}>
-          Tip: Click the <strong>Legend Labs logo</strong> inside the sidebar to collapse it into an icon rail.
+          Click the <strong>Legend Labs logo</strong> inside the sidebar to collapse it into a rail.
         </span>
       </div>
 
@@ -155,11 +155,26 @@ export function InteractivePlayground({ role, onRoleChange }: Props) {
             </span>
             <span className={canReachProd ? styles.pillOk : styles.pillWarn}>
               {canReachProd
-                ? "Production unlocked (2FA verified)"
+                ? "Production unlocked (2FA)"
                 : !twoStepOn
-                  ? "Blocked from production until 2FA is on"
-                  : "Staging scope (Developer role)"}
+                  ? "Blocked from production (2FA off)"
+                  : "Staging scope (Developer)"}
             </span>
+          </div>
+
+          {/* Mobile compact nav strip showing role-filtered items live */}
+          <div className={styles.playMobileNav} aria-label="Visible sections for selected role">
+            {visibleItems.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className={effectiveNav === item.id ? styles.playMobChipOn : styles.playMobChip}
+                onClick={() => setActiveNav(item.id)}
+              >
+                {item.label}
+                {item.badge ? <span className={styles.playMobBadge}>{item.badge}</span> : null}
+              </button>
+            ))}
           </div>
 
           <div className={styles.playBody}>
@@ -187,8 +202,8 @@ export function InteractivePlayground({ role, onRoleChange }: Props) {
             {handoffState === "ready" ? (
               <div className={styles.handoffToast} role="status">
                 <span>
-                  <code>/handoff#code=9a8f…e21c</code> minted for <strong>{role}</strong> · expires in 60s ·{" "}
-                  {twoStepOn ? "2FA carried over" : "Console will prompt for 2FA"}
+                  <code>/handoff#code=9a8f…e21c</code> minted for <strong>{role}</strong> · 60s TTL ·{" "}
+                  {twoStepOn ? "2FA carried over" : "Console prompts 2FA"}
                 </span>
                 <button type="button" className={styles.toastReset} onClick={() => setHandoffState("idle")}>
                   Reset
@@ -198,18 +213,18 @@ export function InteractivePlayground({ role, onRoleChange }: Props) {
 
             <div className={styles.playMetrics}>
               <div className={styles.playMetric}>
-                <span>Visible sidebar items</span>
+                <span>Visible items</span>
                 <strong>{visibleItems.length}</strong>
-                <small>{isAdmin ? "Includes Governance" : "Admin items hidden"}</small>
+                <small>{isAdmin ? "Includes Governance" : "Admin hidden"}</small>
               </div>
               <div className={styles.playMetric}>
-                <span>Environment reach</span>
+                <span>Reach</span>
                 <strong>{canReachProd ? "Prod + Staging" : "Staging only"}</strong>
-                <small>{twoStepOn ? "Authenticator active" : "Turn on 2FA for prod"}</small>
+                <small>{twoStepOn ? "2FA active" : "Needs 2FA"}</small>
               </div>
               <div className={styles.playMetric}>
-                <span>Sidebar state</span>
-                <strong>{collapsed ? "68px rail" : "248px panel"}</strong>
+                <span>Sidebar</span>
+                <strong>{collapsed ? "68px rail" : "248px fixed"}</strong>
                 <small>Saved via cookie</small>
               </div>
             </div>
