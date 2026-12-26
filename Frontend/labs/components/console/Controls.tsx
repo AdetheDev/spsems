@@ -237,17 +237,28 @@ export function SyncVercelDeploys() {
   async function sync() {
     setNote(null);
     const res = await run(() =>
-      api<{ synced: number; checked: number; skippedNoToken: number }>("/deploys/sync", { method: "POST" }),
+      api<{
+        synced: number;
+        checked: number;
+        skippedNoToken: number;
+        unresolved?: string[];
+        authError?: boolean;
+      }>("/deploys/sync", { method: "POST" }),
     );
     if (!res) return;
+    const unresolved = res.unresolved ?? [];
     if (res.synced > 0) {
       setNote(`Synced ${res.synced} new deploy${res.synced === 1 ? "" : "s"} from Vercel.`);
+    } else if (res.authError) {
+      setNote("Vercel rejected the API token (401/403). Check token scope and permissions.");
     } else if (res.checked === 0 && res.skippedNoToken > 0) {
-      setNote("Add VERCEL_API_TOKEN on the backend or a Vercel access key below to sync.");
+      setNote("VERCEL_API_TOKEN isn't active on the backend yet — redeploy the backend or add a project key.");
     } else if (res.checked === 0) {
       setNote("Add a project domain first so Labs knows which Vercel deployments to fetch.");
+    } else if (unresolved.length > 0) {
+      setNote(`Checked ${res.checked} domain${res.checked === 1 ? "" : "s"}, not matched on Vercel: ${unresolved.join(", ")}.`);
     } else {
-      setNote("All connected domains are up to date.");
+      setNote(`All ${res.checked} connected domain${res.checked === 1 ? "" : "s"} are up to date.`);
     }
   }
 

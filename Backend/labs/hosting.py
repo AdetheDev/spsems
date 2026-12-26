@@ -379,7 +379,9 @@ def report(request: HttpRequest, connection_id: str) -> HttpResponse:
 # ---- Direct Vercel deployment sync by entered environment domain --------------------------------
 
 
-def _vercel_get(path: str, token: str, params: dict[str, Any] | None = None) -> dict[str, Any] | None:
+def _vercel_request(
+    path: str, token: str, params: dict[str, Any] | None = None
+) -> tuple[int, dict[str, Any] | None]:
     try:
         res = httpx.get(
             f"{VERCEL_API}{path}",
@@ -389,53 +391,137 @@ def _vercel_get(path: str, token: str, params: dict[str, Any] | None = None) -> 
         )
     except httpx.HTTPError as exc:
         log.warning("vercel sync unreachable on %s: %s", path, type(exc).__name__)
-        return None
+        return 0, None
     if res.status_code != 200:
-        return None
+        return res.status_code, None
     try:
         data = res.json()
     except ValueError:
-        return None
-    return data if isinstance(data, dict) else None
+        return res.status_code, None
+    return res.status_code, data if isinstance(data, dict) else None
+
+
+def _vercel_team_ids(token: str) -> tuple[list[str], bool]:
+    status, data = _vercel_request("/v2/teams", token, {"limit": 20})
+    if status in (401, 403):
+        return [], True
+    teams = data.get("teams") if data else None
+    if not isinstance(teams, list):
+        return [], False
+    return [t["id"] for t in teams if isinstance(t, dict) and isinstance(t.get("id"), str)], False
+
+
+def _project_matches_host(proj: dict[str, Any], hostname: str) -> bool:
+    name = proj.get("name")
+    if isinstance(name, str) and f"{name.lower()}.vercel.app" == hostname:
+        return True
+
+    def _has_host(value: Any) -> bool:
+        if isinstance(value, str):
+            raw = value.lower().removeprefix("https://").removeprefix("http://").split("/", 1)[0]
+            return raw == hostname
+        if isinstance(value, list):
+            return any(_has_host(item) for item in value)
+        if isinstance(value, dict):
+            return _has_host(value.get("domain")) or _has_host(value.get("url"))
+        return False
+
+    targets = proj.get("targets")
+    if isinstance(targets, dict):
+        prod = targets.get("production")
+        if isinstance(prod, dict) and (_has_host(prod.get("alias")) or _has_host(prod.get("url"))):
+            return True
+    if _has_host(proj.get("alias")):
+        return True
+    latest = proj.get("latestDeployments")
+    if isinstance(latest, list):
+        for dep in latest:
+            if isinstance(dep, dict) and (_has_host(dep.get("alias")) or _has_host(dep.get("url"))):
+                return True
+    return False
+
+
+def _vercel_list_project_deploys(
+    project_id: str, kind: str, token: str, team_id: str | None
+) -> list[dict[str, Any]]:
+    params: dict[str, Any] = {"projectId": project_id, "limit": 8}
+    if team_id:
+        params["teamId"] = team_id
+    params["target"] = "production" if kind == "production" else "preview"
+    _, listed = _vercel_request("/v6/deployments", token, params)
+    items = listed.get("deployments") if listed else None
+    if isinstance(items, list) and items:
+        return [d for d in items if isinstance(d, dict)]
+    # Fall back to all project deployments when a target filter returns nothing.
+    params.pop("target", None)
+    _, listed = _vercel_request("/v6/deployments", token, params)
+    items = listed.get("deployments") if listed else None
+    return [d for d in items if isinstance(d, dict)] if isinstance(items, list) else []
 
 
 def _vercel_deployments_for_domain(
-    hostname: str, kind: str, token: str, team_id: str | None
-) -> tuple[list[dict[str, Any]], str | None]:
-    """Resolves an entered domain on Vercel to its project and recent finished deployments."""
-    base_params: dict[str, Any] = {}
-    if team_id:
-        base_params["teamId"] = team_id
+    hostname: str,
+    kind: str,
+    token: str,
+    candidate_teams: list[str | None],
+    projects_cache: dict[tuple[str, str | None], list[dict[str, Any]]],
+) -> tuple[list[dict[str, Any]], str | None, bool, bool]:
+    """
+    Resolves an entered domain on Vercel across personal and team scopes to its project and
+    recent finished deployments.
+    Returns (deployments, resolved_team, resolved_ok, auth_error).
+    """
+    saw_auth_error = False
+    saw_success = False
 
-    # Vercel resolves any production/preview/custom domain directly to its active deployment + projectId.
-    current = _vercel_get(f"/v13/deployments/{hostname}", token, base_params)
-    if not current:
-        return [], team_id
+    # 1. Direct lookup by active deployment hostname/alias across candidate scopes.
+    for team_id in candidate_teams:
+        params = {"teamId": team_id} if team_id else None
+        status, current = _vercel_request(f"/v13/deployments/{hostname}", token, params)
+        if status in (401, 403):
+            saw_auth_error = True
+            continue
+        if status == 200 and current:
+            saw_success = True
+            project_id = current.get("projectId")
+            team_obj = current.get("team")
+            resolved_team = (
+                team_obj.get("id")
+                if isinstance(team_obj, dict) and isinstance(team_obj.get("id"), str)
+                else team_id
+            )
+            if isinstance(project_id, str) and project_id:
+                items = _vercel_list_project_deploys(project_id, kind, token, resolved_team)
+                if items:
+                    return items, resolved_team, True, False
+            return [current], resolved_team, True, False
 
-    project_id = current.get("projectId")
-    team_obj = current.get("team")
-    resolved_team = (
-        team_obj.get("id") if isinstance(team_obj, dict) and isinstance(team_obj.get("id"), str) else team_id
-    )
-    list_params: dict[str, Any] = {"limit": 8}
-    if resolved_team:
-        list_params["teamId"] = resolved_team
-    if isinstance(project_id, str) and project_id:
-        list_params["projectId"] = project_id
-        list_params["target"] = "production" if kind == "production" else "preview"
-        listed = _vercel_get("/v6/deployments", token, list_params)
-        items = listed.get("deployments") if listed else None
-        if isinstance(items, list) and items:
-            return [d for d in items if isinstance(d, dict)], resolved_team
-        # If target filter returned nothing (e.g. custom preview target), fall back to all project deploys.
-        list_params.pop("target", None)
-        listed = _vercel_get("/v6/deployments", token, list_params)
-        items = listed.get("deployments") if listed else None
-        if isinstance(items, list) and items:
-            return [d for d in items if isinstance(d, dict)], resolved_team
+    # 2. Fallback: match hostname against Vercel projects (handles custom domains & failed first deploys).
+    for team_id in candidate_teams:
+        cache_key = (token, team_id)
+        if cache_key not in projects_cache:
+            params: dict[str, Any] = {"limit": 100}
+            if team_id:
+                params["teamId"] = team_id
+            status, listed = _vercel_request("/v9/projects", token, params)
+            if status in (401, 403):
+                saw_auth_error = True
+                projects_cache[cache_key] = []
+                continue
+            if status == 200:
+                saw_success = True
+            raw_projects = listed.get("projects") if listed else None
+            projects_cache[cache_key] = (
+                [p for p in raw_projects if isinstance(p, dict)] if isinstance(raw_projects, list) else []
+            )
+        for proj in projects_cache[cache_key]:
+            if _project_matches_host(proj, hostname):
+                project_id = proj.get("id")
+                if isinstance(project_id, str) and project_id:
+                    items = _vercel_list_project_deploys(project_id, kind, token, team_id)
+                    return items, team_id, True, False
 
-    # Fallback: record at least the active deployment returned for this domain.
-    return [current], resolved_team
+    return [], None, False, (saw_auth_error and not saw_success)
 
 
 def _deployment_time(item: dict[str, Any], fallback: datetime) -> datetime:
@@ -464,7 +550,7 @@ def sync_vercel_deploys(now: datetime | None = None) -> dict[str, Any]:
     now = now or timezone.now()
     envs = list(Environment.objects.filter(url__isnull=False).select_related("project").order_by("id"))
     if not envs:
-        return {"synced": 0, "checked": 0, "skippedNoToken": 0}
+        return {"synced": 0, "checked": 0, "skippedNoToken": 0, "unresolved": [], "authError": False}
 
     conns = {
         c.project_id: c
@@ -478,6 +564,10 @@ def sync_vercel_deploys(now: datetime | None = None) -> dict[str, Any]:
     synced = 0
     checked = 0
     skipped_no_token = 0
+    unresolved: list[str] = []
+    auth_error = False
+    teams_cache: dict[str, list[str | None]] = {}
+    projects_cache: dict[tuple[str, str | None], list[dict[str, Any]]] = {}
 
     for env in envs:
         hostname = (urlsplit(env.url or "").hostname or "").lower()
@@ -490,7 +580,24 @@ def sync_vercel_deploys(now: datetime | None = None) -> dict[str, Any]:
             continue
 
         checked += 1
-        deployments, resolved_team = _vercel_deployments_for_domain(hostname, env.kind, token, default_team)
+        if token not in teams_cache:
+            if default_team:
+                teams_cache[token] = [default_team, None]
+            else:
+                discovered, team_auth_err = _vercel_team_ids(token)
+                if team_auth_err:
+                    auth_error = True
+                teams_cache[token] = [None, *discovered]
+
+        deployments, resolved_team, resolved_ok, domain_auth_err = _vercel_deployments_for_domain(
+            hostname, env.kind, token, teams_cache[token], projects_cache
+        )
+        if domain_auth_err:
+            auth_error = True
+        if not resolved_ok:
+            unresolved.append(hostname)
+            continue
+
         finished: list[tuple[str, str, dict[str, Any]]] = []
         for item in deployments:
             uid = item.get("uid") or item.get("id")
@@ -557,7 +664,13 @@ def sync_vercel_deploys(now: datetime | None = None) -> dict[str, Any]:
             if conn:
                 HostingConnection.objects.filter(id=conn.id).update(last_report_at=now)
 
-    return {"synced": synced, "checked": checked, "skippedNoToken": skipped_no_token}
+    return {
+        "synced": synced,
+        "checked": checked,
+        "skippedNoToken": skipped_no_token,
+        "unresolved": unresolved,
+        "authError": auth_error,
+    }
 
 
 @methods("POST")
