@@ -9,6 +9,7 @@ import { HEADING_FONTS, PALETTES, setHeadingFont, setPalette, setTheme, currentT
 import type { CurrentUser } from "@/lib/types";
 import { Avatar } from "./Avatar";
 import { LabsMark } from "./LabsMark";
+import { NotificationCenter } from "../notifications/NotificationCenter";
 import {
   DocIcon,
   FolderIcon,
@@ -288,6 +289,7 @@ export function ConsoleNav({ user, pendingRequests, pendingTasks, initialCollaps
               >
                 <SearchIcon />
               </button>
+              <NotificationCenter consoleId="legend-labs" consoleName="Legend Labs" iconPath="/icon.svg" />
               <ThemeToggle />
               <Link href="/profile" className={styles.phoneOnly} aria-label="Your profile" style={{ borderRadius: "50%" }}>
                 <Avatar url={user?.avatarUrl} initials={user?.initials ?? ""} size={32} />

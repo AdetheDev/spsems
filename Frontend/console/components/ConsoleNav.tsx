@@ -21,6 +21,7 @@ import {
   TeamIcon,
 } from "./Icons";
 import { Avatar } from "./profile/Avatar";
+import { NotificationCenter } from "./notifications/NotificationCenter";
 import { SpsemsMark } from "./SpsemsMark";
 import { ThemeToggle } from "./ThemeToggle";
 import styles from "./ConsoleNav.module.css";
@@ -303,6 +304,7 @@ export function ConsoleNav({ user, openSupport, pendingTasks, pendingRequests, c
               >
                 <SearchIcon />
               </button>
+              <NotificationCenter consoleId="spsems-console" consoleName="SPSEMS Console" iconPath="/icon.svg" />
               <ThemeToggle />
               <Link href="/profile" className={styles.phoneOnly} aria-label="Your profile" style={{ borderRadius: "50%" }}>
                 <Avatar url={user.avatarUrl} initials={user.initials} size={32} />
