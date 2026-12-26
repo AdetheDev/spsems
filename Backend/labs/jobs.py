@@ -19,7 +19,7 @@ from core.mail import send
 from core.members import two_step_on
 from core.models import AuthUser
 
-from . import analytics, uptime
+from . import analytics, hosting, uptime
 from .models import AccessRequest, Deploy, Environment, LabsAuditEntry, LabsMember, Settings, UptimeCheck
 
 ROLE_LABEL = {"owner": "Owner", "admin": "Admin", "developer": "Developer"}
@@ -122,8 +122,13 @@ def send_weekly_summary(now: datetime) -> bool:
 def run(now: datetime | None = None) -> dict:
     now = now or timezone.now()
     checked = uptime.run_checks(now=now)
+    vercel_sync = hosting.sync_vercel_deploys(now=now)
     analytics.prune(now)
-    return {"checked": checked, "summarySent": send_weekly_summary(now)}
+    return {
+        "checked": checked,
+        "syncedDeploys": vercel_sync["synced"],
+        "summarySent": send_weekly_summary(now),
+    }
 
 
 @methods("GET", "POST")

@@ -135,6 +135,11 @@ SECURE_COOKIES = PRODUCTION
 # Unset, the job endpoint refuses every call.
 CRON_SECRET = os.environ.get("CRON_SECRET") or None
 
+# Optional Vercel API token (+ optional team id) used to automatically fetch deployments and build
+# logs from Vercel for every environment whose domain has been entered into Legend Labs.
+VERCEL_API_TOKEN = os.environ.get("VERCEL_API_TOKEN") or None
+VERCEL_TEAM_ID = os.environ.get("VERCEL_TEAM_ID") or None
+
 # Emails the backend sends itself (alerts, summaries, access requests), through an SMTP account
 # such as Gmail with an app password. Unset, nothing is emailed; alerts still show in Labs.
 _mail_user = os.environ.get("EMAIL_HOST_USER", "")

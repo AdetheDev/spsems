@@ -17,7 +17,9 @@ import json
 import logging
 import re
 import secrets
+from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
+from urllib.parse import urlsplit
 
 import httpx
 from django.conf import settings
@@ -33,7 +35,7 @@ from core.secrets import seal, unseal
 
 from . import alerts
 from .models import Deploy, Environment, HostingConnection, LabsAuditEntry, Project, Settings
-from .views import APP, require_member_session
+from .views import APP, require_member, require_member_session
 
 log = logging.getLogger("spsems")
 
@@ -260,7 +262,7 @@ def _record(
                 source=row.provider,
                 external_id=external_id,
                 link=link if link and link.startswith("https://") else None,
-                log=build_log if result == "failed" else None,
+                log=build_log,
             )
             Environment.objects.filter(id=env.id).update(healthy=result == "succeeded")
             HostingConnection.objects.filter(id=row.id).update(last_report_at=timezone.now())
@@ -306,13 +308,11 @@ def _vercel_report(request: HttpRequest, row: HostingConnection, secret: str) ->
     kind = "production" if payload.get("target") == "production" else "staging"
 
     build_log = None
-    if result == "failed":
-        access_key = unseal(row.access_key)
-        build_log = (
-            vercel_build_log(deployment_id, team_id, access_key)
-            if access_key
-            else "Add a Vercel access key on the project page and Labs will show the build log here."
-        )
+    access_key = unseal(row.access_key) or settings.VERCEL_API_TOKEN
+    if access_key:
+        build_log = vercel_build_log(deployment_id, team_id or settings.VERCEL_TEAM_ID, access_key)
+    elif result == "failed":
+        build_log = "Add a Vercel access key on the project page and Labs will show the build log here."
     return _record(
         row,
         kind=kind,
@@ -374,3 +374,195 @@ def report(request: HttpRequest, connection_id: str) -> HttpResponse:
     if row.provider == "vercel":
         return _vercel_report(request, row, secret)
     return _github_report(request, row, secret)
+
+
+# ---- Direct Vercel deployment sync by entered environment domain --------------------------------
+
+
+def _vercel_get(path: str, token: str, params: dict[str, Any] | None = None) -> dict[str, Any] | None:
+    try:
+        res = httpx.get(
+            f"{VERCEL_API}{path}",
+            params=params or None,
+            headers={"Authorization": f"Bearer {token}"},
+            timeout=10,
+        )
+    except httpx.HTTPError as exc:
+        log.warning("vercel sync unreachable on %s: %s", path, type(exc).__name__)
+        return None
+    if res.status_code != 200:
+        return None
+    try:
+        data = res.json()
+    except ValueError:
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _vercel_deployments_for_domain(
+    hostname: str, kind: str, token: str, team_id: str | None
+) -> tuple[list[dict[str, Any]], str | None]:
+    """Resolves an entered domain on Vercel to its project and recent finished deployments."""
+    base_params: dict[str, Any] = {}
+    if team_id:
+        base_params["teamId"] = team_id
+
+    # Vercel resolves any production/preview/custom domain directly to its active deployment + projectId.
+    current = _vercel_get(f"/v13/deployments/{hostname}", token, base_params)
+    if not current:
+        return [], team_id
+
+    project_id = current.get("projectId")
+    team_obj = current.get("team")
+    resolved_team = (
+        team_obj.get("id") if isinstance(team_obj, dict) and isinstance(team_obj.get("id"), str) else team_id
+    )
+    list_params: dict[str, Any] = {"limit": 8}
+    if resolved_team:
+        list_params["teamId"] = resolved_team
+    if isinstance(project_id, str) and project_id:
+        list_params["projectId"] = project_id
+        list_params["target"] = "production" if kind == "production" else "preview"
+        listed = _vercel_get("/v6/deployments", token, list_params)
+        items = listed.get("deployments") if listed else None
+        if isinstance(items, list) and items:
+            return [d for d in items if isinstance(d, dict)], resolved_team
+        # If target filter returned nothing (e.g. custom preview target), fall back to all project deploys.
+        list_params.pop("target", None)
+        listed = _vercel_get("/v6/deployments", token, list_params)
+        items = listed.get("deployments") if listed else None
+        if isinstance(items, list) and items:
+            return [d for d in items if isinstance(d, dict)], resolved_team
+
+    # Fallback: record at least the active deployment returned for this domain.
+    return [current], resolved_team
+
+
+def _deployment_time(item: dict[str, Any], fallback: datetime) -> datetime:
+    raw = item.get("ready") or item.get("created") or item.get("createdAt")
+    if isinstance(raw, int | float) and raw > 0:
+        secs = raw / 1000.0 if raw > 10_000_000_000 else float(raw)
+        return datetime.fromtimestamp(secs, tz=UTC)
+    return fallback
+
+
+def _deployment_link(item: dict[str, Any]) -> str | None:
+    inspector = item.get("inspectorUrl")
+    if isinstance(inspector, str) and inspector.startswith("https://"):
+        return inspector
+    url = item.get("url")
+    if isinstance(url, str) and url:
+        return url if url.startswith("https://") else f"https://{url}"
+    return None
+
+
+def sync_vercel_deploys(now: datetime | None = None) -> dict[str, Any]:
+    """
+    Fetches finished deployments and build logs directly from Vercel for every environment
+    whose domain (`url`) has been entered into Legend Labs.
+    """
+    now = now or timezone.now()
+    envs = list(Environment.objects.filter(url__isnull=False).select_related("project").order_by("id"))
+    if not envs:
+        return {"synced": 0, "checked": 0, "skippedNoToken": 0}
+
+    conns = {
+        c.project_id: c
+        for c in HostingConnection.objects.filter(
+            provider="vercel", project_id__in={e.project_id for e in envs}
+        )
+    }
+    default_token = settings.VERCEL_API_TOKEN
+    default_team = settings.VERCEL_TEAM_ID
+
+    synced = 0
+    checked = 0
+    skipped_no_token = 0
+
+    for env in envs:
+        hostname = (urlsplit(env.url or "").hostname or "").lower()
+        if not hostname:
+            continue
+        conn = conns.get(env.project_id)
+        token = (unseal(conn.access_key) if conn else None) or default_token
+        if not token:
+            skipped_no_token += 1
+            continue
+
+        checked += 1
+        deployments, resolved_team = _vercel_deployments_for_domain(hostname, env.kind, token, default_team)
+        finished: list[tuple[str, str, dict[str, Any]]] = []
+        for item in deployments:
+            uid = item.get("uid") or item.get("id")
+            state = item.get("readyState") or item.get("state")
+            if not isinstance(uid, str) or not uid:
+                continue
+            if state == "READY":
+                finished.append((uid, "succeeded", item))
+            elif state == "ERROR":
+                finished.append((uid, "failed", item))
+
+        if not finished:
+            continue
+
+        existing = set(
+            Deploy.objects.filter(
+                source="vercel", external_id__in=[uid for uid, _, _ in finished]
+            ).values_list("external_id", flat=True)
+        )
+        new_items = [entry for entry in finished if entry[0] not in existing]
+        if not new_items:
+            continue
+
+        # Record oldest first so Environment.healthy reflects the most recent deploy.
+        new_items.sort(key=lambda entry: _deployment_time(entry[2], now))
+        newest_result: str | None = None
+
+        for uid, result, item in new_items:
+            build_log = vercel_build_log(uid, resolved_team, token)
+            creator = item.get("creator")
+            username = creator.get("username") if isinstance(creator, dict) else None
+            by_name = username if isinstance(username, str) and username else "Vercel"
+            link = _deployment_link(item)
+            at = _deployment_time(item, now)
+            try:
+                with transaction.atomic():
+                    Deploy.objects.create(
+                        environment=env,
+                        by=None,
+                        by_name=by_name,
+                        result=result,
+                        at=at,
+                        source="vercel",
+                        external_id=uid,
+                        link=link,
+                        log=build_log,
+                    )
+                    outcome = "successful" if result == "succeeded" else "failed"
+                    LabsAuditEntry.objects.create(
+                        actor=None,
+                        actor_name="Vercel",
+                        action=f"Synced a {outcome} deploy to {env.project.name} {env.name}",
+                    )
+            except IntegrityError:
+                continue
+
+            synced += 1
+            newest_result = result
+            if result == "failed":
+                alerts.deploy_failed(env, reported_by="Vercel", link=link, log=build_log)
+
+        if newest_result is not None:
+            Environment.objects.filter(id=env.id).update(healthy=newest_result == "succeeded")
+            if conn:
+                HostingConnection.objects.filter(id=conn.id).update(last_report_at=now)
+
+    return {"synced": synced, "checked": checked, "skippedNoToken": skipped_no_token}
+
+
+@methods("POST")
+def sync_view(request: HttpRequest) -> HttpResponse:
+    """Owners and admins: fetch new Vercel deployments and build logs immediately."""
+    me = require_member(request, "owner", "admin")
+    hit("vercel_sync", str(me.user_id), limit=12, window_seconds=15 * 60)
+    return ok(sync_vercel_deploys())

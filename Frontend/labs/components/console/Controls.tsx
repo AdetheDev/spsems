@@ -229,24 +229,35 @@ export function RemovePerson({ projectId, userId, name }: { projectId: string; u
   );
 }
 
-/**
- * Records a deploy's result. When the viewer may not deploy here, says why instead (the backend
- * checks the same rules).
- */
-export function RecordDeploy({ environmentId, blocker }: { environmentId: string; blocker: string | null }) {
+/** Owners and admins: pull recent deployments and build logs directly from Vercel by entered domain. */
+export function SyncVercelDeploys() {
   const { run, busy, error } = useAction();
-  if (blocker) return <p className={f.hint}>{blocker}</p>;
-  const record = (result: "succeeded" | "failed") =>
-    void run(() => api(`/environments/${encodeURIComponent(environmentId)}/deploys`, { body: { result } }));
+  const [note, setNote] = useState<string | null>(null);
+
+  async function sync() {
+    setNote(null);
+    const res = await run(() =>
+      api<{ synced: number; checked: number; skippedNoToken: number }>("/deploys/sync", { method: "POST" }),
+    );
+    if (!res) return;
+    if (res.synced > 0) {
+      setNote(`Synced ${res.synced} new deploy${res.synced === 1 ? "" : "s"} from Vercel.`);
+    } else if (res.checked === 0 && res.skippedNoToken > 0) {
+      setNote("Add VERCEL_API_TOKEN on the backend or a Vercel access key below to sync.");
+    } else if (res.checked === 0) {
+      setNote("Add a project domain first so Labs knows which Vercel deployments to fetch.");
+    } else {
+      setNote("All connected domains are up to date.");
+    }
+  }
+
   return (
     <span className={f.row}>
-      <button type="button" className={f.small} disabled={busy} onClick={() => record("succeeded")}>
-        Record a deploy
+      <button type="button" className={ui.primaryButton} disabled={busy} onClick={() => void sync()}>
+        {busy ? "Syncing Vercel…" : "Sync from Vercel"}
       </button>
-      <button type="button" className={f.small} disabled={busy} onClick={() => record("failed")}>
-        Record a failed deploy
-      </button>
-      {error ? <span className={f.error}>{error}</span> : null}
+      {note ? <span className={f.hint} role="status">{note}</span> : null}
+      {error ? <span className={f.error} role="alert">{error}</span> : null}
     </span>
   );
 }

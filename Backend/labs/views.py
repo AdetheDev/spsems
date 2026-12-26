@@ -480,6 +480,7 @@ def deploys(request: HttpRequest) -> HttpResponse:
         "by_name",
         "source",
         "link",
+        "log",
         "environment_id",
         environment_name=F("environment__name"),
         project_id=F("environment__project_id"),

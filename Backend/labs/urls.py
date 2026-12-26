@@ -48,6 +48,7 @@ urlpatterns = [
     path("hooks/site/<str:key>", analytics.collect),
     path("environments/<str:environment_id>/deploys", changes.record_deploy),
     path("deploys", views.deploys),
+    path("deploys/sync", hosting.sync_view),
     path("settings", views.settings_view),
     path("audit-log", views.audit_log),
 ]

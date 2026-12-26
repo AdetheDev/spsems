@@ -56,7 +56,7 @@ export function DeployHistory({ deploys }: { deploys: ProjectDeploy[] }) {
                   </a>
                 ) : null}
               </div>
-              {d.failed && d.log ? (
+              {d.log ? (
                 <details className={styles.log}>
                   <summary>Show build log</summary>
                   <pre className={styles.logText}>

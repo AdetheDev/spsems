@@ -35,6 +35,7 @@ type ApiEnv = {
   name: string;
   kind: "staging" | "production";
   healthy: boolean;
+  url: string | null;
   projectId: string;
   projectName: string;
   lastDeployAt: string | null;
@@ -168,6 +169,7 @@ export async function getEnvironmentCards() {
     id: e.id,
     name: e.name,
     healthy: e.healthy,
+    url: e.url,
     siteDown: e.siteUp === false,
     project: { id: e.projectId, name: e.projectName },
     lastDeploy: e.lastDeployAt ? `${formatAgo(e.lastDeployAt)}, by ${e.lastDeployBy}` : "No deploys yet",
@@ -180,14 +182,29 @@ export async function getEnvironmentCards() {
 
 export async function getRecentDeploys() {
   const { deploys } = await serverGet<{
-    deploys: { id: string; at: string; result: "succeeded" | "failed"; byName: string; environmentName: string; projectName: string }[];
+    deploys: {
+      id: string;
+      at: string;
+      result: "succeeded" | "failed";
+      byName: string;
+      source?: DeploySource;
+      link?: string | null;
+      log?: string | null;
+      environmentName: string;
+      projectId?: string;
+      projectName: string;
+    }[];
   }>("/deploys");
   return deploys.map((d) => ({
     id: d.id,
     when: formatWhen(d.at),
     environment: d.environmentName,
+    projectId: d.projectId ?? null,
     project: d.projectName,
     by: d.byName,
+    source: d.source ?? ("manual" as DeploySource),
+    link: d.link ?? null,
+    log: d.log ?? null,
     result: d.result === "succeeded" ? ("Succeeded" as const) : ("Failed" as const),
   }));
 }
