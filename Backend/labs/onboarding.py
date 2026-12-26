@@ -14,7 +14,7 @@ from django.http import HttpRequest, HttpResponse
 from django.utils import timezone
 from pydantic import AfterValidator, BaseModel, Field, StringConstraints
 
-from core import ratelimit
+from core import notifications, ratelimit
 from core.auth_views import HOUR, MIN, Email, _password
 from core.http import ApiError, methods, ok, parse_slug, parse_uuid, read_json
 from core.members import Member, audit
@@ -126,6 +126,7 @@ def register(request: HttpRequest) -> HttpResponse:
     )
 
     enrollment = gateway.enroll_totp(tokens)
+    device_token = notifications.issue_device_token(user_id, APP)
     joined_names = [f"{t.project.name} · {t.name}" for t in selected_teams] or [
         p.name for p in selected_projects
     ]
@@ -141,6 +142,7 @@ def register(request: HttpRequest) -> HttpResponse:
             "factorId": enrollment["factorId"],
             "qrCode": enrollment["qrCode"],
             "secret": enrollment["secret"],
+            "deviceToken": device_token,
             "name": body.name,
             "email": body.email,
             "joined": joined_names,

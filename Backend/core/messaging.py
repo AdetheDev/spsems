@@ -110,6 +110,17 @@ def _visible_channels_qs(app: str, me: Member, mode: str):
     qs = MessageChannel.objects.filter(app=app)
     if mode == "support":
         return qs.filter(pipeline=MessageChannel.Pipeline.SUPPORT).order_by("-last_message_at")
+    if mode == "all":
+        return (
+            qs.filter(
+                Q(pipeline=MessageChannel.Pipeline.SUPPORT)
+                | Q(pipeline=MessageChannel.Pipeline.CROSS_TEAM)
+                | Q(participants__user_id=me.user_id)
+                | Q(created_by_id=me.user_id)
+            )
+            .distinct()
+            .order_by("-last_message_at")
+        )
     return (
         qs.filter(pipeline__in=TEAM_PIPELINES)
         .filter(
@@ -172,8 +183,9 @@ def _serialize_channel(ch: MessageChannel, me: Member, last_msg: ChannelMessage 
 @methods("GET")
 def list_channels(request: HttpRequest, app: str) -> HttpResponse:
     me = _me(request, app)
-    mode = "support" if request.GET.get("pipeline") == "support" else "team"
-    if mode == "team":
+    raw_mode = request.GET.get("pipeline")
+    mode = raw_mode if raw_mode in ("support", "team", "all") else "all"
+    if mode in ("team", "all"):
         _ensure_default_cross_team(app, me)
 
     channels = list(_visible_channels_qs(app, me, mode)[:50])

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { api, pageAfterAuth, type AuthNext } from "@/lib/api/client";
+import { saveDeviceToken } from "@/lib/notifications";
 import styles from "./AuthForm.module.css";
 import { Notice } from "./AuthFormParts";
 import own from "./CreateAccountForm.module.css";
@@ -21,6 +22,7 @@ type EnrollmentState = {
   factorId: string;
   qrCode: string;
   secret: string;
+  deviceToken?: string | null;
   name: string;
   email: string;
   joined: string[];
@@ -111,6 +113,7 @@ export function CreateAccountForm() {
           projectIds: selectedProjects,
         },
       });
+      if (res.deviceToken) saveDeviceToken(res.deviceToken);
       setEnrollment(res);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't create your account. Try again.");

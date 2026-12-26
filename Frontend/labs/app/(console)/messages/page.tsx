@@ -5,7 +5,7 @@ import { PageHeader } from "@/components/console/PageHeader";
 import { MessagingWorkspace } from "@/components/messaging/MessagingWorkspace";
 
 export const metadata: Metadata = {
-  title: "Messages — Legend Labs",
+  title: "Messages & Support — Legend Labs",
 };
 
 export default function MessagesPage() {
@@ -13,10 +13,10 @@ export default function MessagesPage() {
     <div className={ui.page}>
       <PageHeader
         title="Messages"
-        subtitle="Team channels, cross-team rooms, and direct messages with instant local notifications."
+        subtitle="Unified support threads, team channels, cross-team rooms, and direct messages with instant device notifications."
       />
       <Suspense fallback={null}>
-        <MessagingWorkspace mode="team" />
+        <MessagingWorkspace mode="all" />
       </Suspense>
     </div>
   );

@@ -1,21 +1,27 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { MessagingWorkspace } from "@/components/messaging/MessagingWorkspace";
+import { ConsoleMessagesHub } from "@/components/messaging/ConsoleMessagesHub";
 import { PageHeader } from "@/components/ui/PageHeader";
 import ui from "@/components/ui/ui.module.css";
+import { getSupportRequests } from "@/lib/data";
 
-export const metadata: Metadata = { title: "Messages — SPSEMS Console" };
+export const metadata: Metadata = { title: "Messages & Support — SPSEMS Console" };
 
 export default function MessagesPage() {
   return (
     <div className={ui.page}>
       <PageHeader
         title="Messages"
-        subtitle="Communicate within your team, across teams, or directly with any teammate."
+        subtitle="School support threads with the application owner alongside team and cross-team messaging."
       />
       <Suspense fallback={null}>
-        <MessagingWorkspace mode="team" />
+        <UnifiedHub defaultTab="team" />
       </Suspense>
     </div>
   );
+}
+
+async function UnifiedHub({ defaultTab }: { defaultTab: "support" | "team" }) {
+  const supportRequests = await getSupportRequests();
+  return <ConsoleMessagesHub supportRequests={supportRequests} defaultTab={defaultTab} />;
 }

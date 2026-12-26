@@ -60,13 +60,34 @@ const PIPELINE_LABEL: Record<Pipeline, string> = {
 };
 
 /**
- * Shared live messaging workspace for both pipelines across all consoles:
- * - mode="support": Support threads notifying all related parties on phone & desktop
+ * Shared live messaging workspace for all consoles:
+ * - mode="all": unified Support + Team + Cross-team + Direct pipeline in one workspace
  * - mode="team": Team, Cross-team & Direct messaging between teammates across teams
+ * - mode="support": Support threads notifying all related parties on phone & desktop
  */
-export function MessagingWorkspace({ mode }: { mode: "support" | "team" }) {
+export function MessagingWorkspace({
+  mode = "all",
+  initialTab,
+}: {
+  mode?: "all" | "support" | "team";
+  initialTab?: "all" | "support" | "cross_team" | "team" | "direct";
+}) {
   const searchParams = useSearchParams();
   const requestedChannel = searchParams.get("channel");
+  const requestedTab = searchParams.get("tab");
+
+  const defaultFilter = (): "all" | "support" | "cross_team" | "team" | "direct" => {
+    const candidate = requestedTab || initialTab || "all";
+    if (
+      candidate === "support" ||
+      candidate === "cross_team" ||
+      candidate === "team" ||
+      candidate === "direct"
+    ) {
+      return candidate;
+    }
+    return "all";
+  };
 
   const [channels, setChannels] = useState<ChannelSummary[]>([]);
   const [directory, setDirectory] = useState<DirectoryPerson[]>([]);
@@ -74,7 +95,7 @@ export function MessagingWorkspace({ mode }: { mode: "support" | "team" }) {
   const [activeId, setActiveId] = useState<string | null>(requestedChannel);
   const [activeChannel, setActiveChannel] = useState<ChannelSummary | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [filter, setFilter] = useState<"all" | "cross_team" | "team" | "direct">("all");
+  const [filter, setFilter] = useState<"all" | "support" | "cross_team" | "team" | "direct">(defaultFilter);
   const [loadingList, setLoadingList] = useState(true);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
@@ -197,9 +218,11 @@ export function MessagingWorkspace({ mode }: { mode: "support" | "team" }) {
     }
   }
 
+  const handleCreatePipeline: Pipeline = mode === "support" ? "support" : newPipeline;
+
   async function handleCreate(e: FormEvent) {
     e.preventDefault();
-    const pipe = mode === "support" ? "support" : newPipeline;
+    const pipe = handleCreatePipeline;
     let title = newTitle.trim();
     if (pipe === "direct") {
       const target = otherMembers.find((m) => m.id === newParticipants[0]);
@@ -258,7 +281,7 @@ export function MessagingWorkspace({ mode }: { mode: "support" | "team" }) {
   }
 
   function toggleParticipant(id: string) {
-    if (newPipeline === "direct" && mode === "team") {
+    if (newPipeline === "direct" && mode !== "support") {
       setNewParticipants([id]);
       return;
     }
@@ -276,13 +299,23 @@ export function MessagingWorkspace({ mode }: { mode: "support" | "team" }) {
         <aside className={`${styles.rail} ${mobileShowThread ? styles.mobileHide : ""}`} aria-label="Conversations">
           <div className={styles.railHead}>
             <h2 className={styles.railTitle}>
-              {mode === "support" ? "Support pipeline" : "Team & cross-team"}
+              {mode === "support"
+                ? "Support pipeline"
+                : mode === "team"
+                  ? "Team & cross-team"
+                  : "Support & messages"}
             </h2>
             <button
               type="button"
               className={styles.newBtn}
               onClick={() => {
-                setNewPipeline(mode === "support" ? "support" : "cross_team");
+                setNewPipeline(
+                  mode === "support" || filter === "support"
+                    ? "support"
+                    : filter === "team" || filter === "direct"
+                      ? filter
+                      : "cross_team",
+                );
                 setNewParticipants([]);
                 setNewTitle("");
                 setNewBody("");
@@ -290,19 +323,26 @@ export function MessagingWorkspace({ mode }: { mode: "support" | "team" }) {
                 setCreating(true);
               }}
             >
-              {mode === "support" ? "+ New thread" : "+ New chat"}
+              {mode === "support" ? "+ New thread" : "+ New"}
             </button>
           </div>
 
-          {mode === "team" ? (
+          {mode !== "support" ? (
             <div className={styles.filterTabs} role="tablist" aria-label="Filter conversations">
-              {(
-                [
-                  ["all", "All"],
-                  ["cross_team", "Cross-team"],
-                  ["team", "Teams"],
-                  ["direct", "Direct"],
-                ] as const
+              {(mode === "all"
+                ? ([
+                    ["all", "All"],
+                    ["support", "Support"],
+                    ["cross_team", "Cross-team"],
+                    ["team", "Teams"],
+                    ["direct", "Direct"],
+                  ] as const)
+                : ([
+                    ["all", "All"],
+                    ["cross_team", "Cross-team"],
+                    ["team", "Teams"],
+                    ["direct", "Direct"],
+                  ] as const)
               ).map(([key, label]) => (
                 <button
                   key={key}
@@ -478,7 +518,7 @@ export function MessagingWorkspace({ mode }: { mode: "support" | "team" }) {
               </button>
             </div>
             <div className={styles.modalBody}>
-              {mode === "team" ? (
+              {mode !== "support" ? (
                 <label className={styles.field}>
                   <span>Channel type</span>
                   <select
@@ -488,6 +528,7 @@ export function MessagingWorkspace({ mode }: { mode: "support" | "team" }) {
                       setNewParticipants([]);
                     }}
                   >
+                    {mode === "all" ? <option value="support">Support thread (notifies leads &amp; related parties)</option> : null}
                     <option value="cross_team">Cross-team channel (across teams)</option>
                     <option value="team">Team room</option>
                     <option value="direct">Direct message (1:1)</option>
@@ -495,7 +536,7 @@ export function MessagingWorkspace({ mode }: { mode: "support" | "team" }) {
                 </label>
               ) : null}
 
-              {mode === "team" && newPipeline === "team" && teams.length > 0 ? (
+              {mode !== "support" && newPipeline === "team" && teams.length > 0 ? (
                 <div className={styles.field}>
                   <span>Quick-fill from existing team</span>
                   <div className={styles.memberPicker}>

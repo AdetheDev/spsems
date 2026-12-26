@@ -9,19 +9,23 @@ by calling `register_provider(app, fn)` from their `AppConfig.ready()`.
 Endpoint: `GET /<app>/notifications` (mounted automatically via `profile_urls(app)`).
 """
 
+import hashlib
+import secrets
 from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Annotated, Any, Literal
 
+from django.conf import settings
 from django.db.models import Q
 from django.http import HttpRequest, HttpResponse
 from django.utils import timezone
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from pydantic.alias_generators import to_camel
 
+from . import ratelimit
 from .http import ApiError, methods, ok, parse_uuid, read_json
-from .members import Member, _member_model, audit
-from .models import BroadcastNotification, ChannelMessage, MessageChannel, Task
+from .members import Member, _member_model, audit, find_member
+from .models import BroadcastNotification, ChannelMessage, DeviceNotificationToken, MessageChannel, Task
 from .profile import _me
 from .teams import Teams
 from .teams import load as load_teams
@@ -32,6 +36,47 @@ ProviderFn = Callable[[Member, datetime], list[NotificationItem]]
 _PROVIDERS: dict[str, list[ProviderFn]] = {}
 MAX_ITEMS = 25
 RECENT_WINDOW_DAYS = 14
+MAX_DEVICES_PER_USER = 12
+APP_LABELS = {"labs": "Legend Labs", "console": "SPSEMS Console"}
+
+
+def _app_label(app: str) -> str:
+    return APP_LABELS.get(app) or app.replace("-", " ").replace("_", " ").title()
+
+
+def _token_hash(raw: str) -> str:
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def issue_device_token(
+    user_id: str,
+    app: str,
+    *,
+    device_label: str = "",
+    push_endpoint: str | None = None,
+    push_p256dh: str | None = None,
+    push_auth: str | None = None,
+) -> str:
+    """Mints a read-only notification token bound to this device (persists across sign-out)."""
+    raw = secrets.token_urlsafe(32)
+    DeviceNotificationToken.objects.create(
+        user_id=user_id,
+        token_hash=_token_hash(raw),
+        registered_app=app,
+        device_label=device_label[:120],
+        push_endpoint=push_endpoint,
+        push_p256dh=push_p256dh,
+        push_auth=push_auth,
+    )
+    # Keep at most MAX_DEVICES_PER_USER newest device tokens per person.
+    stale_ids = list(
+        DeviceNotificationToken.objects.filter(user_id=user_id)
+        .order_by("-last_seen_at")
+        .values_list("id", flat=True)[MAX_DEVICES_PER_USER:]
+    )
+    if stale_ids:
+        DeviceNotificationToken.objects.filter(id__in=stale_ids).delete()
+    return raw
 
 
 def register_provider(app: str, provider: ProviderFn) -> None:
@@ -217,7 +262,7 @@ def _core_message_notifications(app: str, me: Member, now: datetime) -> list[Not
         is_dm = ch.pipeline == MessageChannel.Pipeline.DIRECT
         if is_support:
             title = f"Support · {ch.title}"
-            href = f"/support?channel={ch.id}"
+            href = f"/messages?tab=support&channel={ch.id}"
             kind = "support"
             severity = "warning"
         elif is_dm:
@@ -342,25 +387,63 @@ def _sender_capabilities(app: str, me: Member, teams: Teams) -> dict[str, Any]:
     }
 
 
-@methods("GET")
-def feed(request: HttpRequest, app: str) -> HttpResponse:
-    """Returns recent role-scoped local notifications + sender capabilities for this console."""
-    me = _me(request, app)
-    teams = load_teams(app)
-    now = timezone.now()
+def _stamp_app(app: str, items: list[NotificationItem]) -> list[NotificationItem]:
+    base = settings.APP_URLS.get(app, "").rstrip("/")
+    label = _app_label(app)
+    out: list[NotificationItem] = []
+    for item in items:
+        href = item.get("href") or "/overview"
+        url = f"{base}{href}" if base and href.startswith("/") else href
+        out.append({**item, "app": app, "appName": label, "url": url})
+    return out
 
+
+def _collect_for_app(app: str, me: Member, now: datetime) -> list[NotificationItem]:
     items: list[NotificationItem] = _core_task_notifications(app, me, now)
     items.extend(_core_message_notifications(app, me, now))
     items.extend(_core_broadcast_notifications(me, now))
     for provider in _PROVIDERS.get(app, ()):
         items.extend(provider(me, now))
+    return _stamp_app(app, items)
 
-    # Deduplicate by stable ID and sort newest first.
+
+def collect_cross_console(user_id: str, now: datetime) -> list[NotificationItem]:
+    """
+    Aggregates notifications for `user_id` across Legend Labs, SPSEMS Console, and every future
+    console the user belongs to, tagged with each notification's source console & deep URL.
+    The application Owner (Labs owner) also receives SPSEMS school support notifications even if
+    not separately listed in ConsoleMember.
+    """
+    apps = list(dict.fromkeys(["labs", "console", *_PROVIDERS.keys()]))
     by_id: dict[str, NotificationItem] = {}
-    for item in items:
-        by_id.setdefault(item["id"], item)
+    labs_member = find_member("labs", user_id)
+    is_owner = labs_member is not None and labs_member.role == "owner"
 
-    ordered = sorted(by_id.values(), key=lambda x: x["at"], reverse=True)[:MAX_ITEMS]
+    for app_slug in apps:
+        member = find_member(app_slug, user_id)
+        if member is None and app_slug == "console" and is_owner and labs_member is not None:
+            # Ensure the application owner receives school support alerts from SPSEMS Console.
+            member = Member(user_id, labs_member.name, "team_lead")
+        if member is None:
+            continue
+        for item in _collect_for_app(app_slug, member, now):
+            # Prefix non-broadcast IDs by app so cross-console items stay uniquely addressable.
+            key = item["id"] if str(item["id"]).startswith("broadcast:") else f"{app_slug}:{item['id']}"
+            by_id.setdefault(key, {**item, "id": key})
+    return sorted(by_id.values(), key=lambda x: x["at"], reverse=True)[:MAX_ITEMS]
+
+
+@methods("GET")
+def feed(request: HttpRequest, app: str) -> HttpResponse:
+    """
+    Returns recent role-scoped local notifications across all consoles the signed-in user belongs
+    to (tagged with source console + URL) alongside sender capabilities for this console.
+    """
+    me = _me(request, app)
+    teams = load_teams(app)
+    now = timezone.now()
+
+    ordered = collect_cross_console(me.user_id, now)
     return ok(
         {
             "notifications": ordered,
@@ -368,6 +451,93 @@ def feed(request: HttpRequest, app: str) -> HttpResponse:
             "canSend": _sender_capabilities(app, me, teams),
         }
     )
+
+
+class DeviceRegisterBody(BaseModel):
+    device_label: Annotated[str, StringConstraints(strip_whitespace=True, max_length=120)] = ""
+    existing_token: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] | None = None
+    push_endpoint: Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)] | None = None
+    push_p256dh: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)] | None = None
+    push_auth: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] | None = None
+
+    model_config = ConfigDict(alias_generator=to_camel)
+
+
+@methods("POST")
+def register_device(request: HttpRequest, app: str) -> HttpResponse:
+    """
+    Binds the signed-in user's browser/phone to a read-only notification token that persists even
+    after sign-out, delivering notifications from Legend Labs, SPSEMS Console, and future consoles.
+    """
+    me = _me(request, app)
+    body = read_json(request, DeviceRegisterBody) if request.body else DeviceRegisterBody()
+    now = timezone.now()
+
+    if body.existing_token:
+        existing = DeviceNotificationToken.objects.filter(
+            token_hash=_token_hash(body.existing_token), user_id=me.user_id
+        ).first()
+        if existing:
+            updates: dict[str, Any] = {"last_seen_at": now}
+            if body.push_endpoint:
+                updates["push_endpoint"] = body.push_endpoint
+                updates["push_p256dh"] = body.push_p256dh
+                updates["push_auth"] = body.push_auth
+            DeviceNotificationToken.objects.filter(id=existing.id).update(**updates)
+            return ok({"deviceToken": body.existing_token, "reused": True})
+
+    token = issue_device_token(
+        me.user_id,
+        app,
+        device_label=body.device_label,
+        push_endpoint=body.push_endpoint,
+        push_p256dh=body.push_p256dh,
+        push_auth=body.push_auth,
+    )
+    return ok({"deviceToken": token, "reused": False}, status=201)
+
+
+@methods("GET")
+def device_feed(request: HttpRequest, app: str) -> HttpResponse:
+    """
+    Signed-out notification feed authenticated strictly by a read-only device token.
+    Returns notifications from Legend Labs, SPSEMS Console, and any future console this registered
+    account belongs to, whether or not the user is currently logged in.
+    """
+    raw = (
+        request.headers.get("X-Device-Notification-Token", "").strip()
+        or request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
+    )
+    if not raw or len(raw) < 20:
+        raise ApiError(401, "invalid_device_token", "No registered device notification token.")
+    thash = _token_hash(raw)
+    ratelimit.hit("notif:device-feed:tok", thash[:32], limit=240, window_seconds=15 * 60)
+
+    row = DeviceNotificationToken.objects.filter(token_hash=thash).first()
+    if row is None:
+        raise ApiError(
+            401, "invalid_device_token", "This device notification registration is no longer active."
+        )
+
+    now = timezone.now()
+    if (now - row.last_seen_at).total_seconds() >= 300:
+        DeviceNotificationToken.objects.filter(id=row.id).update(last_seen_at=now)
+
+    ordered = collect_cross_console(str(row.user_id), now)
+    return ok({"notifications": ordered, "serverTime": now})
+
+
+class DeviceUnlinkBody(BaseModel):
+    device_token: Annotated[str, StringConstraints(strip_whitespace=True, min_length=20, max_length=200)]
+    model_config = ConfigDict(alias_generator=to_camel)
+
+
+@methods("POST")
+def unlink_device(request: HttpRequest, app: str) -> HttpResponse:
+    """Removes a device's persistent notification registration (works signed in or signed out)."""
+    body = read_json(request, DeviceUnlinkBody)
+    deleted, _ = DeviceNotificationToken.objects.filter(token_hash=_token_hash(body.device_token)).delete()
+    return ok({"unlinked": deleted > 0})
 
 
 class BroadcastBody(BaseModel):

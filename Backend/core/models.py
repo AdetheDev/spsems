@@ -385,3 +385,37 @@ class BroadcastNotification(models.Model):
                 condition=LessThanOrEqual(Length("body"), 1000), name="broadcast_notifs_body_len"
             ),
         ]
+
+
+class DeviceNotificationToken(models.Model):
+    """
+    A device-bound, read-only notification token persisted on a phone or desktop browser so the
+    device keeps receiving local notifications across Legend Labs, SPSEMS Console, and future
+    consoles even after sign-out. Only the SHA-256 hash of the token is stored.
+    """
+
+    id = models.UUIDField(primary_key=True, db_default=models.Func(function="gen_random_uuid"))
+    user = models.ForeignKey(AuthUser, on_delete=models.DB_CASCADE, related_name="+")
+    token_hash = models.TextField(unique=True)
+    # Which console registered this device (labs, console, etc.); feed still aggregates every console
+    # the user belongs to so messages from any channel reach the device.
+    registered_app = models.TextField()
+    device_label = models.TextField(db_default="")
+    # Optional Web Push subscription fields (for closed-browser push delivery when VAPID is configured).
+    push_endpoint = models.TextField(null=True)
+    push_p256dh = models.TextField(null=True)
+    push_auth = models.TextField(null=True)
+    created_at = models.DateTimeField(db_default=Now())
+    last_seen_at = models.DateTimeField(db_default=Now())
+
+    class Meta:
+        db_table = "device_notification_tokens"
+        indexes = [
+            models.Index(fields=["user"], name="device_notif_user_idx"),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(registered_app__regex=APP_SLUG_RE),
+                name="device_notif_app_valid",
+            ),
+        ]

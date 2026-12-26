@@ -21,7 +21,6 @@ import {
   ServerIcon,
   SignOutIcon,
   SlidersIcon,
-  SupportIcon,
   TaskIcon,
   TeamIcon,
 } from "./NavIcons";
@@ -72,7 +71,6 @@ export function ConsoleNav({ user, pendingRequests, pendingTasks, initialCollaps
           { href: "/projects", label: "Projects", Icon: FolderIcon },
           { href: "/tasks", label: "Tasks", Icon: TaskIcon, badge: pendingTasks },
           { href: "/messages", label: "Messages", Icon: ChatIcon },
-          { href: "/support", label: "Support", Icon: SupportIcon },
         ],
       },
       {

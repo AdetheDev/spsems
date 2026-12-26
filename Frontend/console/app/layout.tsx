@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Fraunces, IBM_Plex_Mono, Instrument_Sans, Space_Grotesk } from "next/font/google";
+import { DeviceNotificationDaemon } from "@/components/notifications/DeviceNotificationDaemon";
 import { DEFAULT_FONT, DEFAULT_PALETTE, DEFAULT_THEME, THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
@@ -62,7 +63,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           />
         ) : null}
       </head>
-      <body>{children}</body>
+      <body>
+        {children}
+        <DeviceNotificationDaemon consoleId="spsems-console" consoleName="SPSEMS Console" iconPath="/icon.svg" />
+      </body>
     </html>
   );
 }

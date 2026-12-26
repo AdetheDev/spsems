@@ -59,8 +59,7 @@ export function ConsoleNav({ user, openSupport, pendingTasks, pendingRequests, c
         label: "Operations",
         items: [
           { href: "/overview", label: "Overview", Icon: GridIcon },
-          { href: "/support", label: "Support", Icon: ChatIcon, badge: openSupport },
-          { href: "/messages", label: "Messages", Icon: ChatIcon },
+          { href: "/messages", label: "Messages", Icon: ChatIcon, badge: openSupport },
           { href: "/tasks", label: "Tasks", Icon: TaskIcon, badge: pendingTasks },
         ],
       },
@@ -89,6 +88,7 @@ export function ConsoleNav({ user, openSupport, pendingTasks, pendingRequests, c
   const currentLabel = useMemo(() => {
     if (pathname.startsWith("/profile")) return "Your profile";
     if (pathname.startsWith("/account")) return "Account & security";
+    if (pathname.startsWith("/support")) return "Messages";
     const found = flatItems.find((i) => pathname === i.href || pathname.startsWith(`${i.href}/`));
     return found?.label ?? "SPSEMS Console";
   }, [flatItems, pathname]);
@@ -175,7 +175,7 @@ export function ConsoleNav({ user, openSupport, pendingTasks, pendingRequests, c
 
   const phoneTabs = [
     { href: "/overview", label: "Overview", Icon: GridIcon, badge: 0 },
-    { href: "/support", label: "Support", Icon: ChatIcon, badge: openSupport },
+    { href: "/messages", label: "Messages", Icon: ChatIcon, badge: openSupport },
     null, // centre "+" button
     { href: "/institutions", label: "Schools", Icon: HomeIcon, badge: 0 },
     isLead

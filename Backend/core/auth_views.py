@@ -18,7 +18,7 @@ from django.http import HttpRequest, HttpResponse
 from django.utils import timezone
 from pydantic import AfterValidator, BaseModel, Field, StringConstraints
 
-from . import ratelimit, recovery
+from . import notifications, ratelimit, recovery
 from .http import ApiError, methods, ok, read_json
 from .members import audit, audit_sign_in, find_member, initials, totp_factor_ids
 from .models import AppSession, RecoveryCode
@@ -137,7 +137,9 @@ def sign_in(request: HttpRequest, app: str) -> HttpResponse:
     if claims is None:
         raise RuntimeError("Supabase issued a token that doesn't verify")
 
-    response = ok({"next": start_session(app, claims, from_app=None)})
+    next_step = start_session(app, claims, from_app=None)
+    device_token = notifications.issue_device_token(claims.user_id, app) if next_step != "no-access" else None
+    response = ok({"next": next_step, "deviceToken": device_token})
     write_session_cookies(response, app, tokens)
     return response
 

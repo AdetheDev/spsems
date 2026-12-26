@@ -5,18 +5,18 @@ import { PageHeader } from "@/components/console/PageHeader";
 import { MessagingWorkspace } from "@/components/messaging/MessagingWorkspace";
 
 export const metadata: Metadata = {
-  title: "Support — Legend Labs",
+  title: "Support & Messages — Legend Labs",
 };
 
 export default function SupportPage() {
   return (
     <div className={ui.page}>
       <PageHeader
-        title="Support"
-        subtitle="Support messaging pipeline — every message alerts all related parties on their phone and desktop."
+        title="Messages"
+        subtitle="Unified support threads, team channels, cross-team rooms, and direct messages with instant device notifications."
       />
       <Suspense fallback={null}>
-        <MessagingWorkspace mode="support" />
+        <MessagingWorkspace mode="all" initialTab="support" />
       </Suspense>
     </div>
   );

@@ -8,18 +8,24 @@ import {
   type LocalNotification,
   type NotificationSeverity,
   type StoredNotificationState,
+  ensureDeviceRegistered,
   ensureNotificationServiceWorker,
   fireOsNotification,
   formatRelativeTime,
   getBrowserPermission,
+  getDeviceToken,
   markAllNotificationsRead,
+  markAuthFeedPolled,
   markNotificationRead,
+  openNotificationTarget,
   readNotificationState,
   reconcileNotificationFeed,
   requestBrowserPermission,
   sendTestLocalNotification,
+  subscribeDeviceToken,
   subscribeLocalToasts,
   subscribeNotificationState,
+  unlinkThisDevice,
   updateNotificationPrefs,
 } from "@/lib/notifications";
 import styles from "./NotificationCenter.module.css";
@@ -178,6 +184,7 @@ export function NotificationCenter({ consoleId, consoleName, iconPath = "/icon.s
   const poll = useCallback(async () => {
     try {
       const res = await api<{ notifications: LocalNotification[]; canSend?: SendCapabilities }>("/notifications");
+      markAuthFeedPolled();
       const list = Array.isArray(res?.notifications) ? res.notifications : [];
       setItems(list);
       if (res?.canSend) setCanSend(res.canSend);
@@ -200,9 +207,10 @@ export function NotificationCenter({ consoleId, consoleName, iconPath = "/icon.s
     }
   }, [consoleId, consoleName, iconPath, navigate, pushToast]);
 
-  // Initial fetch, SW registration for mobile phone notifications, gentle polling while visible, and focus refresh.
+  // Initial fetch, device token registration (persists across sign-out), SW registration, gentle polling, and focus refresh.
   useEffect(() => {
     void ensureNotificationServiceWorker();
+    void ensureDeviceRegistered(consoleName);
     let active = true;
     const run = () => {
       if (active) void poll();
@@ -221,7 +229,7 @@ export function NotificationCenter({ consoleId, consoleName, iconPath = "/icon.s
       window.clearInterval(interval);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [poll]);
+  }, [consoleName, poll]);
 
   // Listen for test or manual local toasts dispatched from Settings/Account or other components.
   useEffect(() => {
@@ -273,7 +281,7 @@ export function NotificationCenter({ consoleId, consoleName, iconPath = "/icon.s
   function handleItemClick(item: LocalNotification) {
     markNotificationRead(consoleId, item.id);
     setOpen(false);
-    navigate(item.href);
+    openNotificationTarget(item, navigate);
   }
 
   function openSendModal() {
@@ -491,7 +499,10 @@ export function NotificationCenter({ consoleId, consoleName, iconPath = "/icon.s
                     >
                       <span className={`${styles.dot} ${severityClass(item.severity)}`} aria-hidden="true" />
                       <span className={styles.rowMain}>
-                        <span className={styles.rowTitle}>{item.title}</span>
+                        <span className={styles.rowTitle}>
+                          {item.appName && item.appName !== consoleName ? `${item.appName} · ` : ""}
+                          {item.title}
+                        </span>
                         {item.body ? <span className={styles.rowBody}>{item.body}</span> : null}
                       </span>
                       <span className={styles.rowTime}>{formatRelativeTime(item.at)}</span>
@@ -633,10 +644,13 @@ export function NotificationCenter({ consoleId, consoleName, iconPath = "/icon.s
                 onClick={() => {
                   markNotificationRead(consoleId, toast.id);
                   dismissToast(toast.id);
-                  navigate(toast.href);
+                  openNotificationTarget(toast, navigate);
                 }}
               >
-                <span className={styles.rowTitle}>{toast.title}</span>
+                <span className={styles.rowTitle}>
+                  {toast.appName && toast.appName !== consoleName ? `${toast.appName} · ` : ""}
+                  {toast.title}
+                </span>
                 {toast.body ? <span className={styles.rowBody}>{toast.body}</span> : null}
               </button>
               <button
@@ -663,6 +677,11 @@ export function NotificationPreferencesCard({ consoleId, consoleName, iconPath =
   const stored = useStoredNotificationState(consoleId);
   const [permission, requestPermission] = useBrowserPermission();
   const [feedback, setFeedback] = useState<string | null>(null);
+  const deviceRegistered = useSyncExternalStore(
+    subscribeDeviceToken,
+    () => Boolean(getDeviceToken()),
+    () => false,
+  );
 
   async function toggleDesktop() {
     setFeedback(null);
@@ -756,6 +775,36 @@ export function NotificationPreferencesCard({ consoleId, consoleName, iconPath =
             }}
           >
             {stored.prefs.toastsEnabled ? "On" : "Off"}
+          </button>
+        </div>
+
+        <div className={styles.prefRow}>
+          <div className={styles.prefRowText}>
+            <span className={styles.prefRowLabel}>Signed-out &amp; cross-console alerts</span>
+            <span className={styles.prefRowHint}>
+              {deviceRegistered
+                ? "Registered on this device — receives Legend Labs & SPSEMS Console notifications even after sign-out."
+                : "Not linked on this device — link to keep receiving alerts when signed out."}
+            </span>
+          </div>
+          <button
+            type="button"
+            className={deviceRegistered ? styles.toggleBtnOn : styles.toggleBtn}
+            onClick={async () => {
+              if (deviceRegistered) {
+                await unlinkThisDevice();
+                setFeedback("Unlinked this device from signed-out notifications.");
+              } else {
+                const tok = await ensureDeviceRegistered(consoleName);
+                setFeedback(
+                  tok
+                    ? "Registered this device for signed-out & cross-console notifications."
+                    : "Couldn't register this device. Try again.",
+                );
+              }
+            }}
+          >
+            {deviceRegistered ? "Linked" : "Link device"}
           </button>
         </div>
       </div>

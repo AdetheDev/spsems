@@ -1,9 +1,12 @@
 /**
  * Reusable local-notification engine for Legend Labs, SPSEMS Console, and all future consoles.
  *
- * Every console passes its own `consoleId` (e.g. "spsems-console", "legend-labs", "my-console")
- * so read state, seen-ID deduplication, and device notification preferences stay cleanly isolated
- * per console while syncing live across open tabs of the same console.
+ * Supports:
+ * - Signed-in AND signed-out device delivery via a read-only device notification token
+ * - Cross-console aggregation (delivers alerts from both Legend Labs and SPSEMS Console depending
+ *   on the messaging channel, routing clicks directly to the right console & thread)
+ * - Native phone & desktop notifications via ServiceWorkerRegistration.showNotification() + periodicsync
+ * - Cross-tab deduplication so multiple open tabs never double-fire
  */
 
 export type NotificationSeverity = "info" | "success" | "warning" | "error";
@@ -16,6 +19,12 @@ export type LocalNotification = {
   title: string;
   body: string;
   href: string;
+  /** Source console slug ("labs", "console", etc.) when aggregated across consoles. */
+  app?: string;
+  /** Human-readable source console name ("Legend Labs", "SPSEMS Console"). */
+  appName?: string;
+  /** Absolute URL to the target console & screen (for cross-console navigation). */
+  url?: string;
   at: string;
 };
 
@@ -33,7 +42,10 @@ export type StoredNotificationState = {
 
 export type BrowserNotificationPermission = "granted" | "denied" | "default" | "unsupported";
 
-const MAX_STORED_IDS = 120;
+const MAX_STORED_IDS = 160;
+const DEVICE_TOKEN_KEY = "legend_device_notif_token_v1";
+const DEVICE_TOKEN_EVENT = "legend:device-notif-token:change";
+const AUTH_POLL_STAMP_KEY = "legend_notif_auth_poll_ms";
 
 const DEFAULT_PREFS: NotificationPrefs = {
   desktopEnabled: true,
@@ -74,6 +86,177 @@ export async function requestBrowserPermission(): Promise<BrowserNotificationPer
     return await window.Notification.requestPermission();
   } catch {
     return window.Notification.permission;
+  }
+}
+
+let swRegistrationPromise: Promise<ServiceWorkerRegistration | null> | null = null;
+
+/** Registers `/sw.js` once and syncs the persisted device token for background/signed-out delivery. */
+export function ensureNotificationServiceWorker(): Promise<ServiceWorkerRegistration | null> {
+  if (typeof window === "undefined" || !("serviceWorker" in navigator)) {
+    return Promise.resolve(null);
+  }
+  if (!swRegistrationPromise) {
+    swRegistrationPromise = navigator.serviceWorker
+      .register("/sw.js")
+      .then(() => navigator.serviceWorker.ready)
+      .then((reg) => {
+        const token = getDeviceToken();
+        if (token) {
+          reg.active?.postMessage({ type: "SET_DEVICE_TOKEN", token });
+        }
+        // Register Periodic Background Sync on supporting mobile/desktop browsers (e.g. Android Chrome PWA).
+        const periodic = (reg as ServiceWorkerRegistration & {
+          periodicSync?: { register: (tag: string, opts: { minInterval: number }) => Promise<void> };
+        }).periodicSync;
+        if (periodic) {
+          void periodic.register("legend-notif-sync", { minInterval: 60_000 }).catch(() => {});
+        }
+        return reg;
+      })
+      .catch(() => null);
+  }
+  return swRegistrationPromise;
+}
+
+export function getDeviceToken(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(DEVICE_TOKEN_KEY);
+    return raw && raw.length >= 20 ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveDeviceToken(token: string | null | undefined): void {
+  if (typeof window === "undefined" || !token || token.length < 20) return;
+  try {
+    window.localStorage.setItem(DEVICE_TOKEN_KEY, token);
+    window.dispatchEvent(new Event(DEVICE_TOKEN_EVENT));
+  } catch {
+    // Ignore private-mode storage errors.
+  }
+  void ensureNotificationServiceWorker().then((reg) => {
+    reg?.active?.postMessage({ type: "SET_DEVICE_TOKEN", token });
+  });
+}
+
+export function clearDeviceToken(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(DEVICE_TOKEN_KEY);
+    window.dispatchEvent(new Event(DEVICE_TOKEN_EVENT));
+  } catch {
+    // Ignore storage errors.
+  }
+  void ensureNotificationServiceWorker().then((reg) => {
+    reg?.active?.postMessage({ type: "SET_DEVICE_TOKEN", token: "" });
+  });
+}
+
+export function subscribeDeviceToken(onChange: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === DEVICE_TOKEN_KEY || e.key === null) onChange();
+  };
+  window.addEventListener(DEVICE_TOKEN_EVENT, onChange);
+  window.addEventListener("storage", onStorage);
+  return () => {
+    window.removeEventListener(DEVICE_TOKEN_EVENT, onChange);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+/**
+ * Ensures the currently signed-in account has a persistent device notification token stored on
+ * this phone/browser so alerts keep arriving even after sign-out.
+ */
+export async function ensureDeviceRegistered(deviceLabel = ""): Promise<string | null> {
+  if (typeof window === "undefined") return null;
+  const existing = getDeviceToken();
+  try {
+    const res = await fetch("/api/notifications/device", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      credentials: "same-origin",
+      cache: "no-store",
+      body: JSON.stringify({
+        existingToken: existing,
+        deviceLabel: deviceLabel || navigator.userAgent.slice(0, 100),
+      }),
+    });
+    if (!res.ok) return existing;
+    const data = (await res.json()) as { deviceToken?: string };
+    if (data?.deviceToken) {
+      saveDeviceToken(data.deviceToken);
+      return data.deviceToken;
+    }
+    return existing;
+  } catch {
+    return existing;
+  }
+}
+
+/** Revokes this device's persistent notification token on the server and clears it locally. */
+export async function unlinkThisDevice(): Promise<boolean> {
+  const token = getDeviceToken();
+  clearDeviceToken();
+  if (!token) return true;
+  try {
+    await fetch("/api/notifications/device/unlink", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      cache: "no-store",
+      body: JSON.stringify({ deviceToken: token }),
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Fetches cross-console notifications (Legend Labs + SPSEMS Console + future consoles) using the
+ * persisted device token — works whether or not the user is currently logged in.
+ */
+export async function fetchDeviceFeed(): Promise<LocalNotification[] | null> {
+  const token = getDeviceToken();
+  if (!token) return null;
+  try {
+    const res = await fetch("/api/notifications/device-feed", {
+      method: "GET",
+      headers: { "X-Device-Notification-Token": token },
+      cache: "no-store",
+    });
+    if (res.status === 401) {
+      clearDeviceToken();
+      return null;
+    }
+    if (!res.ok) return null;
+    const data = (await res.json()) as { notifications?: LocalNotification[] };
+    return Array.isArray(data?.notifications) ? data.notifications : [];
+  } catch {
+    return null;
+  }
+}
+
+export function markAuthFeedPolled(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(AUTH_POLL_STAMP_KEY, String(Date.now()));
+  } catch {
+    // Ignore.
+  }
+}
+
+export function wasAuthFeedPolledRecently(withinMs = 15_000): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    const stamp = Number(window.localStorage.getItem(AUTH_POLL_STAMP_KEY) || "0");
+    return Date.now() - stamp < withinMs;
+  } catch {
+    return false;
   }
 }
 
@@ -148,8 +331,8 @@ export function markAllNotificationsRead(consoleId: string, ids: string[]): Stor
  * Reconciles freshly fetched notifications against persisted `seenIds`:
  * - On the very first load on a device, seeds `seenIds` so existing backlog items appear in the
  *   inbox badge without firing a burst of OS popups.
- * - On every subsequent poll, returns newly arrived items and immediately marks them seen so
- *   sibling browser tabs won't double-notify.
+ * - On every subsequent poll, returns newly arrived items and immediately marks them seen (in
+ *   both localStorage and the Service Worker cache) so sibling tabs / SW sync never double-fire.
  */
 export function reconcileNotificationFeed(
   consoleId: string,
@@ -164,6 +347,9 @@ export function reconcileNotificationFeed(
       initialized: true,
       seenIds: Array.from(new Set([...current.seenIds, ...incomingIds])),
     });
+    void ensureNotificationServiceWorker().then((reg) => {
+      reg?.active?.postMessage({ type: "MARK_SEEN", ids: incomingIds });
+    });
     return { newlyArrived: [], state: seeded };
   }
 
@@ -173,9 +359,13 @@ export function reconcileNotificationFeed(
     return { newlyArrived: [], state: current };
   }
 
+  const newIds = newlyArrived.map((item) => item.id);
   const next = writeNotificationState(consoleId, {
     ...current,
-    seenIds: [...current.seenIds, ...newlyArrived.map((item) => item.id)],
+    seenIds: [...current.seenIds, ...newIds],
+  });
+  void ensureNotificationServiceWorker().then((reg) => {
+    reg?.active?.postMessage({ type: "MARK_SEEN", ids: newIds });
   });
   return { newlyArrived, state: next };
 }
@@ -195,20 +385,23 @@ export function subscribeNotificationState(consoleId: string, onChange: () => vo
   };
 }
 
-let swRegistrationPromise: Promise<ServiceWorkerRegistration | null> | null = null;
-
-/** Registers `/sw.js` once so mobile phones (Android Chrome & iOS PWAs) can display native OS notifications. */
-export function ensureNotificationServiceWorker(): Promise<ServiceWorkerRegistration | null> {
-  if (typeof window === "undefined" || !("serviceWorker" in navigator)) {
-    return Promise.resolve(null);
+/** Navigates to either a same-console path or another console's absolute URL. */
+export function openNotificationTarget(
+  item: Pick<LocalNotification, "href" | "url">,
+  routerPush?: (href: string) => void,
+): void {
+  if (typeof window === "undefined") return;
+  const target = item.url || item.href || "/overview";
+  try {
+    const parsed = new URL(target, window.location.origin);
+    if (parsed.origin === window.location.origin && routerPush) {
+      routerPush(`${parsed.pathname}${parsed.search}${parsed.hash}`);
+      return;
+    }
+    window.location.assign(parsed.href);
+  } catch {
+    if (item.href.startsWith("/") && routerPush) routerPush(item.href);
   }
-  if (!swRegistrationPromise) {
-    swRegistrationPromise = navigator.serviceWorker
-      .register("/sw.js")
-      .then(() => navigator.serviceWorker.ready)
-      .catch(() => null);
-  }
-  return swRegistrationPromise;
 }
 
 export function fireOsNotification(
@@ -218,9 +411,12 @@ export function fireOsNotification(
   options: { iconPath?: string; onNavigate?: (href: string) => void } = {},
 ): boolean {
   if (getBrowserPermission() !== "granted") return false;
-  const tag = `${consoleId}:${item.id}`;
+  const tag = `device:${item.id}`;
   const icon = options.iconPath ?? "/icon.svg";
-  const body = item.body || consoleName;
+  const sourceLabel = item.appName && item.appName !== consoleName ? `[${item.appName}] ` : "";
+  const title = `${sourceLabel}${item.title}`;
+  const body = item.body || item.appName || consoleName;
+  const targetHref = item.url || item.href || "/overview";
 
   // Prefer ServiceWorkerRegistration.showNotification() so Android Chrome & mobile PWAs
   // receive native phone notifications (direct `new Notification()` throws on Android).
@@ -228,21 +424,21 @@ export function fireOsNotification(
     void ensureNotificationServiceWorker().then((reg) => {
       if (reg && "showNotification" in reg) {
         return reg
-          .showNotification(item.title, {
+          .showNotification(title, {
             body,
             tag,
             icon,
             badge: icon,
-            data: { href: item.href || "/overview" },
+            data: { href: targetHref },
           })
           .catch(() => {});
       }
       try {
-        const n = new window.Notification(item.title, { body, tag, icon });
+        const n = new window.Notification(title, { body, tag, icon });
         n.onclick = () => {
           window.focus();
           n.close();
-          if (item.href && options.onNavigate) options.onNavigate(item.href);
+          openNotificationTarget(item, options.onNavigate);
         };
       } catch {
         // Unsupported direct Notification constructor on mobile browser.
@@ -253,13 +449,11 @@ export function fireOsNotification(
   }
 
   try {
-    const n = new window.Notification(item.title, { body, tag, icon });
+    const n = new window.Notification(title, { body, tag, icon });
     n.onclick = () => {
       window.focus();
       n.close();
-      if (item.href && options.onNavigate) {
-        options.onNavigate(item.href);
-      }
+      openNotificationTarget(item, options.onNavigate);
     };
     return true;
   } catch {
@@ -296,8 +490,9 @@ export function sendTestLocalNotification(
     kind: "system",
     severity: "success",
     title: `${consoleName} notifications are active`,
-    body: "Local desktop and in-app alerts are configured on this device.",
+    body: "Local phone and desktop alerts are active on this device (even when signed out).",
     href: "/overview",
+    appName: consoleName,
     at: new Date().toISOString(),
   };
   const state = readNotificationState(consoleId);
