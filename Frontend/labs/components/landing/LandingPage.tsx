@@ -1,37 +1,101 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { LabsMark } from "@/components/console/LabsMark";
 import { ThemeToggle } from "@/components/console/ThemeToggle";
 import { DEFAULT_THEME, currentTheme, onThemeChange } from "@/lib/theme";
-import { InteractivePlayground, type DemoRole } from "./InteractivePlayground";
-import { LandingThreeScene } from "./LandingThreeScene";
-import { SystemTopology } from "./SystemTopology";
+import { LandingStage3D } from "./LandingStage3D";
 import styles from "./LandingPage.module.css";
 
-const HANDOFF_STEPS = [
-  { step: "01", title: "Session verified", detail: "Legend Labs checks your TOTP two-step session (aal2)." },
-  { step: "02", title: "256-bit code minted", detail: "Only its SHA-256 hash is stored in Postgres with a 60s expiry." },
-  { step: "03", title: "Fragment transfer", detail: "Code passes in /handoff#code=… — never touches a server log." },
-  { step: "04", title: "Console session live", detail: "Atomic single-use redeem sets httpOnly __Host- cookies." },
-];
+type DemoRole = "Owner" | "Admin" | "Developer";
+
+const CHAPTERS = [
+  { id: "overview", num: "01", label: "Overview" },
+  { id: "deploys", num: "02", label: "Deploys" },
+  { id: "sso", num: "03", label: "Console SSO" },
+  { id: "workspace", num: "04", label: "Workspace" },
+  { id: "mobile", num: "05", label: "Mobile & Access" },
+] as const;
+
+function ArrowRightIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path d="M3.5 8h9m0 0-3.5-3.5M12.5 8 9 11.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function ChevronDownIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
 
 const VERCEL_LOGS = {
   succeeded: [
-    "11:42:08  vercel.resolve  spsems-console.vercel.app → prj_spsems_prod",
-    "11:42:09  build.compile   Next.js 16.4.6 (Turbopack) · Compiled in 4.2s",
-    "11:42:12  build.static    Generating static pages (18/18) · 0 warnings",
-    "11:42:14  deploy.ready    Deployment dpl_9f4k2 LIVE in dub1 (94ms)",
-    "11:42:15  labs.recorded   Environment Production marked Healthy",
+    "11:42:08  resolve  spsems-console.vercel.app -> prj_spsems",
+    "11:42:09  compile  Next.js 16.4.6 (Turbopack) · 4.2s",
+    "11:42:12  static   18/18 pages built · 0 warnings",
+    "11:42:14  ready    dpl_9f4k2 LIVE in dub1 (94ms)",
+    "11:42:15  labs     Production Healthy · audit logged",
   ],
   failed: [
-    "11:18:02  vercel.resolve  spsems-staging.vercel.app → prj_spsems_stage",
-    "11:18:05  build.compile   Type error in setup-codes/page.tsx:42",
-    "11:18:05  ERROR           Property 'expiresAt' does not exist on SetupCode",
-    "11:18:06  deploy.error    Deployment dpl_7c1m8 FAILED (exit code 1)",
-    "11:18:07  labs.alerted    Staging marked Needs attention · owners emailed",
+    "11:18:02  resolve  spsems-staging.vercel.app -> prj_stage",
+    "11:18:05  compile  Type error in setup-codes/page.tsx:42",
+    "11:18:05  ERROR    Property 'expiresAt' missing on SetupCode",
+    "11:18:06  deploy   dpl_7c1m8 FAILED (exit code 1)",
+    "11:18:07  labs     Staging Needs attention · team alerted",
   ],
+} as const;
+
+const HANDOFF_STEPS = [
+  { step: "01", title: "2FA session verified", detail: "Checks active TOTP two-step Legend Labs session (aal2)." },
+  { step: "02", title: "256-bit code minted", detail: "Stores only a SHA-256 hash in Postgres with a 60s expiry." },
+  { step: "03", title: "Fragment transfer", detail: "Passes code via /handoff#code=... — never touches server logs." },
+  { step: "04", title: "Console live", detail: "Atomic single-use redeem sets httpOnly __Host- cookies." },
+] as const;
+
+const ROLE_PROFILES: Record<
+  DemoRole,
+  {
+    badge: string;
+    summary: string;
+    capabilities: { label: string; allowed: boolean }[];
+  }
+> = {
+  Owner: {
+    badge: "Full control · 2FA enforced",
+    summary: "Owns project rosters, approves tasks, broadcasts to all teams, and opens every console.",
+    capabilities: [
+      { label: "Add & remove project teammates", allowed: true },
+      { label: "Broadcast alerts to everyone or specific teams", allowed: true },
+      { label: "Approve tasks & manage school support threads", allowed: true },
+      { label: "Zero-login SSO into SPSEMS & future consoles", allowed: true },
+    ],
+  },
+  Admin: {
+    badge: "Team Lead · Scoped operations",
+    summary: "Coordinates team task queues, sends team-scoped notifications, and monitors deploy health.",
+    capabilities: [
+      { label: "Add & remove project teammates", allowed: false },
+      { label: "Notify own team members or specific teammates", allowed: true },
+      { label: "Assign tasks & review cross-team messages", allowed: true },
+      { label: "Zero-login SSO into assigned consoles", allowed: true },
+    ],
+  },
+  Developer: {
+    badge: "Builder · Ship & observe",
+    summary: "Tracks Vercel build logs, updates assigned tasks, chats cross-team, and inspects site analytics.",
+    capabilities: [
+      { label: "Add & remove project teammates", allowed: false },
+      { label: "Trigger workspace-wide broadcast alerts", allowed: false },
+      { label: "Complete assigned tasks & post in team channels", allowed: true },
+      { label: "Inspect live Vercel deploys & track.js traffic", allowed: true },
+    ],
+  },
 };
 
 const TRACK_SNIPPET = `<script defer src="https://legend-labs.vercel.app/track.js"
@@ -49,140 +113,129 @@ function getReducedMotion(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
-
 export function LandingPage() {
-  const [demoRole, setDemoRole] = useState<DemoRole>("Owner");
-  const [ssoView, setSsoView] = useState<"project" | "console">("project");
-  const [ssoStep, setSsoStep] = useState(3);
+  const [activeChapter, setActiveChapter] = useState(0);
   const [logMode, setLogMode] = useState<"succeeded" | "failed">("succeeded");
+  const [ssoStep, setSsoStep] = useState(3);
+  const [ssoPulseSeq, setSsoPulseSeq] = useState(0);
+  const [demoRole, setDemoRole] = useState<DemoRole>("Owner");
   const [copiedSnippet, setCopiedSnippet] = useState(false);
-  const [beaconCount, setBeaconCount] = useState(142);
 
-  const pageRef = useRef<HTMLDivElement | null>(null);
-  const progressRef = useRef<HTMLDivElement | null>(null);
-  const playUnfoldRef = useRef<HTMLDivElement | null>(null);
-  const phoneRef = useRef<HTMLDivElement | null>(null);
+  const progressBarRef = useRef<HTMLDivElement | null>(null);
+  const ssoTimersRef = useRef<number[]>([]);
 
   const mode = useSyncExternalStore(onThemeChange, currentTheme, () => DEFAULT_THEME);
   const reducedMotion = useSyncExternalStore(subscribeReducedMotion, getReducedMotion, () => false);
-  const suffix = mode === "light" ? "light" : "dark";
 
-  // Local real app screenshot paths used as full-bleed section background images (0 external images)
-  const bgOverview = `url("/landing/labs-overview-${suffix}.webp")`;
-  const bgProject = `url("/landing/labs-project-${suffix}.webp")`;
-  const bgConsole = `url("/landing/console-overview-${suffix}.webp")`;
-  const bgAnalytics = `url("/landing/labs-analytics-${suffix}.webp")`;
-  const bgMobile = `url("/landing/labs-mobile-${suffix}.webp")`;
-
-  // Continuous GPU scroll choreography + scroll-triggered split reveals
+  // Smooth top scroll-progress hairline without triggering React re-renders
   useEffect(() => {
-    const root = pageRef.current;
-    if (!root) return;
-
-    const revealNodes = Array.from(root.querySelectorAll<HTMLElement>("[data-reveal]"));
-    if (reducedMotion || typeof IntersectionObserver === "undefined") {
-      revealNodes.forEach((n) => n.setAttribute("data-visible", "true"));
-      return;
-    }
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            entry.target.setAttribute("data-visible", "true");
-            observer.unobserve(entry.target);
-          }
-        }
-      },
-      { threshold: 0.12, rootMargin: "0px 0px -40px 0px" },
-    );
-    revealNodes.forEach((n) => observer.observe(n));
-
     let raf = 0;
-    const updateScroll = () => {
+    const syncBar = () => {
       raf = 0;
-      const y = window.scrollY;
-      const vh = window.innerHeight || 900;
-      const maxScroll = Math.max(1, document.documentElement.scrollHeight - vh);
-      const totalP = clamp(y / maxScroll, 0, 1);
-
-      if (progressRef.current) {
-        progressRef.current.style.transform = `scaleX(${totalP.toFixed(4)})`;
-      }
-
-      const isDesktop = window.innerWidth >= 1024;
-      if (playUnfoldRef.current && isDesktop) {
-        const rect = playUnfoldRef.current.getBoundingClientRect();
-        const p = clamp((vh - rect.top) / (vh * 0.72), 0, 1);
-        const eased = 1 - Math.pow(1 - p, 3);
-        const rx = (1 - eased) * 6.5;
-        const sc = 0.96 + eased * 0.04;
-        const ty = (1 - eased) * 24;
-        playUnfoldRef.current.style.transform = `perspective(1400px) translate3d(0, ${ty.toFixed(1)}px, 0) rotateX(${rx.toFixed(2)}deg) scale(${sc.toFixed(4)})`;
-      }
-
-      if (phoneRef.current && isDesktop) {
-        const rect = phoneRef.current.getBoundingClientRect();
-        const offset = (rect.top + rect.height / 2 - vh / 2) / vh;
-        const py = clamp(offset * 44, -32, 32);
-        phoneRef.current.style.transform = `translate3d(0, ${py.toFixed(1)}px, 0)`;
-      }
+      const bar = progressBarRef.current;
+      if (!bar) return;
+      const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      const p = Math.max(0, Math.min(1, window.scrollY / maxScroll));
+      bar.style.transform = `scaleX(${p.toFixed(4)})`;
     };
-
     const onScroll = () => {
-      if (!raf) raf = requestAnimationFrame(updateScroll);
+      if (!raf) raf = window.requestAnimationFrame(syncBar);
     };
-
-    updateScroll();
+    syncBar();
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll, { passive: true });
     return () => {
-      observer.disconnect();
+      if (raf) window.cancelAnimationFrame(raf);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
-      if (raf) cancelAnimationFrame(raf);
     };
-  }, [reducedMotion]);
+  }, []);
 
-  function replaySso() {
+  useEffect(() => {
+    return () => {
+      ssoTimersRef.current.forEach((id) => window.clearTimeout(id));
+    };
+  }, []);
+
+  const jumpToChapter = useCallback(
+    (index: number) => {
+      const target = CHAPTERS[index];
+      if (!target) return;
+      const el = document.getElementById(target.id);
+      if (el) {
+        el.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
+      }
+    },
+    [reducedMotion],
+  );
+
+  const replaySsoHandoff = useCallback(() => {
+    ssoTimersRef.current.forEach((id) => window.clearTimeout(id));
+    ssoTimersRef.current = [];
+    setSsoPulseSeq((n) => n + 1);
     setSsoStep(0);
-    setSsoView("project");
-    window.setTimeout(() => setSsoStep(1), 240);
-    window.setTimeout(() => setSsoStep(2), 500);
-    window.setTimeout(() => {
-      setSsoStep(3);
-      setSsoView("console");
-    }, 780);
-  }
+    [1, 2, 3].forEach((step, idx) => {
+      const id = window.setTimeout(() => setSsoStep(step), (idx + 1) * 340);
+      ssoTimersRef.current.push(id);
+    });
+  }, []);
 
-  async function copySnippet() {
+  const copySnippet = useCallback(async () => {
     try {
       await navigator.clipboard.writeText(TRACK_SNIPPET);
       setCopiedSnippet(true);
       window.setTimeout(() => setCopiedSnippet(false), 1800);
-    } catch {}
-  }
+    } catch {
+      setCopiedSnippet(true);
+      window.setTimeout(() => setCopiedSnippet(false), 1800);
+    }
+  }, []);
+
+  const roleProfile = ROLE_PROFILES[demoRole];
 
   return (
-    <div ref={pageRef} className={styles.page}>
-      <LandingThreeScene mode={mode} reducedMotion={reducedMotion} />
-      {/* Sticky Frosted-Glass Header + Scroll Progress Rail */}
+    <div className={styles.page}>
+      {/* Full-viewport interactive Three.js 3D spatial world */}
+      <LandingStage3D
+        mode={mode}
+        reducedMotion={reducedMotion}
+        logMode={logMode}
+        ssoPulseSeq={ssoPulseSeq}
+        activeRole={demoRole}
+        onChapterChange={setActiveChapter}
+      />
+
+      {/* Subtle top-edge scroll progress hairline */}
+      <div className={styles.progressTrack} aria-hidden="true">
+        <div ref={progressBarRef} className={styles.progressFill} />
+      </div>
+
+      {/* Sticky Apple Liquid Glass Header (NO Quick Jump) */}
       <header className={styles.header}>
         <div className={styles.headerInner}>
-          <Link href="/" className={styles.brand}>
-            <span className={styles.brandMark} aria-hidden="true">
-              <LabsMark size={13} />
+          <button
+            type="button"
+            className={styles.brand}
+            onClick={() => jumpToChapter(0)}
+            aria-label="Legend Labs — Back to top"
+          >
+            <span className={styles.brandIcon}>
+              <LabsMark size={22} />
             </span>
             <span className={styles.brandName}>Legend Labs</span>
-          </Link>
+          </button>
 
-          <nav className={styles.nav} aria-label="Primary">
-            <a href="#system">System</a>
-            <a href="#playground">Playground</a>
-            <a href="#sso">Console SSO</a>
-            <a href="#vercel-sync">Deploy Logs</a>
-            <a href="#telemetry">Telemetry</a>
+          <nav className={styles.nav} aria-label="Landing chapters">
+            {CHAPTERS.map((ch, idx) => (
+              <button
+                key={ch.id}
+                type="button"
+                className={`${styles.navLink} ${activeChapter === idx ? styles.navLinkActive : ""}`}
+                onClick={() => jumpToChapter(idx)}
+              >
+                {ch.label}
+              </button>
+            ))}
           </nav>
 
           <div className={styles.headerActions}>
@@ -192,321 +245,339 @@ export function LandingPage() {
             </Link>
           </div>
         </div>
-        <div ref={progressRef} className={styles.scrollProgress} aria-hidden="true" />
       </header>
 
+      {/* Right-Edge Desktop Spatial Waypoint Rail */}
+      <aside className={styles.chapterRail} aria-label="3D chapter navigation">
+        {CHAPTERS.map((ch, idx) => (
+          <button
+            key={ch.id}
+            type="button"
+            className={`${styles.railBtn} ${activeChapter === idx ? styles.railBtnActive : ""}`}
+            onClick={() => jumpToChapter(idx)}
+            aria-label={`Jump to ${ch.num} ${ch.label}`}
+            aria-current={activeChapter === idx ? "step" : undefined}
+          >
+            <span className={styles.railNum}>{ch.num}</span>
+            <span className={styles.railDot} />
+            <span className={styles.railLabel}>{ch.label}</span>
+          </button>
+        ))}
+      </aside>
+
+      {/* 5 Scroll-Choreographed Spatial Chapters Over the 3D Stage */}
       <main className={styles.main}>
         {/* ================================================================
-            SPLIT SECTION 1: Hero Narrative | Full-Bleed Overview BG + Topology
+            CHAPTER 01 — HERO & CENTRAL 3D COMMAND CORE
             ================================================================ */}
-        <section id="system" className={styles.splitSection}>
-          <div className={styles.splitCopyPane}>
-            <div className={styles.paneInner}>
-              <p className={`${styles.kicker} ${styles.enter1}`}>Internal Engineering Console</p>
-              <h1 className={`${styles.heroTitle} ${styles.enter2}`}>
-                Run every project, log, and console from one place.
-              </h1>
-              <p className={`${styles.heroLead} ${styles.enter3}`}>
-                Legend Labs unifies team roles and two-step gates, pulls Vercel build logs
-                automatically by entered domain, tracks cookie-free site analytics, and launches
-                product consoles straight from each project page.
-              </p>
+        <section id="overview" className={`${styles.chapter} ${styles.alignLeft}`}>
+          <div className={styles.stageWindow} aria-hidden="true" />
+          <div className={`${styles.hudCard} ${styles.heroCard}`}>
+            <div className={styles.eyebrowRow}>
+              <span className={styles.liveDot} />
+              <span className={styles.eyebrow}>01 · Legend Labs Control Plane</span>
+            </div>
 
-              <div className={`${styles.heroActions} ${styles.enter4}`}>
-                <Link href="/sign-in" className={styles.primaryBtn}>
-                  Sign in to Legend Labs
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M5 12h14" />
-                    <path d="m13 6 6 6-6 6" />
-                  </svg>
-                </Link>
-                <Link href="/overview" className={styles.secondaryBtn}>
-                  Open workspace
-                </Link>
+            <h1 className={styles.heroTitle}>
+              One command deck for every product you run.
+            </h1>
+
+            <p className={styles.lead}>
+              Inspect live Vercel deploy logs, open dedicated product consoles with zero second login,
+              coordinate team tasks, and deliver cross-console alerts from one calm workspace.
+            </p>
+
+            <div className={styles.ctaRow}>
+              <Link href="/sign-in" className={styles.primaryCta}>
+                Sign in to Legend Labs
+                <ArrowRightIcon />
+              </Link>
+              <Link href="/create-account" className={styles.secondaryCta}>
+                Create teammate account
+              </Link>
+            </div>
+
+            <div className={styles.specStrip}>
+              <div className={styles.specItem}>
+                <span className={styles.specVal}>60s</span>
+                <span className={styles.specKey}>SHA-256 SSO</span>
+              </div>
+              <div className={styles.specDivider} aria-hidden="true" />
+              <div className={styles.specItem}>
+                <span className={styles.specVal}>5 min</span>
+                <span className={styles.specKey}>Vercel log sync</span>
+              </div>
+              <div className={styles.specDivider} aria-hidden="true" />
+              <div className={styles.specItem}>
+                <span className={styles.specVal}>1.3 KB</span>
+                <span className={styles.specKey}>Cookie-free track.js</span>
               </div>
             </div>
-          </div>
 
-          <div
-            className={styles.splitMediaPane}
-            style={{ backgroundImage: bgOverview }}
-            role="region"
-            aria-label="Legend Labs Overview background with interactive system topology"
-          >
-            <div className={styles.mediaScrim} aria-hidden="true" />
-            <div className={`${styles.mediaOverlay} ${styles.enter4}`}>
-              <SystemTopology />
-            </div>
-          </div>
-        </section>
-
-        {/* ================================================================
-            SPLIT SECTION 2: Full-Bleed Project Background + Frosted Playground
-            ================================================================ */}
-        <section
-          id="playground"
-          className={styles.canvasBand}
-          style={{ backgroundImage: bgProject }}
-        >
-          <div className={styles.canvasScrim} aria-hidden="true" />
-          <div className={styles.canvasInner}>
-            <div className={styles.bandHead} data-reveal="up">
-              <p className={styles.kicker}>Interactive Preview</p>
-              <h2 className={styles.bandTitle}>Feel how roles, 2FA, and the sidebar respond.</h2>
-              <p className={styles.bandLead}>
-                Switch roles, toggle two-step verification, collapse the sidebar from the logo, or
-                mint a console handoff right here—floating over the live project workspace.
-              </p>
-            </div>
-            <div ref={playUnfoldRef} className={styles.unfoldLayer}>
-              <InteractivePlayground role={demoRole} onRoleChange={setDemoRole} />
-            </div>
+            <button
+              type="button"
+              className={styles.scrollCue}
+              onClick={() => jumpToChapter(1)}
+            >
+              <span>Scroll to fly through the 3D workspace</span>
+              <span className={styles.scrollArrow}>
+                <ChevronDownIcon />
+              </span>
+            </button>
           </div>
         </section>
 
         {/* ================================================================
-            SPLIT SECTION 3: Console SSO Narrative | Full-Bleed Switchable BG
+            CHAPTER 02 — PROJECTS & AUTOMATIC VERCEL DEPLOY SYNC
             ================================================================ */}
-        <section id="sso" className={styles.splitSection}>
-          <div className={styles.splitCopyPane}>
-            <div className={styles.paneInner} data-reveal="up">
-              <p className={styles.kicker}>01 · Per-Project Console SSO</p>
-              <h2 className={styles.bandTitle}>No separate console logins. Open from the project.</h2>
-              <p className={styles.bandLead}>
-                Direct sign-in forms on SPSEMS Console are gone. Open the project in Legend Labs
-                and hand off a verified session in under a second.
-              </p>
+        <section id="deploys" className={`${styles.chapter} ${styles.alignRight}`}>
+          <div className={styles.stageWindow} aria-hidden="true" />
+          <div className={styles.hudCard}>
+            <div className={styles.eyebrowRow}>
+              <span className={styles.eyebrow}>02 · Projects & Automatic Vercel Sync</span>
+            </div>
 
-              <div className={styles.artifactCard}>
-                <div className={styles.artifactHead}>
-                  <span>Handoff sequence</span>
-                  <button type="button" className={styles.replayBtn} onClick={replaySso}>
-                    Replay handoff
+            <h2 className={styles.chapterTitle}>
+              Every deploy log recorded straight from Vercel.
+            </h2>
+
+            <p className={styles.body}>
+              Enter a project&apos;s domain once. Legend Labs resolves your Vercel project across personal
+              and team scopes, pulls every deployment build log automatically, and flags broken builds
+              before users notice.
+            </p>
+
+            <div className={styles.terminal}>
+              <div className={styles.terminalHead}>
+                <span className={styles.terminalTitle}>Vercel Sync Stream</span>
+                <div className={styles.segmented} role="tablist" aria-label="Deploy log state">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={logMode === "succeeded"}
+                    className={`${styles.segBtn} ${logMode === "succeeded" ? styles.segBtnOk : ""}`}
+                    onClick={() => setLogMode("succeeded")}
+                  >
+                    Succeeded
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={logMode === "failed"}
+                    className={`${styles.segBtn} ${logMode === "failed" ? styles.segBtnFail : ""}`}
+                    onClick={() => setLogMode("failed")}
+                  >
+                    Failed
                   </button>
                 </div>
-                <ol className={styles.stepList}>
-                  {HANDOFF_STEPS.map((item, idx) => (
-                    <li
-                      key={item.step}
-                      className={`${styles.stepRow} ${idx <= ssoStep ? styles.stepRowDone : ""}`}
-                    >
-                      <span className={styles.stepBadge}>{item.step}</span>
-                      <div>
-                        <strong>{item.title}</strong>
-                        <span>{item.detail}</span>
-                      </div>
-                    </li>
-                  ))}
-                </ol>
               </div>
-            </div>
-          </div>
 
-          <div
-            className={`${styles.splitMediaPane} ${styles.splitMediaVisual}`}
-            style={{ backgroundImage: ssoView === "project" ? bgProject : bgConsole }}
-            data-reveal="scale"
-          >
-            <div className={styles.mediaEdgeScrim} aria-hidden="true" />
-            <div className={styles.mediaCornerTop}>
-              <div className={styles.segmented} role="tablist" aria-label="Switch background screen">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={ssoView === "project"}
-                  className={ssoView === "project" ? styles.segActive : styles.segBtn}
-                  onClick={() => setSsoView("project")}
-                >
-                  Project page
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={ssoView === "console"}
-                  className={ssoView === "console" ? styles.segActive : styles.segBtn}
-                  onClick={() => setSsoView("console")}
-                >
-                  SPSEMS Console
-                </button>
+              <div className={styles.terminalBody} role="region" aria-live="polite">
+                {VERCEL_LOGS[logMode].map((line, i) => (
+                  <div
+                    key={line}
+                    className={`${styles.logLine} ${
+                      logMode === "failed" && i >= 2 ? styles.logLineErr : ""
+                    } ${logMode === "succeeded" && i >= 3 ? styles.logLineOk : ""}`}
+                  >
+                    {line}
+                  </div>
+                ))}
               </div>
             </div>
 
-            <div className={styles.mediaGlassBadge}>
-              <span className={styles.badgeEyebrow}>
-                {ssoView === "project" ? "Origin · Legend Labs" : "Target · SPSEMS Console"}
+            <div className={styles.metaFooter}>
+              <span>Auto-polled via pg_cron · Manual sync anytime</span>
+              <span className={logMode === "failed" ? styles.pillDanger : styles.pillSuccess}>
+                {logMode === "failed" ? "3D conduit: Alert" : "3D conduit: Healthy"}
               </span>
-              <strong>
-                {ssoView === "project"
-                  ? "Click Open console directly from the project header"
-                  : "Signed in automatically via 60s SHA-256 fragment token"}
-              </strong>
             </div>
           </div>
         </section>
 
         {/* ================================================================
-            SPLIT SECTION 4: Full-Bleed Overview BG + Build Logs | Narrative
+            CHAPTER 03 — ZERO-LOGIN DEDICATED CONSOLE SSO
             ================================================================ */}
-        <section id="vercel-sync" className={`${styles.splitSection} ${styles.splitReverse}`}>
-          <div
-            className={styles.splitMediaPane}
-            style={{ backgroundImage: bgOverview }}
-            data-reveal="scale"
-          >
-            <div className={styles.mediaScrim} aria-hidden="true" />
-            <div className={styles.mediaOverlay}>
-              <div className={styles.artifactCard}>
-                <div className={styles.artifactHead}>
-                  <span>Vercel build log sync</span>
-                  <div className={styles.segmented} role="group" aria-label="Sample deploy outcome">
-                    <button
-                      type="button"
-                      className={logMode === "succeeded" ? styles.segActive : styles.segBtn}
-                      onClick={() => setLogMode("succeeded")}
-                    >
-                      READY
-                    </button>
-                    <button
-                      type="button"
-                      className={logMode === "failed" ? styles.segActive : styles.segBtn}
-                      onClick={() => setLogMode("failed")}
-                    >
-                      ERROR
-                    </button>
-                  </div>
-                </div>
-                <pre className={styles.codeBlock}>
-                  {VERCEL_LOGS[logMode].map((line, i) => (
-                    <span
-                      key={`${logMode}-${i}`}
-                      className={`${styles.logLine} ${line.includes("ERROR") || line.includes("FAILED") ? styles.logLineErr : ""}`}
-                      style={{ animationDelay: `${i * 55}ms` }}
-                    >
-                      {line}
-                    </span>
-                  ))}
-                </pre>
-              </div>
+        <section id="sso" className={`${styles.chapter} ${styles.alignLeft}`}>
+          <div className={styles.stageWindow} aria-hidden="true" />
+          <div className={styles.hudCard}>
+            <div className={styles.eyebrowRow}>
+              <span className={styles.eyebrow}>03 · Zero-Login Console Handoff</span>
+            </div>
+
+            <h2 className={styles.chapterTitle}>
+              Launch any product console with zero second login.
+            </h2>
+
+            <p className={styles.body}>
+              Dedicated consoles like SPSEMS never carry a separate login wall. Open any console right
+              from its project page using a 60-second single-use fragment code bound to your 2FA session.
+            </p>
+
+            <ol className={styles.stepList}>
+              {HANDOFF_STEPS.map((item, idx) => {
+                const active = idx <= ssoStep;
+                const current = idx === ssoStep;
+                return (
+                  <li
+                    key={item.step}
+                    className={`${styles.stepItem} ${active ? styles.stepItemActive : ""} ${
+                      current ? styles.stepItemCurrent : ""
+                    }`}
+                  >
+                    <span className={styles.stepBadge}>{item.step}</span>
+                    <div className={styles.stepCopy}>
+                      <div className={styles.stepTitle}>{item.title}</div>
+                      <div className={styles.stepDetail}>{item.detail}</div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+
+            <div className={styles.actionRow}>
+              <button type="button" className={styles.ghostAction} onClick={replaySsoHandoff}>
+                Replay 60s handoff pulse
+              </button>
+              <span className={styles.codeHint}>/handoff#code=•••</span>
             </div>
           </div>
+        </section>
 
-          <div className={styles.splitCopyPane}>
-            <div className={styles.paneInner} data-reveal="up">
-              <p className={styles.kicker}>02 · Automatic Vercel Deploy Logs</p>
-              <h2 className={styles.bandTitle}>Enter a domain. Every deploy logs itself.</h2>
-              <p className={styles.bandLead}>
-                Manual deploy entry is removed. Every 5 minutes (or on demand), Legend Labs queries
-                Vercel for each entered environment domain, fetches the build log, updates health,
-                and emails owners on failure.
-              </p>
+        {/* ================================================================
+            CHAPTER 04 — ROLE GOVERNANCE, TASKS, MESSAGING & ANALYTICS
+            ================================================================ */}
+        <section id="workspace" className={`${styles.chapter} ${styles.alignRight}`}>
+          <div className={styles.stageWindow} aria-hidden="true" />
+          <div className={styles.hudCard}>
+            <div className={styles.eyebrowRow}>
+              <span className={styles.eyebrow}>04 · Governance, Tasks, Messages & Analytics</span>
+            </div>
 
-              <ul className={styles.factList}>
-                <li>
-                  <strong>Domain-resolved sync</strong>
-                  <span>Resolves any production, preview, or custom domain directly via Vercel API.</span>
-                </li>
-                <li>
-                  <strong>Deduplicated build logs</strong>
-                  <span>Stores full build output keyed by Vercel deployment ID with zero duplicates.</span>
-                </li>
-                <li>
-                  <strong>Automatic owner alerts</strong>
-                  <span>Marks environments Needs attention and emails owners when a deploy fails.</span>
-                </li>
+            <h2 className={styles.chapterTitle}>
+              Role-scoped control, unified messaging, and live site traffic.
+            </h2>
+
+            <div className={styles.roleTabs} role="tablist" aria-label="Preview role permissions">
+              {(["Owner", "Admin", "Developer"] as const).map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  role="tab"
+                  aria-selected={demoRole === r}
+                  className={`${styles.roleTab} ${demoRole === r ? styles.roleTabActive : ""}`}
+                  onClick={() => setDemoRole(r)}
+                >
+                  {r}
+                </button>
+              ))}
+            </div>
+
+            <div className={styles.rolePanel}>
+              <div className={styles.roleHead}>
+                <span className={styles.roleName}>{demoRole}</span>
+                <span className={styles.roleBadge}>{roleProfile.badge}</span>
+              </div>
+              <p className={styles.roleSummary}>{roleProfile.summary}</p>
+              <ul className={styles.capList}>
+                {roleProfile.capabilities.map((cap) => (
+                  <li key={cap.label} className={styles.capItem}>
+                    <span
+                      className={cap.allowed ? styles.capYes : styles.capNo}
+                      aria-hidden="true"
+                    >
+                      {cap.allowed ? "+" : "-"}
+                    </span>
+                    <span className={cap.allowed ? styles.capText : styles.capMuted}>
+                      {cap.label}
+                    </span>
+                  </li>
+                ))}
               </ul>
             </div>
+
+            <div className={styles.snippetBox}>
+              <div className={styles.snippetHead}>
+                <span className={styles.snippetLabel}>Privacy-first site tracker</span>
+                <button type="button" className={styles.copyBtn} onClick={copySnippet}>
+                  {copiedSnippet ? "Copied" : "Copy tag"}
+                </button>
+              </div>
+              <pre className={styles.snippetCode}>
+                <code>{TRACK_SNIPPET}</code>
+              </pre>
+            </div>
           </div>
         </section>
 
         {/* ================================================================
-            SPLIT SECTION 5: track.js + Sign-in | Full-Bleed Analytics + Mobile
+            CHAPTER 05 — MOBILE PWA, SIGNED-OUT DEVICE ALERTS & CLOSING CTA
             ================================================================ */}
-        <section id="telemetry" className={styles.splitSection}>
-          <div className={styles.splitCopyPane}>
-            <div className={styles.paneInner} data-reveal="up">
-              <p className={styles.kicker}>03 · Site Tracking &amp; Mobile Shell</p>
-              <h2 className={styles.bandTitle}>1.3 KB cookie-free analytics, on desktop and phone.</h2>
-              <p className={styles.bandLead}>
-                Drop one defer script onto any project site to measure daily unique visitors, top
-                pages, and uncaught JS errors—with daily salted hashes, zero cookies, and zero
-                stored IP addresses.
-              </p>
-
-              <div className={styles.artifactCard}>
-                <div className={styles.artifactHead}>
-                  <span>track.js · 0 cookies · 0 IPs</span>
-                  <div className={styles.inlineBtns}>
-                    <button
-                      type="button"
-                      className={styles.replayBtn}
-                      onClick={() => setBeaconCount((n) => n + 1)}
-                    >
-                      Test view ({beaconCount})
-                    </button>
-                    <button type="button" className={styles.replayBtn} onClick={() => void copySnippet()}>
-                      {copiedSnippet ? "Copied" : "Copy"}
-                    </button>
-                  </div>
-                </div>
-                <pre className={styles.codeBlock}>{TRACK_SNIPPET}</pre>
-              </div>
-
-              <div className={styles.closingInline}>
-                <Link href="/sign-in" className={styles.primaryBtn}>
-                  Sign in to Legend Labs
-                </Link>
-                <Link href="/overview" className={styles.secondaryBtn}>
-                  Open workspace
-                </Link>
-              </div>
+        <section id="mobile" className={`${styles.chapter} ${styles.alignLeft}`}>
+          <div className={styles.stageWindow} aria-hidden="true" />
+          <div className={`${styles.hudCard} ${styles.closingCard}`}>
+            <div className={styles.eyebrowRow}>
+              <span className={styles.liveDot} />
+              <span className={styles.eyebrow}>05 · Mobile PWA & Always-On Device Alerts</span>
             </div>
-          </div>
 
-          <div
-            className={`${styles.splitMediaPane} ${styles.splitMediaVisual}`}
-            style={{ backgroundImage: bgAnalytics }}
-            data-reveal="scale"
-          >
-            <div className={styles.mediaEdgeScrim} aria-hidden="true" />
-            <div
-              ref={phoneRef}
-              className={styles.floatingPhone}
-              style={{ backgroundImage: bgMobile }}
-              role="img"
-              aria-label="Legend Labs mobile interface with floating bottom dock"
-            />
-            <div className={styles.mediaGlassBadge}>
-              <span className={styles.badgeEyebrow}>90d views · 30d errors</span>
-              <strong>Auto-pruned via Supabase pg_cron · native mobile dock</strong>
+            <h2 className={styles.chapterTitle}>
+              Notifications that reach your phone — even signed out.
+            </h2>
+
+            <p className={styles.body}>
+              Register once during sign-in or 2FA account onboarding. Task assignments, school support
+              replies, team messages, and owner broadcasts trigger native alerts across Legend Labs and
+              every console registered on your device.
+            </p>
+
+            <div className={styles.channelPills}>
+              <span className={styles.channelPill}>Task assignments</span>
+              <span className={styles.channelPill}>School support</span>
+              <span className={styles.channelPill}>Team & cross-team</span>
+              <span className={styles.channelPill}>Owner broadcasts</span>
             </div>
+
+            <div className={styles.ctaRow}>
+              <Link href="/sign-in" className={styles.primaryCta}>
+                Sign in to Legend Labs
+                <ArrowRightIcon />
+              </Link>
+              <Link href="/create-account" className={styles.secondaryCta}>
+                Create teammate account
+              </Link>
+            </div>
+
+            <footer className={styles.footer}>
+              <span className={styles.footerBrand}>
+                <LabsMark size={16} />
+                Legend Labs
+              </span>
+              <span className={styles.footerMeta}>
+                6 themes · Light & Dark · TOTP 2FA · Built for SPSEMS & future consoles
+              </span>
+            </footer>
           </div>
         </section>
       </main>
 
-      <footer className={styles.footer}>
-        <div className={styles.footerInner}>
-          <span className={styles.footerBrand}>
-            <LabsMark size={11} />
-            <span>Legend Labs · Built for ambitious builders.</span>
-          </span>
-          <div className={styles.footerLinks}>
-            <Link href="/sign-in">Sign in</Link>
-            <Link href="/overview">Workspace</Link>
-            <Link href="/forgot-password">Reset password</Link>
-          </div>
+      {/* Mobile Floating Liquid-Glass Dock (<768px only) */}
+      <div className={styles.mobileDock} role="navigation" aria-label="Quick actions">
+        <button
+          type="button"
+          className={styles.dockBtn}
+          onClick={() => jumpToChapter((activeChapter + 1) % CHAPTERS.length)}
+        >
+          <span>{CHAPTERS[(activeChapter + 1) % CHAPTERS.length].label}</span>
+          <ChevronDownIcon />
+        </button>
+        <div className={styles.dockTheme}>
+          <ThemeToggle />
         </div>
-      </footer>
-
-      {/* Mobile Floating Liquid-Glass Quick Dock (<768px) */}
-      <nav className={styles.mobileDock} aria-label="Quick navigation">
-        <a href="#system">System</a>
-        <a href="#playground">Roles</a>
-        <a href="#sso">SSO</a>
-        <a href="#vercel-sync">Logs</a>
-        <Link href="/sign-in" className={styles.mobileDockCta}>
+        <Link href="/sign-in" className={styles.dockPrimary}>
           Sign in
         </Link>
-      </nav>
+      </div>
     </div>
   );
 }
