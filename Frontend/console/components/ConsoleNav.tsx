@@ -22,7 +22,7 @@ import {
 } from "./Icons";
 import { Avatar } from "./profile/Avatar";
 import { SpsemsMark } from "./SpsemsMark";
-import { ThemePicker, ThemeToggle } from "./ThemeToggle";
+import { ThemeToggle } from "./ThemeToggle";
 import styles from "./ConsoleNav.module.css";
 
 type NavItem = { href: string; label: string; Icon: ComponentType; badge?: number };
@@ -263,7 +263,6 @@ export function ConsoleNav({ user, openSupport, pendingTasks, pendingRequests, c
         </nav>
 
         <div className={styles.footer}>
-          <ThemePicker />
           <div className={styles.userRow}>
             <Link href="/profile" className={styles.who} aria-label={`Your profile: ${user.name}`} title="Your profile">
               <Avatar url={user.avatarUrl} initials={user.initials} />

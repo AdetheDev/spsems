@@ -1,11 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { LabsMark } from "@/components/console/LabsMark";
 import { ThemeToggle } from "@/components/console/ThemeToggle";
-import { DEFAULT_THEME, currentTheme, onThemeChange, setTheme } from "@/lib/theme";
+import { DEFAULT_THEME, currentTheme, onThemeChange } from "@/lib/theme";
 import { InteractivePlayground, type DemoRole } from "./InteractivePlayground";
 import { SystemTopology } from "./SystemTopology";
 import styles from "./LandingPage.module.css";
@@ -52,7 +51,6 @@ function getReducedMotion(): boolean {
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
 
 export function LandingPage() {
-  const router = useRouter();
   const [demoRole, setDemoRole] = useState<DemoRole>("Owner");
   const [ssoView, setSsoView] = useState<"project" | "console">("project");
   const [ssoStep, setSsoStep] = useState(3);
@@ -60,39 +58,26 @@ export function LandingPage() {
   const [copiedSnippet, setCopiedSnippet] = useState(false);
   const [beaconCount, setBeaconCount] = useState(142);
 
-  // Instant ⌘K landing command palette (zero animation on keyboard action)
-  const [cmdOpen, setCmdOpen] = useState(false);
-  const [cmdQuery, setCmdQuery] = useState("");
-
   const pageRef = useRef<HTMLDivElement | null>(null);
+  const progressRef = useRef<HTMLDivElement | null>(null);
+  const orbTealRef = useRef<HTMLDivElement | null>(null);
+  const orbWarmRef = useRef<HTMLDivElement | null>(null);
+  const topoLiftRef = useRef<HTMLDivElement | null>(null);
+  const playUnfoldRef = useRef<HTMLDivElement | null>(null);
   const phoneRef = useRef<HTMLDivElement | null>(null);
 
   const mode = useSyncExternalStore(onThemeChange, currentTheme, () => DEFAULT_THEME);
   const reducedMotion = useSyncExternalStore(subscribeReducedMotion, getReducedMotion, () => false);
   const suffix = mode === "light" ? "light" : "dark";
 
-  // Global ⌘K / Ctrl+K shortcut on the landing page
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        setCmdQuery("");
-        setCmdOpen((o) => !o);
-      } else if (e.key === "Escape") {
-        setCmdOpen(false);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
-
-  // Scroll-triggered reveals + subtle mobile phone parallax
+  // Continuous GPU-composited scroll choreography + scroll-triggered chapter reveals
   useEffect(() => {
     const root = pageRef.current;
     if (!root) return;
-    const nodes = Array.from(root.querySelectorAll<HTMLElement>("[data-reveal]"));
+
+    const revealNodes = Array.from(root.querySelectorAll<HTMLElement>("[data-reveal]"));
     if (reducedMotion || typeof IntersectionObserver === "undefined") {
-      nodes.forEach((n) => n.setAttribute("data-visible", "true"));
+      revealNodes.forEach((n) => n.setAttribute("data-visible", "true"));
       return;
     }
 
@@ -105,27 +90,70 @@ export function LandingPage() {
           }
         }
       },
-      { threshold: 0.12, rootMargin: "0px 0px -36px 0px" },
+      { threshold: 0.14, rootMargin: "0px 0px -48px 0px" },
     );
-    nodes.forEach((n) => observer.observe(n));
+    revealNodes.forEach((n) => observer.observe(n));
 
     let raf = 0;
-    const onScroll = () => {
-      if (raf) return;
-      raf = requestAnimationFrame(() => {
-        raf = 0;
-        if (!phoneRef.current || window.innerWidth < 960) return;
+    const updateScroll = () => {
+      raf = 0;
+      const y = window.scrollY;
+      const vh = window.innerHeight || 900;
+      const maxScroll = Math.max(1, document.documentElement.scrollHeight - vh);
+      const totalP = clamp(y / maxScroll, 0, 1);
+
+      // 1. Razor-thin scroll progress bar in sticky frosted header
+      if (progressRef.current) {
+        progressRef.current.style.transform = `scaleX(${totalP.toFixed(4)})`;
+      }
+
+      // 2. Ambient glass refraction orbs drift softly in opposing directions
+      if (orbTealRef.current) {
+        orbTealRef.current.style.transform = `translate3d(${(-totalP * 48).toFixed(1)}px, ${(totalP * 90).toFixed(1)}px, 0)`;
+      }
+      if (orbWarmRef.current) {
+        orbWarmRef.current.style.transform = `translate3d(${(totalP * 54).toFixed(1)}px, ${(-totalP * 70).toFixed(1)}px, 0)`;
+      }
+
+      const isDesktop = window.innerWidth >= 960;
+
+      // 3. Subtle hero topology lift on initial scroll
+      if (topoLiftRef.current && isDesktop) {
+        const heroP = clamp(y / 520, 0, 1);
+        topoLiftRef.current.style.transform = `translate3d(0, ${(-heroP * 22).toFixed(1)}px, 0)`;
+      }
+
+      // 4. Interactive Playground 3D perspective unfold as it scrolls into center
+      if (playUnfoldRef.current && isDesktop) {
+        const rect = playUnfoldRef.current.getBoundingClientRect();
+        const progress = clamp((vh - rect.top) / (vh * 0.72), 0, 1);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        const rx = (1 - eased) * 7.5;
+        const sc = 0.955 + eased * 0.045;
+        const ty = (1 - eased) * 28;
+        playUnfoldRef.current.style.transform = `perspective(1400px) translate3d(0, ${ty.toFixed(1)}px, 0) rotateX(${rx.toFixed(2)}deg) scale(${sc.toFixed(4)})`;
+      }
+
+      // 5. Floating Mobile Shell opposing scroll parallax
+      if (phoneRef.current && isDesktop) {
         const rect = phoneRef.current.getBoundingClientRect();
-        const vh = window.innerHeight || 900;
-        const offset = (rect.top + rect.height / 2 - vh / 2) / vh;
-        const py = clamp(offset * 34, -26, 26);
+        const centerOffset = (rect.top + rect.height / 2 - vh / 2) / vh;
+        const py = clamp(centerOffset * 48, -36, 36);
         phoneRef.current.style.transform = `translate3d(0, ${py.toFixed(1)}px, 0)`;
-      });
+      }
     };
+
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(updateScroll);
+    };
+
+    updateScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll, { passive: true });
     return () => {
       observer.disconnect();
       window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
       if (raf) cancelAnimationFrame(raf);
     };
   }, [reducedMotion]);
@@ -149,36 +177,17 @@ export function LandingPage() {
     } catch {}
   }
 
-  const cmdEntries = useMemo(() => {
-    const q = cmdQuery.trim().toLowerCase();
-    const scrollTo = (id: string) => {
-      document.getElementById(id)?.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth" });
-    };
-    const items = [
-      { key: "sign-in", label: "Sign in to Legend Labs", tag: "Auth", run: () => router.push("/sign-in") },
-      { key: "workspace", label: "Open workspace (/overview)", tag: "App", run: () => router.push("/overview") },
-      { key: "sec-system", label: "Jump to System Topology", tag: "Section", run: () => scrollTo("system") },
-      { key: "sec-play", label: "Jump to Interactive Playground", tag: "Section", run: () => scrollTo("playground") },
-      { key: "sec-sso", label: "Jump to Console SSO Proof", tag: "Section", run: () => scrollTo("sso") },
-      { key: "sec-vercel", label: "Jump to Vercel Deploy Sync", tag: "Section", run: () => scrollTo("vercel-sync") },
-      { key: "sec-track", label: "Jump to track.js Analytics & Mobile", tag: "Section", run: () => scrollTo("telemetry") },
-      { key: "role-owner", label: "Playground: Preview as Owner", tag: "Role", run: () => { setDemoRole("Owner"); scrollTo("playground"); } },
-      { key: "role-dev", label: "Playground: Preview as Developer", tag: "Role", run: () => { setDemoRole("Developer"); scrollTo("playground"); } },
-      {
-        key: "theme",
-        label: `Switch to ${mode === "dark" ? "Light" : "Dark"} mode`,
-        tag: "Theme",
-        run: () => setTheme(mode === "dark" ? "light" : "dark"),
-      },
-    ];
-    return q ? items.filter((i) => `${i.label} ${i.tag}`.toLowerCase().includes(q)) : items;
-  }, [cmdQuery, mode, reducedMotion, router]);
-
   return (
     <div ref={pageRef} className={styles.page}>
-      <div className={styles.gridCanvas} aria-hidden="true" />
+      {/* Ambient glass refraction backdrop — orbs drift softly on scroll behind frosted glass */}
+      <div className={styles.glassBackdrop} aria-hidden="true">
+        <div ref={orbTealRef} className={styles.orbTeal} />
+        <div ref={orbWarmRef} className={styles.orbWarm} />
+        <div className={styles.orbDeep} />
+        <div className={styles.gridCanvas} />
+      </div>
 
-      {/* Sticky Frosted Header */}
+      {/* Sticky Frosted-Glass Header + Scroll Progress Rail */}
       <header className={styles.header}>
         <div className={styles.headerInner}>
           <Link href="/" className={styles.brand}>
@@ -197,28 +206,17 @@ export function LandingPage() {
           </nav>
 
           <div className={styles.headerActions}>
-            <button
-              type="button"
-              className={styles.headerCmd}
-              onClick={() => {
-                setCmdQuery("");
-                setCmdOpen(true);
-              }}
-              aria-label="Open quick jump (Ctrl+K)"
-            >
-              <span>Quick jump</span>
-              <kbd className={styles.miniKbd}>⌘K</kbd>
-            </button>
             <ThemeToggle />
             <Link href="/sign-in" className={styles.signInBtn}>
               Sign in
             </Link>
           </div>
         </div>
+        <div ref={progressRef} className={styles.scrollProgress} aria-hidden="true" />
       </header>
 
       <main className={styles.main}>
-        {/* ACT 1 (Direction A): Hero + Live Animated SVG System Blueprint */}
+        {/* ACT 1: Hero + Live Animated SVG System Blueprint */}
         <section id="system" className={styles.heroSection}>
           <div className={styles.heroGrid}>
             <div className={styles.heroCopy}>
@@ -240,28 +238,21 @@ export function LandingPage() {
                     <path d="m13 6 6 6-6 6" />
                   </svg>
                 </Link>
-                <button
-                  type="button"
-                  className={styles.secondaryBtn}
-                  onClick={() => {
-                    setCmdQuery("");
-                    setCmdOpen(true);
-                  }}
-                >
-                  Try Quick Jump <kbd className={styles.miniKbd}>⌘K</kbd>
-                </button>
+                <Link href="/overview" className={styles.secondaryBtn}>
+                  Open workspace
+                </Link>
               </div>
             </div>
 
-            <div className={styles.enter4}>
+            <div ref={topoLiftRef} className={`${styles.enter4} ${styles.gpuLayer}`}>
               <SystemTopology />
             </div>
           </div>
         </section>
 
-        {/* ACT 2 (Direction B): Tactile Interactive Workspace Playground */}
-        <section id="playground" className={styles.band} data-reveal>
-          <div className={styles.bandHead}>
+        {/* ACT 2: Tactile Frosted-Glass Interactive Playground (3D Unfolds on Scroll) */}
+        <section id="playground" className={styles.band}>
+          <div className={styles.bandHead} data-reveal="up">
             <p className={styles.kicker}>Interactive Preview</p>
             <h2 className={styles.bandTitle}>Feel how roles, 2FA, and the sidebar respond.</h2>
             <p className={styles.bandLead}>
@@ -269,20 +260,15 @@ export function LandingPage() {
               mint a console handoff right here—matching the real Legend Labs shell.
             </p>
           </div>
-          <InteractivePlayground
-            role={demoRole}
-            onRoleChange={setDemoRole}
-            onOpenCmd={() => {
-              setCmdQuery("");
-              setCmdOpen(true);
-            }}
-          />
+          <div ref={playUnfoldRef} className={styles.unfoldLayer}>
+            <InteractivePlayground role={demoRole} onRoleChange={setDemoRole} />
+          </div>
         </section>
 
-        {/* ACT 3 (Direction C): Editorial Scrollytelling Proof — Real Artifacts + Real Screenshots */}
-        <section id="sso" className={styles.chapterSection} data-reveal>
+        {/* ACT 3: Scroll-Choreographed Proof Chapters — Real Artifacts + Local App Captures */}
+        <section id="sso" className={styles.chapterSection}>
           <div className={styles.chapterGrid}>
-            <div className={styles.chapterLeft}>
+            <div className={styles.chapterLeft} data-reveal="up">
               <p className={styles.kicker}>01 · Per-Project Console SSO</p>
               <h2 className={styles.bandTitle}>No separate console logins. Open from the project.</h2>
               <p className={styles.bandLead}>
@@ -314,7 +300,7 @@ export function LandingPage() {
               </div>
             </div>
 
-            <div className={styles.chapterRight}>
+            <div className={styles.chapterRight} data-reveal="scale">
               <div className={styles.shotToolbar}>
                 <div className={styles.segmented} role="tablist" aria-label="Compare project and console">
                   <button
@@ -364,9 +350,9 @@ export function LandingPage() {
         </section>
 
         {/* Chapter 02: Automatic Vercel Deploy & Build-Log Sync */}
-        <section id="vercel-sync" className={styles.chapterSection} data-reveal>
+        <section id="vercel-sync" className={styles.chapterSection}>
           <div className={`${styles.chapterGrid} ${styles.chapterReverse}`}>
-            <div className={styles.chapterLeft}>
+            <div className={styles.chapterLeft} data-reveal="up">
               <p className={styles.kicker}>02 · Automatic Vercel Deploy Logs</p>
               <h2 className={styles.bandTitle}>Enter a domain. Every deploy logs itself.</h2>
               <p className={styles.bandLead}>
@@ -409,7 +395,7 @@ export function LandingPage() {
               </div>
             </div>
 
-            <div className={styles.chapterRight}>
+            <div className={styles.chapterRight} data-reveal="scale">
               <div className={styles.shotToolbar}>
                 <span className={styles.shotLabel}>Legend Labs Overview &amp; Environments</span>
                 <span className={styles.shotTag}>Real app capture</span>
@@ -429,10 +415,10 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* Chapter 03: Cookie-Free track.js Analytics + Mobile Parallax */}
-        <section id="telemetry" className={styles.chapterSection} data-reveal>
+        {/* Chapter 03: Cookie-Free track.js Analytics + Parallax Mobile Shell */}
+        <section id="telemetry" className={styles.chapterSection}>
           <div className={styles.chapterGrid}>
-            <div className={styles.chapterLeft}>
+            <div className={styles.chapterLeft} data-reveal="up">
               <p className={styles.kicker}>03 · Site Tracking &amp; Mobile Shell</p>
               <h2 className={styles.bandTitle}>1.3 KB cookie-free analytics, anywhere you work.</h2>
               <p className={styles.bandLead}>
@@ -466,7 +452,7 @@ export function LandingPage() {
               </div>
             </div>
 
-            <div className={styles.telemetryVisuals}>
+            <div className={styles.telemetryVisuals} data-reveal="scale">
               <div className={styles.shotCard}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
@@ -494,8 +480,8 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* Closing Sign-In Gate */}
-        <section className={styles.closingCard} data-reveal>
+        {/* Closing Frosted-Glass Sign-In Gate */}
+        <section className={styles.closingCard} data-reveal="up">
           <div>
             <p className={styles.kicker}>Legend Labs</p>
             <h2 className={styles.closingTitle}>Sign in with your team account.</h2>
@@ -528,49 +514,6 @@ export function LandingPage() {
           </div>
         </div>
       </footer>
-
-      {/* Instant Working ⌘K Command Palette (zero animation on keyboard action) */}
-      {cmdOpen ? (
-        <div
-          className={styles.cmdBackdrop}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Quick jump"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setCmdOpen(false);
-          }}
-        >
-          <div className={styles.cmdDialog}>
-            <input
-              type="text"
-              className={styles.cmdInput}
-              placeholder="Jump to a section, switch role, or sign in…"
-              value={cmdQuery}
-              onChange={(e) => setCmdQuery(e.target.value)}
-              autoFocus
-            />
-            <div className={styles.cmdList}>
-              {cmdEntries.map((entry) => (
-                <button
-                  key={entry.key}
-                  type="button"
-                  className={styles.cmdItem}
-                  onClick={() => {
-                    setCmdOpen(false);
-                    entry.run();
-                  }}
-                >
-                  <span>{entry.label}</span>
-                  <span className={styles.miniKbd}>{entry.tag}</span>
-                </button>
-              ))}
-              {cmdEntries.length === 0 ? (
-                <div className={styles.cmdEmpty}>No matching actions.</div>
-              ) : null}
-            </div>
-          </div>
-        </div>
-      ) : null}
     </div>
   );
 }

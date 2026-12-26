@@ -9,7 +9,6 @@ export type DemoRole = "Owner" | "Admin" | "Developer";
 type Props = {
   role: DemoRole;
   onRoleChange: (role: DemoRole) => void;
-  onOpenCmd: () => void;
 };
 
 type DemoNavItem = {
@@ -28,10 +27,10 @@ const DEMO_NAV: DemoNavItem[] = [
   { id: "team", label: "Team & access", group: "Governance", adminOnly: true },
   { id: "requests", label: "Access requests", group: "Governance", badge: 1, adminOnly: true },
   { id: "audit", label: "Audit log", group: "Governance", adminOnly: true },
-  { id: "settings", label: "Settings", group: "Governance", adminOnly: true },
+  { id: "settings", label: "Settings", group: "Governance" },
 ];
 
-export function InteractivePlayground({ role, onRoleChange, onOpenCmd }: Props) {
+export function InteractivePlayground({ role, onRoleChange }: Props) {
   const [collapsed, setCollapsed] = useState(false);
   const [activeNav, setActiveNav] = useState("projects");
   const [twoStepOn, setTwoStepOn] = useState(true);
@@ -46,7 +45,7 @@ export function InteractivePlayground({ role, onRoleChange, onOpenCmd }: Props) 
 
   function triggerHandoff() {
     setHandoffState("minting");
-    window.setTimeout(() => setHandoffState("ready"), 520);
+    window.setTimeout(() => setHandoffState("ready"), 480);
   }
 
   return (
@@ -88,12 +87,11 @@ export function InteractivePlayground({ role, onRoleChange, onOpenCmd }: Props) 
         </div>
 
         <span className={styles.playTip}>
-          Tip: Click the <strong>Legend Labs logo</strong> inside the sidebar to collapse it, or press{" "}
-          <kbd className={styles.kbd}>⌘K</kbd>.
+          Tip: Click the <strong>Legend Labs logo</strong> inside the sidebar to collapse it into an icon rail.
         </span>
       </div>
 
-      {/* Tactile Interactive Mini-Workspace */}
+      {/* Tactile Frosted-Glass Interactive Mini-Workspace */}
       <div className={`${styles.playWindow} ${collapsed ? styles.playCollapsed : ""}`}>
         <aside className={styles.playSidebar} aria-label="Interactive sidebar preview">
           <button
@@ -111,19 +109,6 @@ export function InteractivePlayground({ role, onRoleChange, onOpenCmd }: Props) 
                 <strong>Legend Labs</strong>
                 <small>Click to collapse</small>
               </span>
-            ) : null}
-          </button>
-
-          <button type="button" className={styles.playCmdBtn} onClick={onOpenCmd} title="Open command palette (⌘K)">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <circle cx="11" cy="11" r="7" />
-              <path d="m20 20-3.5-3.5" />
-            </svg>
-            {!collapsed ? (
-              <>
-                <span>Quick jump…</span>
-                <kbd className={styles.miniKbd}>⌘K</kbd>
-              </>
             ) : null}
           </button>
 
@@ -215,7 +200,7 @@ export function InteractivePlayground({ role, onRoleChange, onOpenCmd }: Props) 
               <div className={styles.playMetric}>
                 <span>Visible sidebar items</span>
                 <strong>{visibleItems.length}</strong>
-                <small>{isAdmin ? "Includes Governance" : "Governance hidden"}</small>
+                <small>{isAdmin ? "Includes Governance" : "Admin items hidden"}</small>
               </div>
               <div className={styles.playMetric}>
                 <span>Environment reach</span>

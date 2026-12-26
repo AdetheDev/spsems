@@ -6,29 +6,71 @@
   overflow-x: clip;
 }
 
-/* Subtle architectural blueprint grid fading softly into the canvas */
-.gridCanvas {
+/* Layered ambient light orbs + hairline grid so frosted glass refracts depth */
+.glassBackdrop {
   position: fixed;
   inset: 0;
   pointer-events: none;
   z-index: 0;
+  overflow: hidden;
+}
+
+.orbTeal {
+  position: absolute;
+  top: -160px;
+  right: 8%;
+  width: 680px;
+  height: 520px;
+  border-radius: 999px;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--color-primary) 28%, transparent), transparent 72%);
+  filter: blur(56px);
+  will-change: transform;
+}
+
+.orbWarm {
+  position: absolute;
+  top: 34%;
+  left: -120px;
+  width: 620px;
+  height: 520px;
+  border-radius: 999px;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--color-warning-text) 18%, transparent), transparent 72%);
+  filter: blur(64px);
+  will-change: transform;
+}
+
+.orbDeep {
+  position: absolute;
+  bottom: -180px;
+  right: 12%;
+  width: 660px;
+  height: 520px;
+  border-radius: 999px;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--color-primary) 20%, transparent), transparent 74%);
+  filter: blur(64px);
+}
+
+.gridCanvas {
+  position: absolute;
+  inset: 0;
   background-image:
     linear-gradient(to right, var(--color-border) 1px, transparent 1px),
     linear-gradient(to bottom, var(--color-border) 1px, transparent 1px);
   background-size: 72px 72px;
-  mask-image: radial-gradient(ellipse 80% 50% at 50% 8%, rgba(0, 0, 0, 0.55) 0%, transparent 78%);
-  opacity: 0.45;
+  mask-image: radial-gradient(ellipse 85% 65% at 50% 18%, rgba(0, 0, 0, 0.52) 0%, transparent 82%);
+  opacity: 0.42;
 }
 
-/* Sticky Frosted Header */
+/* Sticky Frosted-Glass Header */
 .header {
   position: sticky;
   top: 0;
   z-index: 50;
   background: var(--color-glass);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
-  border-bottom: 1px solid var(--color-border);
+  backdrop-filter: blur(24px) saturate(190%);
+  -webkit-backdrop-filter: blur(24px) saturate(190%);
+  border-bottom: 1px solid var(--color-glass-edge);
+  box-shadow: inset 0 1px 0 var(--color-glass-edge), 0 1px 0 var(--color-border);
 }
 
 .headerInner {
@@ -54,8 +96,8 @@
   width: 30px;
   height: 30px;
   border-radius: 8px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  background: var(--color-glass-sheet);
+  border: 1px solid var(--color-glass-edge);
   box-shadow: var(--shadow-card);
   display: grid;
   place-items: center;
@@ -75,7 +117,7 @@
 }
 
 .nav a {
-  padding: 6px 11px;
+  padding: 6px 12px;
   border-radius: 999px;
   font-size: 13.5px;
   font-weight: 500;
@@ -94,30 +136,7 @@
 .headerActions {
   display: flex;
   align-items: center;
-  gap: 8px;
-}
-
-.headerCmd {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 34px;
-  padding: 0 10px;
-  border-radius: var(--radius);
-  border: 1px solid var(--color-border);
-  background: var(--color-surface);
-  color: var(--color-text-muted);
-  font-size: 12.5px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: border-color 140ms ease, color 140ms ease;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .headerCmd:hover {
-    border-color: var(--color-border-input);
-    color: var(--color-text);
-  }
+  gap: 10px;
 }
 
 .signInBtn {
@@ -144,16 +163,61 @@
   transform: scale(0.98);
 }
 
-.miniKbd,
-.kbd {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 500;
-  padding: 1px 6px;
-  border-radius: 5px;
-  border: 1px solid var(--color-border);
-  background: var(--color-surface-raised);
-  color: var(--color-text-muted);
+/* Razor-thin live scroll progress rail */
+.scrollProgress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--color-primary);
+  transform-origin: left center;
+  transform: scaleX(0);
+  will-change: transform;
+}
+
+/* Staggered GPU hero entrance */
+@keyframes riseIn {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.enter1 { animation: riseIn 460ms var(--ease-out) 0ms both; }
+.enter2 { animation: riseIn 500ms var(--ease-out) 55ms both; }
+.enter3 { animation: riseIn 520ms var(--ease-out) 110ms both; }
+.enter4 { animation: riseIn 560ms var(--ease-out) 165ms both; }
+
+.gpuLayer,
+.unfoldLayer {
+  will-change: transform;
+}
+
+.unfoldLayer {
+  transform-origin: center top;
+}
+
+/* Scroll-triggered reveals */
+.page [data-reveal="up"] {
+  opacity: 0;
+  transform: translateY(28px);
+  transition: opacity 540ms var(--ease-out), transform 600ms var(--ease-out);
+}
+
+.page [data-reveal="scale"] {
+  opacity: 0;
+  transform: translateY(36px) scale(0.965);
+  transition: opacity 580ms var(--ease-out) 80ms, transform 660ms var(--ease-out) 80ms;
+}
+
+.page [data-reveal][data-visible="true"] {
+  opacity: 1;
+  transform: translateY(0) scale(1);
 }
 
 /* Main Column */
@@ -165,36 +229,7 @@
   padding: 56px 24px 96px;
   display: flex;
   flex-direction: column;
-  gap: 108px;
-}
-
-/* Entrance stagger */
-@keyframes riseIn {
-  from {
-    opacity: 0;
-    transform: translateY(14px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.enter1 { animation: riseIn 440ms var(--ease-out) 0ms both; }
-.enter2 { animation: riseIn 480ms var(--ease-out) 50ms both; }
-.enter3 { animation: riseIn 500ms var(--ease-out) 100ms both; }
-.enter4 { animation: riseIn 540ms var(--ease-out) 150ms both; }
-
-/* Scroll reveal */
-.page [data-reveal] {
-  opacity: 0;
-  transform: translateY(16px);
-  transition: opacity 460ms var(--ease-out), transform 500ms var(--ease-out);
-}
-
-.page [data-reveal][data-visible="true"] {
-  opacity: 1;
-  transform: translateY(0);
+  gap: 104px;
 }
 
 /* Shared typography & buttons */
@@ -245,8 +280,11 @@
   height: 44px;
   padding: 0 18px;
   border-radius: var(--radius);
-  border: 1px solid var(--color-border-input);
-  background: var(--color-surface);
+  border: 1px solid var(--color-glass-edge);
+  background: var(--color-glass-sheet);
+  backdrop-filter: blur(18px) saturate(175%);
+  -webkit-backdrop-filter: blur(18px) saturate(175%);
+  box-shadow: inset 0 1px 0 var(--color-glass-edge), var(--shadow-card);
   color: var(--color-text);
   font-size: 14px;
   font-weight: 600;
@@ -268,7 +306,7 @@
 }
 
 /* ==========================================================================
-   ACT 1 (Direction A): Hero + Interactive Animated SVG System Topology
+   ACT 1: Hero + Frosted-Glass Animated SVG System Topology
    ========================================================================== */
 .heroSection {
   padding-top: 12px;
@@ -313,12 +351,14 @@
   margin-top: 6px;
 }
 
-/* System Topology Card */
+/* Frosted-Glass System Topology Card */
 .topoCard {
-  border-radius: 18px;
-  border: 1px solid var(--color-border);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-sheet);
+  border-radius: 20px;
+  border: 1px solid var(--color-glass-edge);
+  background: var(--color-glass-sheet);
+  backdrop-filter: blur(26px) saturate(185%);
+  -webkit-backdrop-filter: blur(26px) saturate(185%);
+  box-shadow: inset 0 1px 0 var(--color-glass-edge), var(--shadow-sheet);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -407,9 +447,12 @@
   align-items: flex-start;
   gap: 3px;
   padding: 12px 14px;
-  border-radius: 13px;
-  border: 1px solid var(--color-border);
-  background: var(--color-canvas);
+  border-radius: 14px;
+  border: 1px solid var(--color-glass-edge);
+  background: color-mix(in srgb, var(--color-surface) 74%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: inset 0 1px 0 var(--color-glass-edge);
   color: var(--color-text);
   text-align: left;
   cursor: pointer;
@@ -425,7 +468,7 @@
 
 .topoNodeActive {
   border-color: var(--color-primary);
-  background: var(--color-primary-soft);
+  background: color-mix(in srgb, var(--color-primary-soft) 88%, var(--color-surface));
 }
 
 .topoHubNode {
@@ -469,23 +512,13 @@
   color: var(--color-text-muted);
 }
 
-@keyframes termReveal {
-  from {
-    opacity: 0.4;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
 .topoTerminal {
   border-top: 1px solid var(--color-border);
-  background: var(--color-rail);
+  background: color-mix(in srgb, var(--color-rail) 78%, transparent);
   padding: 12px 16px 14px;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  animation: termReveal 200ms var(--ease-out);
 }
 
 .termBar {
@@ -523,7 +556,7 @@
 }
 
 /* ==========================================================================
-   ACT 2 (Direction B): Tactile Interactive Playground
+   ACT 2: Tactile Frosted-Glass Interactive Playground
    ========================================================================== */
 .band {
   display: flex;
@@ -585,8 +618,10 @@
   display: inline-flex;
   padding: 3px;
   border-radius: 10px;
-  border: 1px solid var(--color-border);
-  background: var(--color-surface);
+  border: 1px solid var(--color-glass-edge);
+  background: var(--color-glass-sheet);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
 }
 
 .segBtn,
@@ -618,8 +653,10 @@
   height: 36px;
   padding: 0 12px 0 8px;
   border-radius: 999px;
-  border: 1px solid var(--color-border);
-  background: var(--color-surface);
+  border: 1px solid var(--color-glass-edge);
+  background: var(--color-glass-sheet);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   color: var(--color-text);
   font-size: 12.5px;
   font-weight: 600;
@@ -631,7 +668,7 @@
   height: 18px;
   border-radius: 50%;
   background: var(--color-border-input);
-  transition: background-color 150ms var(--ease-out), transform 150ms var(--ease-out);
+  transition: background-color 150ms var(--ease-out);
 }
 
 .switchOn .switchThumb {
@@ -648,10 +685,12 @@
   display: grid;
   grid-template-columns: 224px minmax(0, 1fr);
   min-height: 410px;
-  border-radius: 18px;
-  border: 1px solid var(--color-border);
-  background: var(--color-rail);
-  box-shadow: var(--shadow-sheet);
+  border-radius: 20px;
+  border: 1px solid var(--color-glass-edge);
+  background: var(--color-glass-sheet);
+  backdrop-filter: blur(26px) saturate(185%);
+  -webkit-backdrop-filter: blur(26px) saturate(185%);
+  box-shadow: inset 0 1px 0 var(--color-glass-edge), var(--shadow-sheet);
   padding: 10px;
   gap: 10px;
   transition: grid-template-columns 220ms var(--ease-out);
@@ -709,25 +748,6 @@
   color: var(--color-text-muted);
 }
 
-.playCmdBtn {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 34px;
-  padding: 0 9px;
-  border-radius: 9px;
-  border: 1px solid var(--color-border);
-  background: var(--color-surface);
-  color: var(--color-text-muted);
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.playCmdBtn span {
-  flex: 1;
-  text-align: left;
-}
-
 .playNav {
   display: flex;
   flex-direction: column;
@@ -775,7 +795,7 @@
 }
 
 .playNavActive {
-  background: var(--color-surface);
+  background: color-mix(in srgb, var(--color-surface) 88%, transparent);
   color: var(--color-text);
   font-weight: 600;
   box-shadow: var(--shadow-card);
@@ -863,9 +883,11 @@
 }
 
 .playSheet {
-  border-radius: 13px;
-  border: 1px solid var(--color-border);
-  background: var(--color-canvas);
+  border-radius: 14px;
+  border: 1px solid var(--color-glass-edge);
+  background: color-mix(in srgb, var(--color-canvas) 78%, transparent);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -937,8 +959,8 @@
   height: 36px;
   padding: 0 14px;
   border-radius: var(--radius);
-  border: 1px solid var(--color-border-input);
-  background: var(--color-surface);
+  border: 1px solid var(--color-glass-edge);
+  background: var(--color-glass-sheet);
   color: var(--color-text);
   font-size: 13px;
   font-weight: 600;
@@ -993,9 +1015,11 @@
 
 .playMetric {
   padding: 14px;
-  border-radius: 12px;
-  border: 1px solid var(--color-border);
-  background: var(--color-surface);
+  border-radius: 13px;
+  border: 1px solid var(--color-glass-edge);
+  background: color-mix(in srgb, var(--color-surface) 74%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -1018,7 +1042,7 @@
 }
 
 /* ==========================================================================
-   ACT 3 (Direction C): Editorial Scrollytelling Proof Chapters
+   ACT 3: Frosted-Glass Proof Chapters (Zero Scroll Animation)
    ========================================================================== */
 .chapterSection {
   padding-top: 32px;
@@ -1049,10 +1073,12 @@
 
 .artifactCard {
   margin-top: 6px;
-  border-radius: 14px;
-  border: 1px solid var(--color-border);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-card);
+  border-radius: 16px;
+  border: 1px solid var(--color-glass-edge);
+  background: var(--color-glass-sheet);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  box-shadow: inset 0 1px 0 var(--color-glass-edge), var(--shadow-card);
   overflow: hidden;
 }
 
@@ -1079,7 +1105,7 @@
   padding: 0 10px;
   border-radius: 7px;
   border: 1px solid var(--color-border);
-  background: var(--color-canvas);
+  background: color-mix(in srgb, var(--color-canvas) 82%, transparent);
   color: var(--color-text);
   font-size: 12px;
   font-weight: 600;
@@ -1106,13 +1132,11 @@
   align-items: flex-start;
   gap: 10px;
   opacity: 0.35;
-  transform: translateX(-4px);
-  transition: opacity 240ms var(--ease-out), transform 260ms var(--ease-out);
+  transition: opacity 220ms var(--ease-out);
 }
 
 .stepRowDone {
   opacity: 1;
-  transform: translateX(0);
 }
 
 .stepBadge {
@@ -1146,7 +1170,7 @@
   font-size: 11.5px;
   line-height: 1.6;
   color: var(--color-text-secondary);
-  background: var(--color-rail);
+  background: color-mix(in srgb, var(--color-rail) 78%, transparent);
   overflow-x: auto;
   white-space: pre-wrap;
   word-break: break-word;
@@ -1155,7 +1179,7 @@
 @keyframes logIn {
   from {
     opacity: 0;
-    transform: translateY(4px);
+    transform: translateY(5px);
   }
   to {
     opacity: 1;
@@ -1187,7 +1211,7 @@
 .privacyRow span {
   padding: 3px 8px;
   border-radius: 999px;
-  background: var(--color-canvas);
+  background: color-mix(in srgb, var(--color-canvas) 78%, transparent);
   border: 1px solid var(--color-border);
 }
 
@@ -1211,12 +1235,15 @@
   color: var(--color-text-muted);
 }
 
+/* Frosted Liquid-Glass Screenshot Bezel */
 .shotCard {
-  padding: 6px;
-  border-radius: 16px;
-  border: 1px solid var(--color-border);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-sheet);
+  padding: 8px;
+  border-radius: 18px;
+  border: 1px solid var(--color-glass-edge);
+  background: var(--color-glass-sheet);
+  backdrop-filter: blur(22px) saturate(185%);
+  -webkit-backdrop-filter: blur(22px) saturate(185%);
+  box-shadow: inset 0 1px 0 var(--color-glass-edge), var(--shadow-sheet);
 }
 
 .shotImg {
@@ -1236,11 +1263,13 @@
   right: -10px;
   bottom: 0;
   width: 196px;
-  padding: 6px;
-  border-radius: 26px;
-  border: 1px solid var(--color-border);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-pop);
+  padding: 7px;
+  border-radius: 28px;
+  border: 1px solid var(--color-glass-edge);
+  background: var(--color-glass-sheet);
+  backdrop-filter: blur(24px) saturate(190%);
+  -webkit-backdrop-filter: blur(24px) saturate(190%);
+  box-shadow: inset 0 1px 0 var(--color-glass-edge), var(--shadow-pop);
   will-change: transform;
 }
 
@@ -1248,16 +1277,18 @@
   width: 100%;
   height: auto;
   display: block;
-  border-radius: 20px;
+  border-radius: 21px;
 }
 
-/* Closing Sign-In Gate */
+/* Closing Frosted-Glass Sign-In Gate */
 .closingCard {
   padding: 36px 40px;
-  border-radius: 20px;
-  border: 1px solid var(--color-border);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-sheet);
+  border-radius: 22px;
+  border: 1px solid var(--color-glass-edge);
+  background: var(--color-glass-sheet);
+  backdrop-filter: blur(26px) saturate(185%);
+  -webkit-backdrop-filter: blur(26px) saturate(185%);
+  box-shadow: inset 0 1px 0 var(--color-glass-edge), var(--shadow-sheet);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1292,6 +1323,9 @@
   position: relative;
   z-index: 1;
   border-top: 1px solid var(--color-border);
+  background: var(--color-glass);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
 }
 
 .footerInner {
@@ -1325,82 +1359,9 @@
   text-decoration: none;
 }
 
-/* Instant ⌘K Command Palette (no open animation) */
-.cmdBackdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 90;
-  background: rgba(15, 16, 17, 0.52);
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding: 14vh 16px 16px;
-}
-
-.cmdDialog {
-  width: 100%;
-  max-width: 500px;
-  border-radius: 16px;
-  border: 1px solid var(--color-border);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-pop);
-  overflow: hidden;
-}
-
-.cmdInput {
-  width: 100%;
-  height: 48px;
-  padding: 0 16px;
-  border: 0;
-  border-bottom: 1px solid var(--color-border);
-  background: transparent;
-  color: var(--color-text);
-  font-size: 14.5px;
-  outline: none;
-}
-
-.cmdList {
-  max-height: 320px;
-  overflow-y: auto;
-  padding: 6px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.cmdItem {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 9px 12px;
-  border: 0;
-  border-radius: 9px;
-  background: transparent;
-  color: var(--color-text);
-  font-size: 13.5px;
-  font-weight: 500;
-  cursor: pointer;
-  text-align: left;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .cmdItem:hover {
-    background: var(--color-hover);
-  }
-}
-
-.cmdEmpty {
-  padding: 18px;
-  text-align: center;
-  font-size: 13px;
-  color: var(--color-text-muted);
-}
-
 /* Responsive */
 @media (max-width: 1023px) {
-  .nav,
-  .headerCmd {
+  .nav {
     display: none;
   }
 
@@ -1479,18 +1440,22 @@
   .enter3,
   .enter4,
   .topoBeam,
-  .topoTerminal,
   .logLine {
     animation: none;
   }
 
-  .page [data-reveal] {
+  .page [data-reveal="up"],
+  .page [data-reveal="scale"] {
     opacity: 1;
     transform: none;
     transition: opacity 180ms ease;
   }
 
-  .floatingPhone {
+  .gpuLayer,
+  .unfoldLayer,
+  .floatingPhone,
+  .orbTeal,
+  .orbWarm {
     transform: none !important;
   }
 
@@ -1502,7 +1467,20 @@
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  .header {
+  .header,
+  .topoCard,
+  .topoNode,
+  .playWindow,
+  .playSheet,
+  .playMetric,
+  .artifactCard,
+  .shotCard,
+  .floatingPhone,
+  .closingCard,
+  .secondaryBtn,
+  .segmented,
+  .switchBtn,
+  .footer {
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
     background: var(--color-surface);

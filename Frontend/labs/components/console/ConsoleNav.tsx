@@ -22,7 +22,7 @@ import {
   TaskIcon,
   TeamIcon,
 } from "./NavIcons";
-import { ThemePicker, ThemeToggle } from "./ThemeToggle";
+import { ThemeToggle } from "./ThemeToggle";
 import styles from "./ConsoleNav.module.css";
 
 type NavItem = { href: string; label: string; Icon: ComponentType; badge?: number };
@@ -72,7 +72,10 @@ export function ConsoleNav({ user, pendingRequests, pendingTasks, initialCollaps
       },
       {
         label: "Infrastructure",
-        items: [{ href: "/environments", label: "Environments", Icon: ServerIcon }],
+        items: [
+          { href: "/environments", label: "Environments", Icon: ServerIcon },
+          ...(!isAdmin ? [{ href: "/settings", label: "Settings", Icon: SlidersIcon }] : []),
+        ],
       },
     ];
     if (isAdmin) {
@@ -240,7 +243,6 @@ export function ConsoleNav({ user, pendingRequests, pendingTasks, initialCollaps
         </nav>
 
         <div className={styles.footer}>
-          <ThemePicker collapsed={collapsed} />
           <div className={styles.userRow}>
             <Link
               href="/profile"

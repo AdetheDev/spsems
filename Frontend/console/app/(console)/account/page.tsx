@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { AccountActions } from "@/components/admin/AccountActions";
+import { AppearanceCard } from "@/components/ThemeToggle";
 import { PageHeader } from "@/components/ui/PageHeader";
 import ui from "@/components/ui/ui.module.css";
 import { getMe, getSession } from "@/lib/data";
@@ -20,6 +21,7 @@ async function Account() {
   return (
     <div className={ui.page} style={{ maxWidth: 720 }}>
       <PageHeader title="Your account" subtitle={`${me.name} · ${me.role} · ${session.email}`} />
+      <AppearanceCard />
       <AccountActions
         email={session.email}
         enrolled={session.twoStep.enrolled}
