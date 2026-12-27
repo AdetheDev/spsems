@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { api, pageAfterAuth, type AuthNext } from "@/lib/api/client";
-import { saveDeviceToken } from "@/lib/notifications";
 import styles from "./AuthForm.module.css";
 import { Notice } from "./AuthFormParts";
 import own from "./CreateAccountForm.module.css";
@@ -12,31 +11,28 @@ import { PasswordInput } from "./PasswordInput";
 import { RecoveryCodes } from "./RecoveryCodes";
 import twoStepStyles from "./TwoStep.module.css";
 
-type ProjectChoice = {
-  id: string;
-  name: string;
-  teams: { id: string; name: string }[];
+type RegisterOptions = {
+  workspaceName: string;
+  allowedEmailDomain: string;
+  requiresApproval: boolean;
 };
 
 type EnrollmentState = {
   factorId: string;
   qrCode: string;
   secret: string;
-  deviceToken?: string | null;
   name: string;
   email: string;
-  joined: string[];
+  pendingApproval: boolean;
 };
 
 export function CreateAccountForm() {
-  const [projects, setProjects] = useState<ProjectChoice[]>([]);
+  const [options, setOptions] = useState<RegisterOptions | null>(null);
   const [loadingOptions, setLoadingOptions] = useState(true);
 
   // Step 1 fields
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [selectedTeams, setSelectedTeams] = useState<string[]>([]);
-  const [selectedProjects, setSelectedProjects] = useState<string[]>([]);
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
 
@@ -51,12 +47,12 @@ export function CreateAccountForm() {
 
   useEffect(() => {
     let mounted = true;
-    api<{ projects: ProjectChoice[] }>("/auth/register/options")
+    api<RegisterOptions>("/auth/register/options")
       .then((res) => {
-        if (mounted) setProjects(Array.isArray(res.projects) ? res.projects : []);
+        if (mounted) setOptions(res);
       })
       .catch(() => {
-        if (mounted) setError("Couldn't load teams right now. Refresh and try again.");
+        if (mounted) setError("Couldn't load workspace onboarding settings. Refresh and try again.");
       })
       .finally(() => {
         if (mounted) setLoadingOptions(false);
@@ -65,16 +61,6 @@ export function CreateAccountForm() {
       mounted = false;
     };
   }, []);
-
-  function toggleTeam(id: string) {
-    setSelectedTeams((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
-    setError(null);
-  }
-
-  function toggleProject(id: string) {
-    setSelectedProjects((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
-    setError(null);
-  }
 
   async function handleRegister(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -88,9 +74,12 @@ export function CreateAccountForm() {
       setError("Enter a valid work email address.");
       return;
     }
-    if (projects.length > 0 && selectedTeams.length === 0 && selectedProjects.length === 0) {
-      setError("Select at least one team to join.");
-      return;
+    if (options?.allowedEmailDomain) {
+      const domain = trimmedEmail.split("@").pop() ?? "";
+      if (domain !== options.allowedEmailDomain.toLowerCase()) {
+        setError(`Use your @${options.allowedEmailDomain} work email address.`);
+        return;
+      }
     }
     if (password.length < 12) {
       setError("Use a password with at least 12 characters.");
@@ -109,11 +98,8 @@ export function CreateAccountForm() {
           name: trimmedName,
           email: trimmedEmail,
           password,
-          teamIds: selectedTeams,
-          projectIds: selectedProjects,
         },
       });
-      if (res.deviceToken) saveDeviceToken(res.deviceToken);
       setEnrollment(res);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't create your account. Try again.");
@@ -165,7 +151,7 @@ export function CreateAccountForm() {
         <RecoveryCodes
           codes={result.codes}
           title="Save your recovery codes"
-          onDone={() => window.location.assign(pageAfterAuth(result.next, "/overview"))}
+          onDone={() => window.location.assign(pageAfterAuth(result.next, "/no-access"))}
         />
       </div>
     );
@@ -184,7 +170,7 @@ export function CreateAccountForm() {
           <h1 className={styles.title}>Connect your authenticator app</h1>
           <p className={styles.subtitle}>
             Scan this QR code with Google Authenticator, Apple Passwords, 1Password, or Authy, then enter the 6-digit
-            one-time code to finish setting up your account.
+            one-time code. An owner will approve your access request before you pick your teams.
           </p>
         </div>
 
@@ -221,7 +207,7 @@ export function CreateAccountForm() {
         </div>
 
         <button type="submit" className={styles.submit} disabled={busy || code.length !== 6}>
-          {busy ? "Verifying…" : "Verify 6-digit code & finish"}
+          {busy ? "Verifying…" : "Verify 6-digit code & continue"}
         </button>
       </form>
     );
@@ -230,7 +216,7 @@ export function CreateAccountForm() {
   return (
     <form className={`${styles.form} ${styles.formTight}`} onSubmit={handleRegister} noValidate>
       <div className={own.stepper} aria-label="Onboarding progress">
-        <span className={own.stepActive}>1. Details &amp; team</span>
+        <span className={own.stepActive}>1. Work account</span>
         <span className={own.step}>2. Authenticator</span>
         <span className={own.step}>3. Recovery</span>
       </div>
@@ -238,7 +224,10 @@ export function CreateAccountForm() {
       <div className={styles.heading}>
         <h1 className={`${styles.title} ${styles.titleLarge}`}>Create your account</h1>
         <p className={styles.subtitle}>
-          Enter your details, select your team, set your password, and connect an authenticator app.
+          Register with your{" "}
+          {options?.allowedEmailDomain ? `@${options.allowedEmailDomain}` : "company"} work email, set a
+          12+ character password, and connect an authenticator app. An owner approves your workspace
+          access before you pick your teams.
         </p>
       </div>
 
@@ -275,59 +264,13 @@ export function CreateAccountForm() {
             id="work-email"
             type="email"
             autoComplete="email"
-            placeholder="you@company.com"
+            placeholder={options?.allowedEmailDomain ? `you@${options.allowedEmailDomain}` : "you@company.com"}
             maxLength={254}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
           />
         </div>
-      </div>
-
-      <div className={styles.field}>
-        <span className={styles.label}>Select your team</span>
-        {loadingOptions ? (
-          <p className={styles.hint}>Loading teams…</p>
-        ) : projects.length === 0 ? (
-          <p className={styles.hint}>No project teams configured yet — you will join the workspace directly.</p>
-        ) : (
-          <div className={own.teamGroups}>
-            {projects.map((p) => (
-              <div key={p.id} className={own.projectBox}>
-                <span className={own.projectName}>{p.name}</span>
-                <div className={own.chipRow}>
-                  {p.teams.length > 0 ? (
-                    p.teams.map((t) => {
-                      const active = selectedTeams.includes(t.id);
-                      return (
-                        <button
-                          key={t.id}
-                          type="button"
-                          aria-pressed={active}
-                          className={active ? own.chipOn : own.chip}
-                          onClick={() => toggleTeam(t.id)}
-                        >
-                          {active ? "✓ " : ""}
-                          {t.name}
-                        </button>
-                      );
-                    })
-                  ) : (
-                    <button
-                      type="button"
-                      aria-pressed={selectedProjects.includes(p.id)}
-                      className={selectedProjects.includes(p.id) ? own.chipOn : own.chip}
-                      onClick={() => toggleProject(p.id)}
-                    >
-                      {selectedProjects.includes(p.id) ? "✓ " : ""}
-                      Join {p.name}
-                    </button>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
       </div>
 
       <div className={styles.field}>
@@ -366,7 +309,10 @@ export function CreateAccountForm() {
         Already have an account? <Link href="/sign-in">Sign in</Link>
       </p>
 
-      <Notice>Two-step authenticator verification is required to complete onboarding.</Notice>
+      <Notice>
+        Restricted to {options?.allowedEmailDomain ? `@${options.allowedEmailDomain}` : "company"} emails.
+        Two-step verification and owner approval are required.
+      </Notice>
     </form>
   );
 }

@@ -99,7 +99,7 @@ const ROLE_PROFILES: Record<
 };
 
 const TRACK_SNIPPET = `<script defer src="https://legend-labs.vercel.app/track.js"
-  data-endpoint="https://legend-labs.vercel.app/api/hooks/site/ll_8EBRZH5qGQG50u28"></script>`;
+  data-endpoint="https://legend-labs.vercel.app/api/hooks/site/ll_your_project_key"></script>`;
 
 function subscribeReducedMotion(cb: () => void): () => void {
   if (typeof window === "undefined") return () => {};
@@ -186,8 +186,7 @@ export function LandingPage() {
       setCopiedSnippet(true);
       window.setTimeout(() => setCopiedSnippet(false), 1800);
     } catch {
-      setCopiedSnippet(true);
-      window.setTimeout(() => setCopiedSnippet(false), 1800);
+      // Clipboard blocked in non-HTTPS or restricted contexts — do not falsely show "Copied".
     }
   }, []);
 

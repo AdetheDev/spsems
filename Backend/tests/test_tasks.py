@@ -66,8 +66,12 @@ def test_download_opens_in_excel_without_running_formulas(labs):
     res = owner.get("/labs/tasks/download")
     assert res["Content-Type"].startswith("text/csv") and "labs-tasks-" in res["Content-Disposition"]
     text = res.content.decode("utf-8")
-    assert text.startswith("﻿Assigned to,Task,Description,Start date,Finish date,Status,Approval")
-    assert "Dami Dev,'=HYPERLINK(1),,2026-12-01,,In progress,Waiting for approval" in text
+    expected_header = (
+        "\ufeffAssigned to,Task,Priority,Project,Description,"
+        "Start date,Finish date,Status,Approval,Review note"
+    )
+    assert text.startswith(expected_header)
+    assert "Dami Dev,'=HYPERLINK(1),Normal,,,2026-12-01,,In progress,Waiting for approval," in text
 
 
 def test_console_team_leads_manage_the_console_sheet(auth):

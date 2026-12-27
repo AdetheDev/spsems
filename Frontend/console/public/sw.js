@@ -4,7 +4,30 @@
 const CFG_CACHE = "legend-notif-cfg-v1";
 const SEEN_CACHE = "legend-notif-seen-v1";
 const TOKEN_URL = "/__notif_device_token__";
+const MUTED_URL = "/__notif_muted__";
 const SEEN_URL = "/__notif_seen_ids__";
+
+const ALLOWED_ORIGINS = new Set([
+  self.location.origin,
+  "https://legend-labs.vercel.app",
+  "https://spsems-console.vercel.app",
+]);
+
+function safeResolveTarget(target) {
+  try {
+    const parsed = new URL(target || "/overview", self.location.origin);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+      return new URL("/overview", self.location.origin).href;
+    }
+    const isLocal = parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1";
+    if (!ALLOWED_ORIGINS.has(parsed.origin) && !isLocal) {
+      return new URL("/overview", self.location.origin).href;
+    }
+    return parsed.href;
+  } catch {
+    return new URL("/overview", self.location.origin).href;
+  }
+}
 
 self.addEventListener("install", () => {
   self.skipWaiting();
@@ -29,15 +52,26 @@ async function readDeviceToken() {
   return res ? (await res.text()).trim() : "";
 }
 
-async function readSeenIds() {
+async function storeMuted(muted) {
+  const cache = await caches.open(CFG_CACHE);
+  await cache.put(MUTED_URL, new Response(muted ? "1" : "0", { headers: { "content-type": "text/plain" } }));
+}
+
+async function readMuted() {
+  const cache = await caches.open(CFG_CACHE);
+  const res = await cache.match(MUTED_URL);
+  return res ? (await res.text()).trim() === "1" : false;
+}
+
+async function readSeenState() {
   const cache = await caches.open(SEEN_CACHE);
   const res = await cache.match(SEEN_URL);
-  if (!res) return new Set();
+  if (!res) return { initialized: false, set: new Set() };
   try {
     const arr = await res.json();
-    return new Set(Array.isArray(arr) ? arr : []);
+    return { initialized: true, set: new Set(Array.isArray(arr) ? arr : []) };
   } catch {
-    return new Set();
+    return { initialized: false, set: new Set() };
   }
 }
 
@@ -52,19 +86,21 @@ self.addEventListener("message", (event) => {
   if (!data || typeof data !== "object") return;
   if (data.type === "SET_DEVICE_TOKEN") {
     event.waitUntil(storeDeviceToken(typeof data.token === "string" ? data.token : ""));
+  } else if (data.type === "SET_MUTED") {
+    event.waitUntil(storeMuted(Boolean(data.muted)));
   } else if (data.type === "MARK_SEEN" && Array.isArray(data.ids)) {
     event.waitUntil(
-      readSeenIds().then((seen) => {
-        for (const id of data.ids) seen.add(id);
-        return writeSeenIds(seen);
+      readSeenState().then(({ set }) => {
+        for (const id of data.ids) set.add(id);
+        return writeSeenIds(set);
       }),
     );
   }
 });
 
 async function pollBackgroundFeed() {
-  const token = await readDeviceToken();
-  if (!token) return;
+  const [token, muted] = await Promise.all([readDeviceToken(), readMuted()]);
+  if (!token || muted) return;
   try {
     const res = await fetch("/api/notifications/device-feed", {
       headers: { "X-Device-Notification-Token": token },
@@ -77,7 +113,17 @@ async function pollBackgroundFeed() {
     if (!res.ok) return;
     const data = await res.json();
     const list = Array.isArray(data?.notifications) ? data.notifications : [];
-    const seen = await readSeenIds();
+    const { initialized, set: seen } = await readSeenState();
+
+    // First-run / evicted cache: seed seen IDs silently so we never burst stale backlog popups.
+    if (!initialized) {
+      for (const item of list) {
+        if (item && typeof item.id === "string") seen.add(item.id);
+      }
+      await writeSeenIds(seen);
+      return;
+    }
+
     const fresh = list.filter((item) => item && typeof item.id === "string" && !seen.has(item.id));
     if (fresh.length === 0) return;
 
@@ -91,7 +137,7 @@ async function pollBackgroundFeed() {
         tag: `device:${item.id}`,
         icon: "/icon.svg",
         badge: "/icon.svg",
-        data: { href: item.url || item.href || "/overview" },
+        data: { href: safeResolveTarget(item.url || item.href || "/overview") },
       });
     }
   } catch {
@@ -116,12 +162,15 @@ self.addEventListener("push", (event) => {
   if (!payload || !payload.title) return;
   const prefix = payload.appName ? `[${payload.appName}] ` : "";
   event.waitUntil(
-    self.registration.showNotification(`${prefix}${payload.title}`, {
-      body: payload.body || "",
-      tag: payload.tag || `push:${Date.now()}`,
-      icon: payload.icon || "/icon.svg",
-      badge: "/icon.svg",
-      data: { href: payload.url || payload.href || "/overview" },
+    readMuted().then((muted) => {
+      if (muted) return undefined;
+      return self.registration.showNotification(`${prefix}${payload.title}`, {
+        body: payload.body || "",
+        tag: payload.tag || `push:${Date.now()}`,
+        icon: "/icon.svg",
+        badge: "/icon.svg",
+        data: { href: safeResolveTarget(payload.url || payload.href || "/overview") },
+      });
     }),
   );
 });
@@ -129,11 +178,12 @@ self.addEventListener("push", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const target = (event.notification.data && event.notification.data.href) || "/overview";
-  const resolved = new URL(target, self.location.origin).href;
+  const resolved = safeResolveTarget(target);
+  const resolvedOrigin = new URL(resolved).origin;
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
       for (const client of clients) {
-        if (client.url.startsWith(new URL(resolved).origin) && "focus" in client) {
+        if (client.url.startsWith(resolvedOrigin) && "focus" in client) {
           client.focus();
           if ("navigate" in client) {
             client.navigate(resolved).catch(() => {});

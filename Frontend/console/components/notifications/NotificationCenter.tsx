@@ -71,7 +71,11 @@ function useStoredNotificationState(consoleId: string): StoredNotificationState 
   );
   const getSnapshot = useCallback(() => {
     if (typeof window === "undefined") return "";
-    return window.localStorage.getItem(`${consoleId}:notifications:v1`) ?? "";
+    try {
+      return window.localStorage.getItem(`${consoleId}:notifications:v1`) ?? "";
+    } catch {
+      return "";
+    }
   }, [consoleId]);
   const raw = useSyncExternalStore(subscribe, getSnapshot, () => "");
   return useMemo(() => {
@@ -207,10 +211,9 @@ export function NotificationCenter({ consoleId, consoleName, iconPath = "/icon.s
     }
   }, [consoleId, consoleName, iconPath, navigate, pushToast]);
 
-  // Initial fetch, device token registration (persists across sign-out), SW registration, gentle polling, and focus refresh.
+  // Initial fetch, SW registration (device linking is strictly opt-in in Settings/Account), polling, and focus refresh.
   useEffect(() => {
     void ensureNotificationServiceWorker();
-    void ensureDeviceRegistered(consoleName);
     let active = true;
     const run = () => {
       if (active) void poll();

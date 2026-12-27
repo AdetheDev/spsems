@@ -15,7 +15,10 @@ const RANGES = [
 const describe = (e: AuditEntry) => (e.subject ? `${e.action} ${e.subject}` : e.action);
 
 function toCsv(entries: AuditEntry[]) {
-  const cell = (v: string) => `"${v.replace(/"/g, '""')}"`;
+  const cell = (v: string) => {
+    const safe = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
+    return `"${safe.replace(/"/g, '""')}"`;
+  };
   const rows = entries.map((e) => [e.when, e.who, describe(e), e.institution ?? "None"]);
   return [["When", "Who", "What", "Institution"], ...rows].map((r) => r.map(cell).join(",")).join("\r\n");
 }

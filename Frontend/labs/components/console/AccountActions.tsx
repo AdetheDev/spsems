@@ -6,6 +6,7 @@ import field from "@/components/auth/AuthForm.module.css";
 import { OtpInput } from "@/components/auth/OtpInput";
 import { PasswordInput } from "@/components/auth/PasswordInput";
 import { api } from "@/lib/api/client";
+import { clearDeviceToken } from "@/lib/notifications";
 import ui from "./console.module.css";
 import f from "./forms.module.css";
 import { useAction } from "./useAction";
@@ -218,17 +219,32 @@ function SessionsCard() {
   const { run, busy, error } = useAction();
   return (
     <Card title="Sessions" id="sessions-heading">
-      <p>Lost a device, or signed in somewhere you shouldn&apos;t have? End every session, in Legend Labs and in the SPSEMS console.</p>
+      <p>Sign out of this device, or end every session in Legend Labs and SPSEMS Console if you lost a device.</p>
       <div className={f.row}>
+        <button
+          type="button"
+          className={f.secondary}
+          disabled={busy}
+          onClick={async () => {
+            const done = await run(() => api("/auth/sign-out", { method: "POST" }).then(() => true), { refresh: false });
+            // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+            if (done) window.location.assign("/");
+          }}
+        >
+          {busy ? "Signing out…" : "Sign out (this device)"}
+        </button>
         <button
           type="button"
           className={f.danger}
           disabled={busy}
           onClick={async () => {
-            if (!window.confirm("Sign out of every device, including this one?")) return;
+            if (!window.confirm("Sign out of every device and unlink signed-out notifications?")) return;
             const done = await run(() => api("/auth/sign-out-everywhere", { method: "POST" }).then(() => true), { refresh: false });
-            // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-            if (done) window.location.assign("/");
+            if (done) {
+              clearDeviceToken();
+              // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+              window.location.assign("/");
+            }
           }}
         >
           {busy ? "Signing out…" : "Sign out everywhere"}

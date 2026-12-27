@@ -303,10 +303,16 @@ export function updateNotificationPrefs(
   patch: Partial<NotificationPrefs>,
 ): StoredNotificationState {
   const current = readNotificationState(consoleId);
-  return writeNotificationState(consoleId, {
+  const next = writeNotificationState(consoleId, {
     ...current,
     prefs: { ...current.prefs, ...patch },
   });
+  if (typeof patch.desktopEnabled === "boolean") {
+    void ensureNotificationServiceWorker().then((reg) => {
+      reg?.active?.postMessage({ type: "SET_MUTED", muted: !patch.desktopEnabled });
+    });
+  }
+  return next;
 }
 
 export function markNotificationRead(consoleId: string, id: string): StoredNotificationState {
@@ -385,7 +391,30 @@ export function subscribeNotificationState(consoleId: string, onChange: () => vo
   };
 }
 
-/** Navigates to either a same-console path or another console's absolute URL. */
+function isAllowedConsoleOrigin(origin: string): boolean {
+  if (typeof window !== "undefined" && origin === window.location.origin) return true;
+  const allowlist = new Set<string>([
+    "https://legend-labs.vercel.app",
+    "https://spsems-console.vercel.app",
+  ]);
+  const envLabs = process.env.NEXT_PUBLIC_LABS_URL;
+  if (envLabs) {
+    try {
+      allowlist.add(new URL(envLabs).origin);
+    } catch {
+      // Ignore malformed env URL.
+    }
+  }
+  if (allowlist.has(origin)) return true;
+  try {
+    const parsed = new URL(origin);
+    return parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1";
+  } catch {
+    return false;
+  }
+}
+
+/** Navigates safely to either a same-console path or an allowlisted console's https/http URL. */
 export function openNotificationTarget(
   item: Pick<LocalNotification, "href" | "url">,
   routerPush?: (href: string) => void,
@@ -394,13 +423,15 @@ export function openNotificationTarget(
   const target = item.url || item.href || "/overview";
   try {
     const parsed = new URL(target, window.location.origin);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return;
+    if (!isAllowedConsoleOrigin(parsed.origin)) return;
     if (parsed.origin === window.location.origin && routerPush) {
       routerPush(`${parsed.pathname}${parsed.search}${parsed.hash}`);
       return;
     }
     window.location.assign(parsed.href);
   } catch {
-    if (item.href.startsWith("/") && routerPush) routerPush(item.href);
+    if (item.href.startsWith("/") && !item.href.startsWith("//") && routerPush) routerPush(item.href);
   }
 }
 

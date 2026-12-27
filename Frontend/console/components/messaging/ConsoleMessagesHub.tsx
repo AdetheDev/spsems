@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { SUPPORT_PILL } from "@/components/ui/status";
 import ui from "@/components/ui/ui.module.css";
 import type { SupportStatus } from "@/lib/types";
@@ -42,6 +42,13 @@ export function ConsoleMessagesHub({
         : defaultTab;
 
   const [tab, setTab] = useState<"support" | "team">(initial);
+  useEffect(() => {
+    const nextTab: "support" | "team" | null =
+      paramTab === "support" ? "support" : paramTab === "team" || hasChannel ? "team" : null;
+    if (!nextTab) return;
+    const id = window.setTimeout(() => setTab(nextTab), 0);
+    return () => window.clearTimeout(id);
+  }, [paramTab, hasChannel]);
   const openCount = supportRequests.filter((r) => r.status !== "Solved").length;
 
   return (

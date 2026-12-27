@@ -1123,6 +1123,31 @@ export function TaskSheet({ data }: { data: TaskSheetData }) {
     };
   }, []);
 
+  // Re-sync URL deep links (?new=1, ?project=...) when triggered while already on /tasks (e.g. mobile + button).
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      if (initialProject) setProject(initialProject);
+      if (initialOpenNew) {
+        setEditingTask(null);
+        setDrawerDraft({
+          assigneeId: data.me,
+          title: initialTitle,
+          description: "",
+          startDate: todayIso(),
+          finishDate: null,
+          status: "not_started",
+          priority: "normal",
+          projectId: initialProject || null,
+          refKind: initialRefKind,
+          refId: initialRefId,
+          refLabel: initialRefLabel,
+        });
+        setDrawerOpen(true);
+      }
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, [data.me, initialOpenNew, initialProject, initialRefId, initialRefKind, initialRefLabel, initialTitle]);
+
   const openNewDrawer = useCallback(() => {
     setEditingTask(null);
     setDrawerDraft({

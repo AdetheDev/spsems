@@ -18,10 +18,10 @@ from django.http import HttpRequest, HttpResponse
 from django.utils import timezone
 from pydantic import AfterValidator, BaseModel, Field, StringConstraints
 
-from . import notifications, ratelimit, recovery
+from . import ratelimit, recovery
 from .http import ApiError, methods, ok, read_json
 from .members import audit, audit_sign_in, find_member, initials, totp_factor_ids
-from .models import AppSession, RecoveryCode
+from .models import AppSession, DeviceNotificationToken, RecoveryCode
 from .session import clear_session_cookies, read_tokens, require_session, signed_out, write_session_cookies
 from .supabase import Claims, Tokens, get_gateway
 
@@ -91,6 +91,14 @@ def _code_limit(session_user: str) -> None:
 # ---- Sign in --------------------------------------------------------------------------------
 
 
+def _member_requires_mfa(app: str, user_id: str) -> bool:
+    if app != "labs":
+        return False
+    from labs.models import LabsMember
+
+    return LabsMember.objects.filter(user_id=user_id, mfa_required=True).exists()
+
+
 def start_session(app: str, claims: Claims, *, from_app: str | None, mfa_verified: bool = False) -> str:
     """
     Records a new Supabase session for this app and says where the person goes next. Used by
@@ -99,8 +107,9 @@ def start_session(app: str, claims: Claims, *, from_app: str | None, mfa_verifie
     """
     factors = totp_factor_ids(claims.user_id)
     member = find_member(app, claims.user_id)
-    # Console accounts can change every university, so they always need the second step.
-    needs_mfa = app == "console" or bool(factors)
+    # Console accounts always need 2FA; self-onboarded Labs accounts (`mfa_required`) also must
+    # complete 2FA and cannot bypass it by calling /sign-in with an unverified factor.
+    needs_mfa = app == "console" or bool(factors) or _member_requires_mfa(app, claims.user_id)
     AppSession.objects.update_or_create(
         session_id=claims.session_id,
         defaults={
@@ -138,8 +147,7 @@ def sign_in(request: HttpRequest, app: str) -> HttpResponse:
         raise RuntimeError("Supabase issued a token that doesn't verify")
 
     next_step = start_session(app, claims, from_app=None)
-    device_token = notifications.issue_device_token(claims.user_id, app) if next_step != "no-access" else None
-    response = ok({"next": next_step, "deviceToken": device_token})
+    response = ok({"next": next_step})
     write_session_cookies(response, app, tokens)
     return response
 
@@ -206,6 +214,7 @@ def recover(request: HttpRequest, app: str) -> HttpResponse:
 def enroll(request: HttpRequest, app: str) -> HttpResponse:
     """Starts setting up an authenticator app. Returns the QR code to scan."""
     session = require_session(request, app, allow_partial=True)
+    ratelimit.hit(f"{app}:enroll:user", session.user_id, limit=10, window_seconds=15 * MIN)
     if totp_factor_ids(session.user_id):
         raise ApiError(409, "already_enrolled", "Two-step sign-in is already on.")
     # Clear out half-finished attempts so they don't pile up.
@@ -268,6 +277,7 @@ def session_info(request: HttpRequest, app: str) -> HttpResponse:
 @methods("POST")
 def refresh(request: HttpRequest, app: str) -> HttpResponse:
     """Swaps the refresh token for a new access token. Called when a request gets `token_expired`."""
+    ratelimit.hit(f"{app}:refresh:ip", ratelimit.client_ip(request), limit=60, window_seconds=15 * MIN)
     _, refresh_token = read_tokens(request, app)
     if not refresh_token:
         raise signed_out(app)
@@ -288,14 +298,23 @@ def refresh(request: HttpRequest, app: str) -> HttpResponse:
 
 @methods("POST")
 def sign_out(request: HttpRequest, app: str) -> HttpResponse:
-    access, _ = read_tokens(request, app)
+    access, refresh_token = read_tokens(request, app)
+    gateway = get_gateway()
     if access:
-        gateway = get_gateway()
         claims = gateway.verify_access_token(access, allow_expired=True).claims
         if claims:
             AppSession.objects.filter(session_id=claims.session_id).delete()
             with contextlib.suppress(Exception):  # best effort; the session row is already gone
                 gateway.sign_out(access, "local")
+    elif refresh_token:
+        # Access cookie expired; exchange the refresh token to revoke AppSession & Supabase.
+        with contextlib.suppress(Exception):
+            tokens = gateway.refresh(refresh_token)
+            if tokens:
+                claims = gateway.verify_access_token(tokens.access_token, allow_expired=True).claims
+                if claims:
+                    AppSession.objects.filter(session_id=claims.session_id).delete()
+                gateway.sign_out(tokens.access_token, "local")
     response = HttpResponse(status=204)
     clear_session_cookies(response, app)
     return response
@@ -333,6 +352,7 @@ def reset_password(request: HttpRequest, app: str) -> HttpResponse:
         )
 
     AppSession.objects.filter(user_id=user_id).delete()
+    DeviceNotificationToken.objects.filter(user_id=user_id).delete()
     action = "Set their password and joined" if body.type == "invite" else "Reset their password"
     audit(app, find_member(app, user_id), action)
     return ok({"next": "sign-in"})
@@ -358,8 +378,9 @@ def change_password(request: HttpRequest, app: str) -> HttpResponse:
         raise ApiError(
             400, "password_weak", "That password is too easy to guess. Choose a longer or less common one."
         )
-    # Other devices and the other app sign in again; this session carries on.
+    # Other devices and the other app sign in again; revoke linked device tokens too.
     AppSession.objects.filter(user_id=session.user_id).exclude(session_id=session.session_id).delete()
+    DeviceNotificationToken.objects.filter(user_id=session.user_id).delete()
     audit(app, find_member(app, session.user_id), "Changed their password")
     return ok({"ok": True})
 
@@ -402,9 +423,10 @@ def new_recovery_codes(request: HttpRequest, app: str) -> HttpResponse:
 
 @methods("POST")
 def sign_out_everywhere(request: HttpRequest, app: str) -> HttpResponse:
-    """Ends every session this person has, in both apps and on every device."""
+    """Ends every session and persistent device notification registration in both apps."""
     session = require_session(request, app)
     AppSession.objects.filter(user_id=session.user_id).delete()
+    DeviceNotificationToken.objects.filter(user_id=session.user_id).delete()
     with contextlib.suppress(Exception):  # the rows are gone, so the backend refuses them anyway
         get_gateway().sign_out(session.access_token, "global")
     audit(app, find_member(app, session.user_id), "Signed out everywhere")

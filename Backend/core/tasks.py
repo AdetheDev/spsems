@@ -15,7 +15,7 @@ from typing import Annotated, Literal
 from django.db.models import Q
 from django.http import HttpRequest, HttpResponse
 from django.utils import timezone
-from pydantic import BaseModel, ConfigDict, StringConstraints, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 from pydantic.alias_generators import to_camel
 
 from .http import ApiError, camel_all, methods, not_found, ok, parse_uuid, read_json
@@ -254,8 +254,24 @@ def update(request: HttpRequest, app: str, task_id: str) -> HttpResponse:
     )
     # Unless the change comes from a lead who manages this person, changing what the task is
     # (not just its progress) asks their lead again.
-    what = (person.user_id, body.title, body.description, body.start_date, body.finish_date, project_id)
-    before = (current, task.title, task.description, task.start_date, task.finish_date, task.project_id)
+    what = (
+        person.user_id,
+        body.title,
+        body.description,
+        body.start_date,
+        body.finish_date,
+        body.priority,
+        project_id,
+    )
+    before = (
+        current,
+        task.title,
+        task.description,
+        task.start_date,
+        task.finish_date,
+        task.priority,
+        task.project_id,
+    )
     approval = task.approval
     decision_note = task.decision_note
     trusted = _can_decide(teams, me, person.user_id)
@@ -276,6 +292,12 @@ def update(request: HttpRequest, app: str, task_id: str) -> HttpResponse:
         "project_id": project_id,
         "updated_at": timezone.now(),
     }
+    if "ref_kind" in body.model_fields_set:
+        update_fields["ref_kind"] = body.ref_kind
+    if "ref_id" in body.model_fields_set:
+        update_fields["ref_id"] = body.ref_id
+    if "ref_label" in body.model_fields_set:
+        update_fields["ref_label"] = body.ref_label
     if person.user_id != current:
         # Record who reassigned it so the new assignee gets an immediate assignment notification.
         update_fields["created_by_id"] = me.user_id
@@ -315,7 +337,7 @@ def decide(request: HttpRequest, app: str, task_id: str) -> HttpResponse:
 
 
 class BulkApproveBody(BaseModel):
-    task_ids: list[str] | None = None
+    task_ids: list[str] | None = Field(default=None, max_length=200)
     model_config = ConfigDict(alias_generator=to_camel)
 
 

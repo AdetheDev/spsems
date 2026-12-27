@@ -17,9 +17,10 @@ import json
 import logging
 import re
 import secrets
+import time
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 import httpx
 from django.conf import settings
@@ -198,7 +199,7 @@ def vercel_build_log(deployment_id: str, team_id: str | None, access_key: str) -
         params["teamId"] = team_id
     try:
         res = httpx.get(
-            f"{VERCEL_API}/v3/deployments/{deployment_id}/events",
+            f"{VERCEL_API}/v3/deployments/{quote(deployment_id, safe='')}/events",
             params=params,
             headers={"Authorization": f"Bearer {access_key}"},
             timeout=8,
@@ -308,11 +309,12 @@ def _vercel_report(request: HttpRequest, row: HostingConnection, secret: str) ->
     kind = "production" if payload.get("target") == "production" else "staging"
 
     build_log = None
-    access_key = unseal(row.access_key) or settings.VERCEL_API_TOKEN
-    if access_key:
-        build_log = vercel_build_log(deployment_id, team_id or settings.VERCEL_TEAM_ID, access_key)
-    elif result == "failed":
-        build_log = "Add a Vercel access key on the project page and Labs will show the build log here."
+    if result == "failed":
+        access_key = unseal(row.access_key) or settings.VERCEL_API_TOKEN
+        if access_key:
+            build_log = vercel_build_log(deployment_id, team_id or settings.VERCEL_TEAM_ID, access_key)
+        else:
+            build_log = "Add a Vercel access key on the project page and Labs will show the build log here."
     return _record(
         row,
         kind=kind,
@@ -340,8 +342,9 @@ class GithubReport(BaseModel):
 
 
 def _github_report(request: HttpRequest, row: HostingConnection, secret: str) -> HttpResponse:
-    sent = request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
-    if not hmac.compare_digest(sent.encode(), secret.encode()):
+    auth_hdr = request.headers.get("Authorization", "").strip()
+    sent = auth_hdr[7:].strip() if auth_hdr.startswith("Bearer ") else ""
+    if not sent or not hmac.compare_digest(sent.encode(), secret.encode()):
         raise ApiError(403, "bad_signature", "The secret doesn't match this connection.")
     try:
         body = GithubReport.model_validate(json.loads(request.body or b"null"))
@@ -357,7 +360,7 @@ def _github_report(request: HttpRequest, row: HostingConnection, secret: str) ->
         result=body.result,
         external_id=f"{row.id}:{body.runId}" if body.runId else None,
         link=body.url or None,
-        build_log=tail_log(body.log.splitlines()) if body.log else None,
+        build_log=tail_log(body.log.splitlines()) if body.result == "failed" and body.log else None,
     )
 
 
@@ -477,7 +480,7 @@ def _vercel_deployments_for_domain(
     # 1. Direct lookup by active deployment hostname/alias across candidate scopes.
     for team_id in candidate_teams:
         params = {"teamId": team_id} if team_id else None
-        status, current = _vercel_request(f"/v13/deployments/{hostname}", token, params)
+        status, current = _vercel_request(f"/v13/deployments/{quote(hostname, safe='')}", token, params)
         if status in (401, 403):
             saw_auth_error = True
             continue
@@ -569,19 +572,27 @@ def sync_vercel_deploys(now: datetime | None = None) -> dict[str, Any]:
     teams_cache: dict[str, list[str | None]] = {}
     projects_cache: dict[tuple[str, str | None], list[dict[str, Any]]] = {}
 
+    started_mono = time.monotonic()
+    sync_budget_seconds = 35.0
+    timed_out = False
+
     for env in envs:
+        if time.monotonic() - started_mono >= sync_budget_seconds:
+            timed_out = True
+            break
         hostname = (urlsplit(env.url or "").hostname or "").lower()
         if not hostname:
             continue
         conn = conns.get(env.project_id)
-        token = (unseal(conn.access_key) if conn else None) or default_token
+        project_token = unseal(conn.access_key) if conn else None
+        token = project_token or default_token
         if not token:
             skipped_no_token += 1
             continue
 
         checked += 1
         if token not in teams_cache:
-            if default_team:
+            if default_team and not project_token:
                 teams_cache[token] = [default_team, None]
             else:
                 discovered, team_auth_err = _vercel_team_ids(token)
@@ -626,7 +637,7 @@ def sync_vercel_deploys(now: datetime | None = None) -> dict[str, Any]:
         newest_result: str | None = None
 
         for uid, result, item in new_items:
-            build_log = vercel_build_log(uid, resolved_team, token)
+            build_log = vercel_build_log(uid, resolved_team, token) if result == "failed" else None
             creator = item.get("creator")
             username = creator.get("username") if isinstance(creator, dict) else None
             by_name = username if isinstance(username, str) and username else "Vercel"
@@ -660,7 +671,9 @@ def sync_vercel_deploys(now: datetime | None = None) -> dict[str, Any]:
                 alerts.deploy_failed(env, reported_by="Vercel", link=link, log=build_log)
 
         if newest_result is not None:
-            Environment.objects.filter(id=env.id).update(healthy=newest_result == "succeeded")
+            latest = Deploy.objects.filter(environment=env).order_by("-at", "-id").first()
+            if latest is not None:
+                Environment.objects.filter(id=env.id).update(healthy=latest.result == "succeeded")
             if conn:
                 HostingConnection.objects.filter(id=conn.id).update(last_report_at=now)
 
@@ -670,6 +683,7 @@ def sync_vercel_deploys(now: datetime | None = None) -> dict[str, Any]:
         "skippedNoToken": skipped_no_token,
         "unresolved": unresolved,
         "authError": auth_error,
+        "timedOut": timed_out,
     }
 
 

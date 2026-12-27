@@ -39,31 +39,59 @@ USER_AGENT = "LegendLabs-Uptime/1.0"
 resolve = socket.getaddrinfo
 
 
-def address_problem(url: str) -> str | None:
-    """Why this address can't be checked, or None if it can."""
+def _resolve_public_ips(url: str) -> tuple[list[str], str | None]:
+    """Validates URL scheme, port (443 only), and resolves public-only IPs."""
     parts = urlsplit(url)
     if parts.scheme != "https" or not parts.hostname:
-        return "Use a full https:// address, like https://example.com."
+        return [], "Use a full https:// address, like https://example.com."
     if parts.username or parts.password:
-        return "Leave the sign-in details out of the address."
+        return [], "Leave the sign-in details out of the address."
+    if parts.port not in (None, 443):
+        return [], "Only standard HTTPS port 443 is supported for uptime checks."
     try:
-        found = {info[4][0] for info in resolve(parts.hostname, parts.port or 443, proto=socket.IPPROTO_TCP)}
+        found = sorted(
+            {info[4][0].split("%")[0] for info in resolve(parts.hostname, 443, proto=socket.IPPROTO_TCP)}
+        )
     except (OSError, UnicodeError):
-        return f"{parts.hostname} couldn't be found. Check the address."
+        return [], f"{parts.hostname} couldn't be found. Check the address."
+    if not found:
+        return [], f"{parts.hostname} couldn't be found. Check the address."
     for ip in found:
-        if not ipaddress.ip_address(ip.split("%")[0]).is_global:
-            return "That address points to a private network. Use the site's public address."
-    return None
+        if not ipaddress.ip_address(ip).is_global:
+            return [], "That address points to a private network. Use the site's public address."
+    return found, None
+
+
+def address_problem(url: str) -> str | None:
+    """Why this address can't be checked, or None if it can."""
+    _, problem = _resolve_public_ips(url)
+    return problem
 
 
 def probe(url: str) -> tuple[bool, int | None, int | None, str | None]:
-    """(up, status, milliseconds, what went wrong). Any answer below 500 means the site is up."""
-    problem = address_problem(url)
-    if problem:
-        return False, None, None, problem
+    """
+    (up, status, milliseconds, what went wrong). Connects directly to the validated public IP
+    with explicit TLS SNI and Host header to prevent DNS rebinding (TOCTOU SSRF).
+    """
+    ips, problem = _resolve_public_ips(url)
+    if problem or not ips:
+        return False, None, None, problem or "couldn't be reached"
+    parts = urlsplit(url)
+    host = parts.hostname or ""
+    target_ip = ips[0]
+    ip_host = f"[{target_ip}]" if ":" in target_ip else target_ip
+    path = parts.path or "/"
+    if parts.query:
+        path = f"{path}?{parts.query}"
+    pinned_url = f"https://{ip_host}:443{path}"
     started = time.monotonic()
     try:
-        res = httpx.get(url, follow_redirects=False, timeout=TIMEOUT, headers={"User-Agent": USER_AGENT})
+        with httpx.Client(follow_redirects=False, timeout=TIMEOUT) as client:
+            res = client.get(
+                pinned_url,
+                headers={"User-Agent": USER_AGENT, "Host": host},
+                extensions={"sni_hostname": host},
+            )
     except httpx.TimeoutException:
         return False, None, None, f"didn't answer within {TIMEOUT} seconds"
     except httpx.HTTPError:

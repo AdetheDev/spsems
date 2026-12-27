@@ -14,6 +14,7 @@ import secrets
 from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Annotated, Any, Literal
+from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.db.models import Q
@@ -37,7 +38,20 @@ _PROVIDERS: dict[str, list[ProviderFn]] = {}
 MAX_ITEMS = 25
 RECENT_WINDOW_DAYS = 14
 MAX_DEVICES_PER_USER = 12
+DEVICE_TOKEN_TTL_DAYS = 30
 APP_LABELS = {"labs": "Legend Labs", "console": "SPSEMS Console"}
+
+
+def _valid_push_endpoint(url: str | None) -> str | None:
+    if not url:
+        return None
+    parts = urlsplit(url)
+    if parts.scheme != "https" or not parts.hostname:
+        raise ApiError(400, "invalid_input", "Push endpoint must be a valid https:// URL.")
+    host = parts.hostname.lower()
+    if host in ("localhost", "127.0.0.1", "::1") or host.endswith(".local"):
+        raise ApiError(400, "invalid_input", "Push endpoint must use a public host.")
+    return url
 
 
 def _app_label(app: str) -> str:
@@ -59,14 +73,16 @@ def issue_device_token(
 ) -> str:
     """Mints a read-only notification token bound to this device (persists across sign-out)."""
     raw = secrets.token_urlsafe(32)
+    now = timezone.now()
     DeviceNotificationToken.objects.create(
         user_id=user_id,
         token_hash=_token_hash(raw),
         registered_app=app,
         device_label=device_label[:120],
-        push_endpoint=push_endpoint,
+        push_endpoint=_valid_push_endpoint(push_endpoint),
         push_p256dh=push_p256dh,
         push_auth=push_auth,
+        expires_at=now + timedelta(days=DEVICE_TOKEN_TTL_DAYS),
     )
     # Keep at most MAX_DEVICES_PER_USER newest device tokens per person.
     stale_ids = list(
@@ -113,10 +129,13 @@ def _core_task_notifications(app: str, me: Member, now: datetime) -> list[Notifi
     teams = load_teams(app)
     cutoff = now - timedelta(days=RECENT_WINDOW_DAYS)
 
-    # 1. Tasks waiting for approval by a lead who manages that teammate.
+    # 1. Tasks waiting for approval by a lead who manages that teammate (filter BEFORE slicing).
     if teams.is_lead(me.user_id):
-        pending = Task.objects.filter(app=app, approval="pending").order_by("-created_at")[:12]
-        for t in pending:
+        pending_qs = Task.objects.filter(app=app, approval="pending").order_by("-created_at")
+        if not teams.is_senior(me.user_id):
+            managed_ids = list(teams.team_of(me.user_id))
+            pending_qs = pending_qs.filter(Q(assignee_id__in=managed_ids) | Q(assignee_id__isnull=True))
+        for t in pending_qs[:12]:
             assignee_id = str(t.assignee_id) if t.assignee_id else None
             if teams.can_manage(me.user_id, assignee_id):
                 items.append(
@@ -291,22 +310,21 @@ def _core_message_notifications(app: str, me: Member, now: datetime) -> list[Not
     return items
 
 
-def _core_broadcast_notifications(me: Member, now: datetime) -> list[NotificationItem]:
+def _core_broadcast_notifications(app: str, me: Member, now: datetime) -> list[NotificationItem]:
     """
     Manual announcements sent by the Owner (to everyone onboarded across the system or specific
-    members) or by a Team Lead (to their team or specific team members).
+    members) or by a Team Lead (to their team or specific team members). Filtered in SQL by app
+    and recipient before slicing so targeted alerts are never evicted by unrelated broadcasts.
     """
     cutoff = now - timedelta(days=RECENT_WINDOW_DAYS)
-    rows = BroadcastNotification.objects.filter(created_at__gte=cutoff).order_by("-created_at")[:40]
+    rows = (
+        BroadcastNotification.objects.filter(app=app, created_at__gte=cutoff)
+        .exclude(sender_id=me.user_id)
+        .filter(Q(scope=BroadcastNotification.Scope.EVERYONE) | Q(recipient_ids__contains=[me.user_id]))
+        .order_by("-created_at")[:12]
+    )
     items: list[NotificationItem] = []
     for b in rows:
-        if str(b.sender_id) == me.user_id:
-            continue
-        is_for_me = b.scope == BroadcastNotification.Scope.EVERYONE or (
-            isinstance(b.recipient_ids, list) and me.user_id in b.recipient_ids
-        )
-        if not is_for_me:
-            continue
         items.append(
             make_item(
                 id=f"broadcast:{b.id}",
@@ -318,7 +336,7 @@ def _core_broadcast_notifications(me: Member, now: datetime) -> list[Notificatio
                 at=b.created_at,
             )
         )
-    return items[:12]
+    return items
 
 
 def _all_onboarded_people() -> list[dict[str, str]]:
@@ -401,7 +419,7 @@ def _stamp_app(app: str, items: list[NotificationItem]) -> list[NotificationItem
 def _collect_for_app(app: str, me: Member, now: datetime) -> list[NotificationItem]:
     items: list[NotificationItem] = _core_task_notifications(app, me, now)
     items.extend(_core_message_notifications(app, me, now))
-    items.extend(_core_broadcast_notifications(me, now))
+    items.extend(_core_broadcast_notifications(app, me, now))
     for provider in _PROVIDERS.get(app, ()):
         items.extend(provider(me, now))
     return _stamp_app(app, items)
@@ -440,6 +458,7 @@ def feed(request: HttpRequest, app: str) -> HttpResponse:
     to (tagged with source console + URL) alongside sender capabilities for this console.
     """
     me = _me(request, app)
+    ratelimit.hit("notif:broadcast:user", me.user_id, limit=20, window_seconds=15 * 60)
     teams = load_teams(app)
     now = timezone.now()
 
@@ -466,21 +485,24 @@ class DeviceRegisterBody(BaseModel):
 @methods("POST")
 def register_device(request: HttpRequest, app: str) -> HttpResponse:
     """
-    Binds the signed-in user's browser/phone to a read-only notification token that persists even
-    after sign-out, delivering notifications from Legend Labs, SPSEMS Console, and future consoles.
+    Binds the signed-in user's browser/phone to a read-only notification token (explicit opt-in)
+    that persists after sign-out, delivering notifications across consoles.
     """
     me = _me(request, app)
+    ratelimit.hit("notif:register-device:user", me.user_id, limit=20, window_seconds=15 * 60)
     body = read_json(request, DeviceRegisterBody) if request.body else DeviceRegisterBody()
+    push_endpoint = _valid_push_endpoint(body.push_endpoint)
     now = timezone.now()
+    expires = now + timedelta(days=DEVICE_TOKEN_TTL_DAYS)
 
     if body.existing_token:
         existing = DeviceNotificationToken.objects.filter(
             token_hash=_token_hash(body.existing_token), user_id=me.user_id
         ).first()
-        if existing:
-            updates: dict[str, Any] = {"last_seen_at": now}
-            if body.push_endpoint:
-                updates["push_endpoint"] = body.push_endpoint
+        if existing and (existing.expires_at is None or existing.expires_at > now):
+            updates: dict[str, Any] = {"last_seen_at": now, "expires_at": expires}
+            if push_endpoint:
+                updates["push_endpoint"] = push_endpoint
                 updates["push_p256dh"] = body.push_p256dh
                 updates["push_auth"] = body.push_auth
             DeviceNotificationToken.objects.filter(id=existing.id).update(**updates)
@@ -490,7 +512,7 @@ def register_device(request: HttpRequest, app: str) -> HttpResponse:
         me.user_id,
         app,
         device_label=body.device_label,
-        push_endpoint=body.push_endpoint,
+        push_endpoint=push_endpoint,
         push_p256dh=body.push_p256dh,
         push_auth=body.push_auth,
     )
@@ -501,27 +523,38 @@ def register_device(request: HttpRequest, app: str) -> HttpResponse:
 def device_feed(request: HttpRequest, app: str) -> HttpResponse:
     """
     Signed-out notification feed authenticated strictly by a read-only device token.
-    Returns notifications from Legend Labs, SPSEMS Console, and any future console this registered
-    account belongs to, whether or not the user is currently logged in.
+    Rate-limited by IP before any DB lookup to prevent rate-limit table exhaustion.
     """
-    raw = (
-        request.headers.get("X-Device-Notification-Token", "").strip()
-        or request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
-    )
+    ratelimit.hit("notif:device-feed:ip", ratelimit.client_ip(request), limit=60, window_seconds=60)
+    header_tok = request.headers.get("X-Device-Notification-Token", "").strip()
+    auth_hdr = request.headers.get("Authorization", "").strip()
+    bearer_tok = auth_hdr[7:].strip() if auth_hdr.startswith("Bearer ") else ""
+    raw = header_tok or bearer_tok
     if not raw or len(raw) < 20:
         raise ApiError(401, "invalid_device_token", "No registered device notification token.")
     thash = _token_hash(raw)
-    ratelimit.hit("notif:device-feed:tok", thash[:32], limit=240, window_seconds=15 * 60)
 
     row = DeviceNotificationToken.objects.filter(token_hash=thash).first()
+    now = timezone.now()
     if row is None:
         raise ApiError(
             401, "invalid_device_token", "This device notification registration is no longer active."
         )
+    if row.expires_at is not None and row.expires_at <= now:
+        DeviceNotificationToken.objects.filter(id=row.id).delete()
+        raise ApiError(
+            401,
+            "invalid_device_token",
+            "This device notification registration has expired. Re-enable it in Settings.",
+        )
 
-    now = timezone.now()
+    ratelimit.hit("notif:device-feed:tok", thash[:32], limit=240, window_seconds=15 * 60)
+
     if (now - row.last_seen_at).total_seconds() >= 300:
-        DeviceNotificationToken.objects.filter(id=row.id).update(last_seen_at=now)
+        DeviceNotificationToken.objects.filter(id=row.id).update(
+            last_seen_at=now,
+            expires_at=now + timedelta(days=DEVICE_TOKEN_TTL_DAYS),
+        )
 
     ordered = collect_cross_console(str(row.user_id), now)
     return ok({"notifications": ordered, "serverTime": now})
@@ -535,6 +568,7 @@ class DeviceUnlinkBody(BaseModel):
 @methods("POST")
 def unlink_device(request: HttpRequest, app: str) -> HttpResponse:
     """Removes a device's persistent notification registration (works signed in or signed out)."""
+    ratelimit.hit("notif:unlink:ip", ratelimit.client_ip(request), limit=20, window_seconds=15 * 60)
     body = read_json(request, DeviceUnlinkBody)
     deleted, _ = DeviceNotificationToken.objects.filter(token_hash=_token_hash(body.device_token)).delete()
     return ok({"unlinked": deleted > 0})
@@ -558,6 +592,7 @@ def send_broadcast(request: HttpRequest, app: str) -> HttpResponse:
     Team Lead: send a general notification to their team members or specific members they manage.
     """
     me = _me(request, app)
+    ratelimit.hit("notif:broadcast:user", me.user_id, limit=20, window_seconds=15 * 60)
     teams = load_teams(app)
     is_owner = teams.is_top(me.user_id)
     is_lead = teams.is_lead(me.user_id)

@@ -7,6 +7,7 @@ import { PasswordField } from "@/components/auth/PasswordField";
 import ui from "@/components/ui/ui.module.css";
 import { useAction } from "@/components/ui/useAction";
 import { api } from "@/lib/api/client";
+import { clearDeviceToken } from "@/lib/notifications";
 import { labsHref } from "@/lib/labs-url";
 
 type Props = { email: string; enrolled: boolean; recoveryCodesLeft: number };
@@ -213,16 +214,30 @@ function SessionsCard() {
         </h2>
       </div>
       <div className={ui.padded}>
-        <p>Lost a device, or signed in somewhere you shouldn&apos;t have? End every session, in the console and in Legend Labs.</p>
+        <p>Sign out of this device, or end every session in the console and Legend Labs if you lost a device.</p>
         <div className={ui.actions}>
+          <button
+            type="button"
+            className={ui.secondary}
+            disabled={busy}
+            onClick={async () => {
+              const done = await run(() => api("/auth/sign-out", { method: "POST" }).then(() => true), { refresh: false });
+              if (done) window.location.assign(labsHref("/"));
+            }}
+          >
+            {busy ? "Signing out…" : "Sign out (this device)"}
+          </button>
           <button
             type="button"
             className={ui.danger}
             disabled={busy}
             onClick={async () => {
-              if (!window.confirm("Sign out of every device, including this one?")) return;
+              if (!window.confirm("Sign out of every device and unlink signed-out notifications?")) return;
               const done = await run(() => api("/auth/sign-out-everywhere", { method: "POST" }).then(() => true), { refresh: false });
-              if (done) window.location.assign(labsHref("/"));
+              if (done) {
+                clearDeviceToken();
+                window.location.assign(labsHref("/"));
+              }
             }}
           >
             {busy ? "Signing out…" : "Sign out everywhere"}

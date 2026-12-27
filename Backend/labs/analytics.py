@@ -111,16 +111,35 @@ def collect(request: HttpRequest, key: str) -> HttpResponse:
     browsers don't ask permission first; nothing is sent back but a 204.
     """
     hit("site_hits", client_ip(request), limit=240, window_seconds=60)
-    hit("site_hits_key", key[:64], limit=6000, window_seconds=60)
     if len(request.body) > MAX_BODY:
         raise ApiError(413, "too_large", "Too much data.")
     tracking = SiteTracking.objects.select_related("project").filter(key=key[:64]).first()
     if tracking is None:
         raise not_found("That site")
+    hit("site_hits_key", tracking.key[:64], limit=6000, window_seconds=60)
     response = HttpResponse(status=204)
     response["Access-Control-Allow-Origin"] = "*"
     if tracking.project.stage not in STARTED:
         return response
+
+    # If the project has configured environment URLs and the browser sent an Origin header,
+    # ignore spoofed third-party origins so copied tags cannot pollute production analytics.
+    origin = request.headers.get("Origin", "").strip()
+    if origin:
+        try:
+            origin_host = (urlsplit(origin).hostname or "").lower()
+        except ValueError:
+            origin_host = ""
+        known_hosts = {
+            (urlsplit(u).hostname or "").lower()
+            for u in Environment.objects.filter(
+                project_id=tracking.project_id, url__isnull=False
+            ).values_list("url", flat=True)
+            if u
+        }
+        if known_hosts and origin_host and origin_host not in known_hosts:
+            return response
+
     try:
         body = json.loads(request.body or b"{}")
     except ValueError:
@@ -143,7 +162,10 @@ def collect(request: HttpRequest, key: str) -> HttpResponse:
             path=path,
         )
     else:
-        referrer = urlsplit(_text(body.get("r"), 500) or "").hostname
+        try:
+            referrer = urlsplit(_text(body.get("r"), 500) or "").hostname
+        except ValueError:
+            referrer = None
         PageView.objects.create(
             project_id=tracking.project_id,
             environment_id=env_id,

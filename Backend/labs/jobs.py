@@ -139,7 +139,8 @@ def run(now: datetime | None = None) -> dict:
 def run_view(request: HttpRequest) -> HttpResponse:
     if not settings.CRON_SECRET:
         raise ApiError(503, "not_set_up", "Scheduled jobs aren't set up: CRON_SECRET is missing.")
-    sent = request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
-    if not hmac.compare_digest(sent.encode(), settings.CRON_SECRET.encode()):
+    auth_hdr = request.headers.get("Authorization", "").strip()
+    sent = auth_hdr[7:].strip() if auth_hdr.startswith("Bearer ") else ""
+    if not sent or not hmac.compare_digest(sent.encode(), settings.CRON_SECRET.encode()):
         raise ApiError(403, "forbidden", "Wrong job secret.")
     return ok(run())

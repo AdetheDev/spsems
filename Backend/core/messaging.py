@@ -12,12 +12,13 @@ Shared messaging pipelines for Legend Labs, SPSEMS Console, and every future con
 from typing import Annotated, Literal
 
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Count, OuterRef, Q, Subquery
 from django.http import HttpRequest, HttpResponse
 from django.utils import timezone
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from pydantic.alias_generators import to_camel
 
+from . import ratelimit
 from .http import ApiError, methods, not_found, ok, parse_uuid, read_json
 from .members import Member, _member_model, audit
 from .models import ChannelMessage, MessageChannel, MessageParticipant
@@ -149,9 +150,8 @@ def _channel_access(app: str, me: Member, channel_id: str) -> MessageChannel:
 
 
 def _serialize_channel(ch: MessageChannel, me: Member, last_msg: ChannelMessage | None, unread: int) -> dict:
-    parts = list(
-        MessageParticipant.objects.filter(channel=ch).order_by("user_name").values("user_id", "user_name")
-    )
+    # Uses prefetched `participants` cache when called from list_channels (avoids N+1 queries).
+    parts = sorted(ch.participants.all(), key=lambda p: p.user_name.lower())
     return {
         "id": str(ch.id),
         "pipeline": ch.pipeline,
@@ -163,7 +163,7 @@ def _serialize_channel(ch: MessageChannel, me: Member, last_msg: ChannelMessage 
         "lastMessageAt": ch.last_message_at,
         "unreadCount": unread,
         "participants": [
-            {"id": str(p["user_id"]), "name": p["user_name"], "isYou": str(p["user_id"]) == me.user_id}
+            {"id": str(p.user_id), "name": p.user_name, "isYou": str(p.user_id) == me.user_id}
             for p in parts
         ],
         "lastMessage": (
@@ -188,7 +188,7 @@ def list_channels(request: HttpRequest, app: str) -> HttpResponse:
     if mode in ("team", "all"):
         _ensure_default_cross_team(app, me)
 
-    channels = list(_visible_channels_qs(app, me, mode)[:50])
+    channels = list(_visible_channels_qs(app, me, mode).prefetch_related("participants")[:50])
     ch_ids = [c.id for c in channels]
     read_map = {
         str(cid): lra
@@ -200,14 +200,36 @@ def list_channels(request: HttpRequest, app: str) -> HttpResponse:
     last_by_channel: dict[str, ChannelMessage] = {}
     unread_by_channel: dict[str, int] = {}
     if ch_ids:
-        for msg in ChannelMessage.objects.filter(channel_id__in=ch_ids).order_by("-sent_at")[:300]:
-            cid = str(msg.channel_id)
-            if cid not in last_by_channel:
-                last_by_channel[cid] = msg
-            if str(msg.sender_id) != me.user_id:
-                last_read = read_map.get(cid)
-                if last_read is None or msg.sent_at > last_read:
-                    unread_by_channel[cid] = unread_by_channel.get(cid, 0) + 1
+        # Fetch the single newest message per channel cleanly (no global 300-row truncation).
+        latest_ids = list(
+            MessageChannel.objects.filter(id__in=ch_ids)
+            .annotate(
+                latest_msg_id=Subquery(
+                    ChannelMessage.objects.filter(channel_id=OuterRef("id"))
+                    .order_by("-sent_at", "-id")
+                    .values("id")[:1]
+                )
+            )
+            .values_list("latest_msg_id", flat=True)
+        )
+        for msg in ChannelMessage.objects.filter(id__in=[mid for mid in latest_ids if mid is not None]):
+            last_by_channel[str(msg.channel_id)] = msg
+
+        # Compute exact per-channel unread counts using each participant's read watermark.
+        unread_q = Q()
+        for cid in ch_ids:
+            last_read = read_map.get(str(cid))
+            if last_read is None:
+                unread_q |= Q(channel_id=cid)
+            else:
+                unread_q |= Q(channel_id=cid, sent_at__gt=last_read)
+        for row in (
+            ChannelMessage.objects.filter(unread_q)
+            .exclude(sender_id=me.user_id)
+            .values("channel_id")
+            .annotate(total=Count("id"))
+        ):
+            unread_by_channel[str(row["channel_id"])] = int(row["total"])
 
     directory, _, team_groups = _member_directory(app, me)
     return ok(
@@ -236,9 +258,17 @@ class CreateChannelBody(BaseModel):
 @methods("POST")
 def create_channel(request: HttpRequest, app: str) -> HttpResponse:
     me = _me(request, app)
+    ratelimit.hit(f"msg:create:{app}", me.user_id, limit=20, window_seconds=15 * 60)
     body = read_json(request, CreateChannelBody)
-    directory, user_labels, _ = _member_directory(app, me)
+    directory, user_labels, team_groups = _member_directory(app, me)
     member_by_id = {m["id"]: m for m in directory}
+
+    validated_team_id: str | None = None
+    if body.pipeline == "team" and body.team_id:
+        valid_team_ids = {t["id"] for t in team_groups}
+        if body.team_id not in valid_team_ids:
+            raise ApiError(400, "invalid_input", "That team doesn't exist.")
+        validated_team_id = body.team_id
 
     requested_ids = {str(parse_uuid(pid)) for pid in body.participant_ids if pid}
     valid_ids = {pid for pid in requested_ids if pid in member_by_id}
@@ -289,7 +319,7 @@ def create_channel(request: HttpRequest, app: str) -> HttpResponse:
             app=app,
             pipeline=body.pipeline,
             title=body.title,
-            team_id=body.team_id or None,
+            team_id=validated_team_id,
             created_by_id=me.user_id,
             created_by_name=me.name,
             last_message_at=now,
@@ -331,7 +361,9 @@ def channel_detail(request: HttpRequest, app: str, channel_id: str) -> HttpRespo
         user_id=me.user_id,
         defaults={"user_name": me.name, "last_read_at": now},
     )
-    messages = list(ChannelMessage.objects.filter(channel=ch).order_by("sent_at")[:200])
+    # Always return the newest 200 messages (ordered chronologically) so >200 messages never disappear.
+    messages = list(ChannelMessage.objects.filter(channel=ch).order_by("-sent_at", "-id")[:200])
+    messages.reverse()
     last_msg = messages[-1] if messages else None
     return ok(
         {
@@ -359,6 +391,7 @@ class SendMessageBody(BaseModel):
 @methods("POST")
 def send_message(request: HttpRequest, app: str, channel_id: str) -> HttpResponse:
     me = _me(request, app)
+    ratelimit.hit(f"msg:send:{app}", me.user_id, limit=120, window_seconds=15 * 60)
     ch = _channel_access(app, me, channel_id)
     body = read_json(request, SendMessageBody)
     _, user_labels, _ = _member_directory(app, me)
@@ -409,6 +442,14 @@ def set_channel_status(request: HttpRequest, app: str, channel_id: str) -> HttpR
     ch = _channel_access(app, me, channel_id)
     if ch.pipeline != MessageChannel.Pipeline.SUPPORT:
         raise ApiError(400, "invalid_input", "Only support threads have an open/resolved status.")
+    is_senior = me.role in SENIOR.get(app, ())
+    is_creator = str(ch.created_by_id) == me.user_id
+    if not is_senior and not is_creator:
+        raise ApiError(
+            403,
+            "forbidden",
+            "Only leads or the person who opened this thread can change its status.",
+        )
     body = read_json(request, ChannelStatusBody)
     MessageChannel.objects.filter(id=ch.id).update(status=body.status)
     verb = "Resolved" if body.status == "resolved" else "Reopened"

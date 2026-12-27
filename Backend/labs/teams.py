@@ -96,7 +96,10 @@ def remove(request: HttpRequest, team_id: str) -> HttpResponse:
 
 @methods("POST")
 def add_person(request: HttpRequest, team_id: str) -> HttpResponse:
-    """Puts someone on the team, and on its project if they weren't already."""
+    """
+    Puts someone on a project team. Only an owner may add someone new to the project itself;
+    admins may place existing project members onto teams.
+    """
     me = require_member(request, "owner", "admin")
     body = read_json(request, PersonBody)
     team = _team(team_id)
@@ -104,7 +107,15 @@ def add_person(request: HttpRequest, team_id: str) -> HttpResponse:
     if person is None:
         raise ApiError(400, "invalid_input", "That person isn't in Legend Labs.")
     with transaction.atomic():
-        ProjectMember.objects.get_or_create(project=team.project, member=person)
+        on_project = ProjectMember.objects.filter(project=team.project, member=person).exists()
+        if not on_project:
+            if me.role != LabsMember.Role.OWNER:
+                raise ApiError(
+                    403,
+                    "forbidden",
+                    "Only an owner can add new people to a project. Ask an owner to add them first.",
+                )
+            ProjectMember.objects.get_or_create(project=team.project, member=person)
         _, created = TeamMember.objects.get_or_create(team=team, member=person)
     if not created:
         raise ApiError(409, "already_member", f"{person.name} is already on this team.")

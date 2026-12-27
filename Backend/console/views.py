@@ -122,13 +122,16 @@ def support_detail(request: HttpRequest, request_id: str) -> HttpResponse:
 @methods("POST")
 def support_assign(request: HttpRequest, request_id: str) -> HttpResponse:
     me_ = require_member(request)
-    req = _load(request_id)
-    if req.status == SupportRequest.Status.SOLVED:
-        raise ApiError(409, "solved", "This request is already solved.")
-    req.assigned_to_id = me_.user_id
-    if req.status == SupportRequest.Status.NEW:
-        req.status = SupportRequest.Status.OPEN
-    req.save(update_fields=["assigned_to", "status"])
+    with transaction.atomic():
+        req = SupportRequest.objects.select_for_update().filter(id=parse_uuid(request_id)).first()
+        if req is None:
+            raise not_found("That support request")
+        if req.status == SupportRequest.Status.SOLVED:
+            raise ApiError(409, "solved", "This request is already solved.")
+        req.assigned_to_id = me_.user_id
+        if req.status == SupportRequest.Status.NEW:
+            req.status = SupportRequest.Status.OPEN
+        req.save(update_fields=["assigned_to", "status"])
     audit(APP, me_, "Took support request", subject=req.subject, institution_id=req.institution_id)
     return ok({"ok": True})
 
@@ -154,6 +157,8 @@ def support_reply(request: HttpRequest, request_id: str) -> HttpResponse:
     me_ = require_member(request)
     body = read_json(request, ReplyBody)
     req = _load(request_id)
+    if req.status == SupportRequest.Status.SOLVED:
+        raise ApiError(409, "solved", "This request is already solved.")
     with transaction.atomic():
         message = SupportMessage.objects.create(
             request=req, author_id=me_.user_id, author_name=f"{me_.name}, SPSEMS", body=body.body
@@ -195,8 +200,8 @@ def team(request: HttpRequest) -> HttpResponse:
 
 @methods("GET")
 def audit_log(request: HttpRequest) -> HttpResponse:
-    """Newest first. The page filters by person, period and text itself."""
-    require_member(request)
+    """Newest first. Restricted to team leads (matches Legend Labs owner/admin policy)."""
+    require_lead(request)
     rows = ConsoleAuditEntry.objects.select_related("institution").order_by("-at", "-id")[:1000]
     entries = [
         {

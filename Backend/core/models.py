@@ -407,6 +407,7 @@ class DeviceNotificationToken(models.Model):
     push_auth = models.TextField(null=True)
     created_at = models.DateTimeField(db_default=Now())
     last_seen_at = models.DateTimeField(db_default=Now())
+    expires_at = models.DateTimeField(null=True, db_index=True)
 
     class Meta:
         db_table = "device_notification_tokens"

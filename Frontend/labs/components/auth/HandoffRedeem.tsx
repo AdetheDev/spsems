@@ -18,7 +18,7 @@ export function HandoffRedeem() {
     if (started.current) return;
     started.current = true;
     const code = new URLSearchParams(window.location.hash.slice(1)).get("code");
-    window.history.replaceState(null, "", window.location.pathname);
+    window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
     const redeem = code
       ? api<{ next: AuthNext }>("/auth/handoff/redeem", { body: { code } })
       : Promise.reject(new Error("This link is missing its code. Go back and open Legend Labs again."));

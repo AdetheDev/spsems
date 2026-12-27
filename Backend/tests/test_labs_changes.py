@@ -44,11 +44,16 @@ def test_new_projects_get_both_environments_and_their_creator(labs):
 
 
 def test_adding_and_removing_people_on_a_project(labs):
-    owner, _, dev = labs
+    owner, admin, dev = labs
     body = {"userId": member_id("Dami Dev")}
     assert error_code(post(dev, "/labs/projects/portal/people", body)) == "forbidden"
+    assert error_code(post(admin, "/labs/projects/portal/people", body)) == "forbidden"
+    # Admins also cannot bypass owner-only project membership via team assignment.
+    team_id = post(admin, "/labs/projects/portal/teams", {"name": "Frontend"}).json()["id"]
+    assert error_code(post(admin, f"/labs/teams/{team_id}/people", body)) == "forbidden"
     assert post(owner, "/labs/projects/portal/people", body).status_code == 201
     assert error_code(post(owner, "/labs/projects/portal/people", body)) == "already_member"
+    assert post(admin, f"/labs/teams/{team_id}/people", body).status_code == 201
     assert post(owner, f"/labs/projects/portal/people/{member_id('Dami Dev')}/remove").status_code == 200
     assert not ProjectMember.objects.filter(member_id=member_id("Dami Dev")).exists()
 

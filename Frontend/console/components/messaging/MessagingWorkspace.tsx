@@ -109,6 +109,26 @@ export function MessagingWorkspace({
   const [newParticipants, setNewParticipants] = useState<string[]>([]);
   const [newBody, setNewBody] = useState("");
   const [createBusy, setCreateBusy] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+
+  // Sync deep-link channel/tab changes when navigating between notifications while mounted.
+  useEffect(() => {
+    if (!requestedChannel) return;
+    const id = window.setTimeout(() => {
+      setActiveId(requestedChannel);
+      setMobileShowThread(true);
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, [requestedChannel]);
+
+  useEffect(() => {
+    if (!creating) return;
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key === "Escape") setCreating(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [creating]);
 
   const feedEndRef = useRef<HTMLDivElement | null>(null);
 
@@ -227,17 +247,17 @@ export function MessagingWorkspace({
     if (pipe === "direct") {
       const target = otherMembers.find((m) => m.id === newParticipants[0]);
       if (!target) {
-        setError("Select a teammate to message.");
+        setCreateError("Select a teammate to message.");
         return;
       }
       title = target.name;
     }
     if (!title) {
-      setError("Enter a title for this conversation.");
+      setCreateError("Enter a title for this conversation.");
       return;
     }
     setCreateBusy(true);
-    setError(null);
+    setCreateError(null);
     try {
       const res = await api<{ id: string }>("/messages/channels", {
         body: {
@@ -257,7 +277,7 @@ export function MessagingWorkspace({
       await fetchThread(res.id);
     } catch (err) {
       if (!redirectForAuthError(err)) {
-        setError(err instanceof Error ? err.message : "Couldn't create conversation.");
+        setCreateError(err instanceof Error ? err.message : "Couldn't create conversation.");
       }
     } finally {
       setCreateBusy(false);
@@ -518,6 +538,11 @@ export function MessagingWorkspace({
               </button>
             </div>
             <div className={styles.modalBody}>
+              {createError ? (
+                <p className={styles.error} role="alert">
+                  {createError}
+                </p>
+              ) : null}
               {mode !== "support" ? (
                 <label className={styles.field}>
                   <span>Channel type</span>

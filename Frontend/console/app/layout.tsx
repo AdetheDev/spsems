@@ -54,12 +54,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
-        {/* Page views and errors for the SPSEMS project in Labs. The live site only. */}
-        {process.env.VERCEL_ENV === "production" ? (
+        {/* Page views and errors for SPSEMS in Labs. Configured via env vars, never hardcoded. */}
+        {process.env.VERCEL_ENV === "production" && process.env.NEXT_PUBLIC_ANALYTICS_ENDPOINT ? (
           <script
             defer
-            src="https://legend-labs.vercel.app/track.js"
-            data-endpoint="https://legend-labs.vercel.app/api/hooks/site/ll_8EBRZH5qGQG50u28"
+            src={process.env.NEXT_PUBLIC_ANALYTICS_SCRIPT_URL ?? "https://legend-labs.vercel.app/track.js"}
+            data-endpoint={process.env.NEXT_PUBLIC_ANALYTICS_ENDPOINT}
           />
         ) : null}
       </head>

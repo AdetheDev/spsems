@@ -16,7 +16,10 @@ const PERIODS = [
 ];
 
 function toCsv(entries: AuditEntry[]) {
-  const cell = (s: string) => `"${s.replace(/"/g, '""')}"`;
+  const cell = (s: string) => {
+    const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+    return `"${safe.replace(/"/g, '""')}"`;
+  };
   return ["When,Who,What", ...entries.map((e) => [e.when, e.who, e.what].map(cell).join(","))].join(
     "\r\n",
   );

@@ -103,22 +103,34 @@ def change_member(app: str, actor: Member, target_id: str, *, role: str | None, 
     from django.db import transaction
 
     from .http import ApiError, not_found
-    from .models import AppSession
+    from .models import AppSession, DeviceNotificationToken, TeamPlacement
 
     model = _member_model(app)
     if str(target_id) == actor.user_id:
         raise ApiError(400, "invalid_input", "You can't change your own access. Ask another teammate.")
     with transaction.atomic():
+        # Lock every top-role row in deterministic order to prevent concurrent last-owner demotion.
+        top_ids = list(
+            model.objects.select_for_update()
+            .filter(role=top_role)
+            .order_by("user_id")
+            .values_list("user_id", flat=True)
+        )
         target = model.objects.select_for_update().filter(user_id=target_id).first()
         if target is None:
             raise not_found("That teammate")
         before = Member(str(target.user_id), target.name, target.role)
         losing_top = target.role == top_role and role != top_role
-        if losing_top and model.objects.filter(role=top_role).count() <= 1:
+        if losing_top and len(top_ids) <= 1:
             raise ApiError(409, "last_lead", "The team needs at least one. Give someone else the role first.")
         if role is None:
             target.delete()
             AppSession.objects.filter(user_id=target_id, app=app).delete()
+            TeamPlacement.objects.filter(app=app, member_id=target_id).delete()
+            TeamPlacement.objects.filter(app=app, lead_id=target_id).delete()
+            other_app = "console" if app == "labs" else "labs"
+            if find_member(other_app, str(target_id)) is None:
+                DeviceNotificationToken.objects.filter(user_id=target_id).delete()
         else:
             target.role = role
             target.save(update_fields=["role"])

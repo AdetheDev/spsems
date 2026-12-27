@@ -30,6 +30,8 @@ class LabsMember(models.Model):
     alerts = models.TextField(choices=Alerts.choices, db_default="production")
     # When they picked their teams. Null: ask them when they next open Labs (labs/teams.py).
     teams_chosen_at = models.DateTimeField(null=True)
+    # Self-onboarded teammates must finish authenticator enrollment before reaching the workspace.
+    mfa_required = models.BooleanField(db_default=False)
 
     class Meta:
         db_table = "labs_members"

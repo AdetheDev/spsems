@@ -73,6 +73,7 @@ class AuthGateway(Protocol):
     def create_user(
         self, email: str, password: str, name: str
     ) -> tuple[Literal["ok", "email_exists", "weak_password"], str | None]: ...
+    def delete_user(self, user_id: str) -> None: ...
     def check_password(self, email: str, password: str) -> bool: ...
     def set_password(self, user_id: str, password: str) -> Literal["ok", "weak_password"]: ...
     def session_for(self, email: str) -> Tokens | None: ...
@@ -169,7 +170,10 @@ class SupabaseAuth:
                 )
         except jwt.ExpiredSignatureError:
             return ClaimsResult(None, "expired")
-        except (jwt.PyJWTError, httpx.HTTPError):
+        except (jwt.PyJWKClientConnectionError, httpx.HTTPError) as err:
+            # Transient JWKS/network outage: surface 503 instead of deleting valid user cookies.
+            raise SupabaseError(f"JWKS verification unavailable: {type(err).__name__}") from err
+        except jwt.PyJWTError:
             return ClaimsResult(None, "invalid")
 
         if (
@@ -364,6 +368,10 @@ class SupabaseAuth:
         if code in ("email_exists", "user_already_exists") or "already" in msg or status == 422:
             return "email_exists", None
         raise SupabaseError(f"create_user failed: {status} {code}")
+
+    def delete_user(self, user_id: str) -> None:
+        """Best-effort rollback if local DB onboarding fails after creating an auth user."""
+        self._call("DELETE", f"/admin/users/{user_id}", admin=True)
 
     def session_for(self, email: str) -> Tokens | None:
         """

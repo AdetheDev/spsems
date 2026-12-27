@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { api, pageAfterAuth, type AuthNext } from "@/lib/api/client";
-import { saveDeviceToken } from "@/lib/notifications";
 import styles from "./AuthForm.module.css";
 import { Notice } from "./AuthFormParts";
 import { PasswordInput } from "./PasswordInput";
@@ -23,10 +22,9 @@ export function SignInForm() {
     setError(null);
     setLoading(true);
     try {
-      const { next, deviceToken } = await api<{ next: AuthNext; deviceToken?: string | null }>("/auth/sign-in", {
+      const { next } = await api<{ next: AuthNext }>("/auth/sign-in", {
         body: { email: email.trim(), password },
       });
-      if (deviceToken) saveDeviceToken(deviceToken);
       // A full navigation, so every page renders with the new session.
       window.location.assign(pageAfterAuth(next, "/overview"));
     } catch (err) {

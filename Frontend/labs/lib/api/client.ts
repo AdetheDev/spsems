@@ -33,15 +33,30 @@ async function toError(res: Response): Promise<ApiError> {
   );
 }
 
+let inflightRefresh: Promise<boolean> | null = null;
+
+/** Single-flight refresh so concurrent polling requests never race refresh-token rotation. */
+function refreshSessionOnce(): Promise<boolean> {
+  if (!inflightRefresh) {
+    inflightRefresh = send("/auth/refresh", { method: "POST" })
+      .then((r) => r.ok)
+      .catch(() => false)
+      .finally(() => {
+        inflightRefresh = null;
+      });
+  }
+  return inflightRefresh;
+}
+
 /**
  * Sends a request to the backend. When the access token has run out it refreshes the session
- * once and retries. Throws ApiError on any other failure.
+ * once (deduplicated across concurrent callers) and retries. Throws ApiError on any other failure.
  */
 export async function api<T = unknown>(path: string, options: Options = {}): Promise<T> {
   let res = await send(path, options);
   if (res.status === 401) {
     const err = await toError(res.clone());
-    if (err.code === "token_expired" && (await send("/auth/refresh", { method: "POST" })).ok) {
+    if (err.code === "token_expired" && (await refreshSessionOnce())) {
       res = await send(path, options);
     }
   }
@@ -66,7 +81,7 @@ export function redirectForAuthError(err: unknown): boolean {
   if (!(err instanceof ApiError)) return false;
   const page = AUTH_PAGES[err.code];
   if (!page) return false;
-  const here = window.location.pathname;
+  const here = `${window.location.pathname}${window.location.search}`;
   window.location.assign(err.code === "session_expired" ? `${page}?next=${encodeURIComponent(here)}` : page);
   return true;
 }

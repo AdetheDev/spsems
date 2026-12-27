@@ -51,7 +51,7 @@ class ApiMiddleware:
             )
         else:
             response = self.get_response(request)
-        response["Cache-Control"] = "no-store"
+        response.setdefault("Cache-Control", "no-store")
         response["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'"
         response["Cross-Origin-Resource-Policy"] = "same-origin"
         return response

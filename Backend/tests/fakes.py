@@ -109,6 +109,18 @@ class FakeAuth:
         self.invites.append(email)
         return str(user.id)
 
+    def create_user(self, email, password, name):
+        if AuthUser.objects.filter(email__iexact=email).exists():
+            return "email_exists", None
+        if password == "password1234":
+            return "weak_password", None
+        user = AuthUser.objects.create(id=uuid.uuid4(), email=email, raw_user_meta_data={"full_name": name})
+        self.passwords[email] = password
+        return "ok", str(user.id)
+
+    def delete_user(self, user_id):
+        AuthUser.objects.filter(id=user_id).delete()
+
 
 def make_user(
     auth: FakeAuth,
