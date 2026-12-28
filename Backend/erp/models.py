@@ -308,6 +308,9 @@ class TimeEntry(models.Model):
     approved_by_name = models.TextField(null=True)
     approved_at = models.DateTimeField(null=True)
     decision_note = models.TextField(null=True)
+    invoice_line = models.ForeignKey(
+        "InvoiceLine", null=True, on_delete=models.DB_SET_NULL, related_name="time_entries"
+    )
     created_at = models.DateTimeField(db_default=Now())
     updated_at = models.DateTimeField(db_default=Now())
 
@@ -432,5 +435,230 @@ class LeaveRequest(models.Model):
                 condition=models.Q(decision_note__isnull=True)
                 | LessThanOrEqual(Length("decision_note"), 400),
                 name="erp_leave_decision_note_len",
+            ),
+        ]
+
+
+class RateCard(models.Model):
+    """Internal labor cost & default billable hourly rate (minor units). Strictly Owner & Finance."""
+
+    id = models.UUIDField(primary_key=True, db_default=models.Func(function="gen_random_uuid"))
+    member = models.ForeignKey(
+        LabsMember, null=True, on_delete=models.DB_CASCADE, related_name="rate_cards"
+    )
+    role_label = models.CharField(max_length=80, db_default="")
+    currency = models.TextField(choices=Client.Currency.choices, db_default="NGN")
+    internal_cost_hourly_minor = models.BigIntegerField(db_default=0)
+    default_billable_hourly_minor = models.BigIntegerField(db_default=0)
+    effective_from = models.DateField()
+    created_at = models.DateTimeField(db_default=Now())
+    updated_at = models.DateTimeField(db_default=Now())
+
+    class Meta:
+        db_table = "erp_rate_cards"
+        indexes = [models.Index(fields=["member", "-effective_from"], name="erp_rates_member_eff_idx")]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(currency__in=CURRENCIES), name="erp_rates_currency_valid"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(internal_cost_hourly_minor__gte=0), name="erp_rates_cost_nonneg"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(default_billable_hourly_minor__gte=0),
+                name="erp_rates_billable_nonneg",
+            ),
+        ]
+
+
+class Invoice(models.Model):
+    """Multi-currency client invoice generated manually or from approved milestones/timesheets."""
+
+    class Status(models.TextChoices):
+        DRAFT = "draft"
+        SENT = "sent"
+        PART_PAID = "part_paid"
+        PAID = "paid"
+        OVERDUE = "overdue"
+        VOID = "void"
+
+    id = models.UUIDField(primary_key=True, db_default=models.Func(function="gen_random_uuid"))
+    invoice_number = models.CharField(max_length=40, unique=True)
+    client = models.ForeignKey(Client, on_delete=models.DB_CASCADE, related_name="invoices")
+    project = models.ForeignKey(Project, null=True, on_delete=models.DB_SET_NULL, related_name="invoices")
+    contract = models.ForeignKey(Contract, null=True, on_delete=models.DB_SET_NULL, related_name="invoices")
+    currency = models.TextField(choices=Client.Currency.choices, db_default="NGN")
+    issue_date = models.DateField()
+    due_date = models.DateField()
+    subtotal_minor = models.BigIntegerField(db_default=0)
+    tax_rate_bps = models.IntegerField(db_default=0)
+    tax_minor = models.BigIntegerField(db_default=0)
+    total_minor = models.BigIntegerField(db_default=0)
+    paid_minor = models.BigIntegerField(db_default=0)
+    status = models.TextField(choices=Status.choices, db_default="draft")
+    notes = models.TextField(db_default="")
+    created_by_name = models.TextField(db_default="")
+    created_at = models.DateTimeField(db_default=Now())
+    updated_at = models.DateTimeField(db_default=Now())
+
+    class Meta:
+        db_table = "erp_invoices"
+        indexes = [
+            models.Index(fields=["status", "due_date"], name="erp_inv_status_due_idx"),
+            models.Index(fields=["client", "-issue_date"], name="erp_inv_client_issue_idx"),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(status__in=["draft", "sent", "part_paid", "paid", "overdue", "void"]),
+                name="erp_inv_status_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(currency__in=CURRENCIES), name="erp_inv_currency_valid"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(subtotal_minor__gte=0)
+                & models.Q(tax_minor__gte=0)
+                & models.Q(total_minor__gte=0)
+                & models.Q(paid_minor__gte=0),
+                name="erp_inv_amounts_nonneg",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(tax_rate_bps__gte=0) & models.Q(tax_rate_bps__lte=5000),
+                name="erp_inv_tax_bps_range",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(due_date__gte=models.F("issue_date")),
+                name="erp_inv_due_after_issue",
+            ),
+            models.CheckConstraint(
+                condition=LessThanOrEqual(Length("notes"), 2000), name="erp_inv_notes_len"
+            ),
+        ]
+
+
+class InvoiceLine(models.Model):
+    id = models.UUIDField(primary_key=True, db_default=models.Func(function="gen_random_uuid"))
+    invoice = models.ForeignKey(Invoice, on_delete=models.DB_CASCADE, related_name="lines")
+    description = models.CharField(max_length=240)
+    quantity = models.DecimalField(max_digits=10, decimal_places=2, db_default=1)
+    unit_price_minor = models.BigIntegerField(db_default=0)
+    amount_minor = models.BigIntegerField(db_default=0)
+    milestone = models.ForeignKey(
+        Milestone, null=True, on_delete=models.DB_SET_NULL, related_name="invoice_lines"
+    )
+    position = models.IntegerField(db_default=0)
+
+    class Meta:
+        db_table = "erp_invoice_lines"
+        indexes = [models.Index(fields=["invoice", "position"], name="erp_inv_lines_pos_idx")]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(quantity__gt=0), name="erp_inv_lines_qty_pos"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(unit_price_minor__gte=0) & models.Q(amount_minor__gte=0),
+                name="erp_inv_lines_amounts_nonneg",
+            ),
+        ]
+
+
+class Payment(models.Model):
+    class Method(models.TextChoices):
+        BANK_TRANSFER = "bank_transfer"
+        PAYSTACK = "paystack"
+        STRIPE = "stripe"
+        CARD = "card"
+        CASH = "cash"
+        OTHER = "other"
+
+    id = models.UUIDField(primary_key=True, db_default=models.Func(function="gen_random_uuid"))
+    invoice = models.ForeignKey(Invoice, on_delete=models.DB_CASCADE, related_name="payments")
+    amount_minor = models.BigIntegerField()
+    paid_at = models.DateField()
+    method = models.TextField(choices=Method.choices, db_default="bank_transfer")
+    reference = models.CharField(max_length=120, db_default="")
+    note = models.TextField(db_default="")
+    recorded_by = models.ForeignKey(
+        LabsMember, null=True, on_delete=models.DB_SET_NULL, related_name="recorded_payments"
+    )
+    recorded_by_name = models.TextField(db_default="")
+    created_at = models.DateTimeField(db_default=Now())
+
+    class Meta:
+        db_table = "erp_payments"
+        indexes = [models.Index(fields=["invoice", "-paid_at"], name="erp_pay_inv_date_idx")]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(amount_minor__gt=0), name="erp_pay_amount_pos"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    method__in=["bank_transfer", "paystack", "stripe", "card", "cash", "other"]
+                ),
+                name="erp_pay_method_valid",
+            ),
+            models.CheckConstraint(
+                condition=LessThanOrEqual(Length("note"), 500), name="erp_pay_note_len"
+            ),
+        ]
+
+
+class ProjectExpense(models.Model):
+    """Cloud hosting, DB, AI API, domain/SSL, contractor, seat, or overhead spend."""
+
+    class Category(models.TextChoices):
+        CLOUD_HOSTING = "cloud_hosting"
+        DATABASE = "database"
+        AI_API = "ai_api"
+        DOMAIN_SSL = "domain_ssl"
+        CONTRACTOR = "contractor"
+        SOFTWARE_SEAT = "software_seat"
+        HARDWARE = "hardware"
+        OTHER = "other"
+
+    id = models.UUIDField(primary_key=True, db_default=models.Func(function="gen_random_uuid"))
+    project = models.ForeignKey(Project, null=True, on_delete=models.DB_SET_NULL, related_name="expenses")
+    category = models.TextField(choices=Category.choices, db_default="cloud_hosting")
+    vendor = models.CharField(max_length=120)
+    description = models.TextField(db_default="")
+    currency = models.TextField(choices=Client.Currency.choices, db_default="USD")
+    amount_minor = models.BigIntegerField()
+    incurred_on = models.DateField()
+    recurring_monthly = models.BooleanField(db_default=False)
+    billable_to_client = models.BooleanField(db_default=False)
+    recorded_by_name = models.TextField(db_default="")
+    created_at = models.DateTimeField(db_default=Now())
+    updated_at = models.DateTimeField(db_default=Now())
+
+    class Meta:
+        db_table = "erp_project_expenses"
+        indexes = [
+            models.Index(fields=["project", "-incurred_on"], name="erp_exp_proj_date_idx"),
+            models.Index(fields=["category", "-incurred_on"], name="erp_exp_cat_date_idx"),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(
+                    category__in=[
+                        "cloud_hosting",
+                        "database",
+                        "ai_api",
+                        "domain_ssl",
+                        "contractor",
+                        "software_seat",
+                        "hardware",
+                        "other",
+                    ]
+                ),
+                name="erp_exp_category_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(currency__in=CURRENCIES), name="erp_exp_currency_valid"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(amount_minor__gt=0), name="erp_exp_amount_pos"
+            ),
+            models.CheckConstraint(
+                condition=LessThanOrEqual(Length("description"), 500), name="erp_exp_desc_len"
             ),
         ]

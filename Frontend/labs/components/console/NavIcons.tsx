@@ -162,3 +162,23 @@ export const CalendarGridIcon = () => (
     <path d="M16 3v4M8 3v4M3 10h18M9 14h.01M15 14h.01M9 18h.01M15 18h.01" />
   </svg>
 );
+
+export const ReceiptIcon = () => (
+  <svg {...base}>
+    <path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z" />
+    <path d="M9 8h6M9 12h6M9 16h4" />
+  </svg>
+);
+
+export const WalletIcon = () => (
+  <svg {...base}>
+    <rect x="3" y="6" width="18" height="13" rx="2" />
+    <path d="M3 10h18M16 14.5h2" />
+  </svg>
+);
+
+export const ChartBarIcon = () => (
+  <svg {...base}>
+    <path d="M4 20h16M7 16v-5M12 16V8M17 16v-8" />
+  </svg>
+);

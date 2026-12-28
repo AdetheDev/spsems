@@ -194,7 +194,7 @@ def record_deploy(request: HttpRequest, environment_id: str) -> HttpResponse:
 
 
 class RoleBody(BaseModel):
-    role: Literal["owner", "admin", "developer"]
+    role: Literal["owner", "admin", "finance", "developer"]
 
 
 @methods("POST")

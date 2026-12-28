@@ -25,7 +25,7 @@ from core.teams import load as load_teams
 from labs.models import AccessRequest, Environment, LabsMember, Project
 from labs.views import APP, my_project_ids, require_member
 
-from .models import Allocation, Client, Contract, Deal, LeaveRequest, Milestone, TimeEntry
+from .models import Allocation, Client, Contract, Deal, Invoice, LeaveRequest, Milestone, TimeEntry
 
 LeaveKindCode = Literal["annual", "sick", "unpaid", "public"]
 ApprovalOutcome = Literal["approved", "declined"]
@@ -76,7 +76,7 @@ def _visible_projects(me) -> list[Project]:
     qs = Project.objects.select_related("client").order_by("name")
     if _is_manager(me):
         return list(qs)
-    ids = my_project_ids(me.user_id)
+    ids = my_project_ids(me)
     return list(qs.filter(id__in=ids))
 
 
@@ -146,7 +146,7 @@ def timesheets_view(request: HttpRequest) -> HttpResponse:
         proj = Project.objects.filter(id=slug).first()
         if proj is None:
             raise not_found("That project")
-        if not is_mgr and slug not in my_project_ids(me.user_id):
+        if not is_mgr and slug not in my_project_ids(me):
             raise ApiError(403, "forbidden", "You can only log time on projects you're assigned to.")
 
         task_obj = None
@@ -929,9 +929,30 @@ def erp_overview(request: HttpRequest) -> HttpResponse:
             "teamBillableWeek": round(team_billable_week, 2),
         }
 
+    finance_out = None
+    if me.role in (LabsMember.Role.OWNER, LabsMember.Role.FINANCE):
+        inv_rows = list(Invoice.objects.exclude(status=Invoice.Status.VOID))
+        overdue_inv = 0
+        outstanding_cur: dict[str, int] = {}
+        collected_cur: dict[str, int] = {}
+        for inv in inv_rows:
+            collected_cur[inv.currency] = collected_cur.get(inv.currency, 0) + int(inv.paid_minor)
+            if inv.status in (Invoice.Status.SENT, Invoice.Status.PART_PAID) and inv.due_date < today:
+                overdue_inv += 1
+            if inv.status != Invoice.Status.DRAFT:
+                bal = max(0, int(inv.total_minor) - int(inv.paid_minor))
+                if bal > 0:
+                    outstanding_cur[inv.currency] = outstanding_cur.get(inv.currency, 0) + bal
+        finance_out = {
+            "overdueInvoices": overdue_inv,
+            "outstandingByCurrency": outstanding_cur,
+            "collectedByCurrency": collected_cur,
+        }
+
     return ok(
         {
             "canManage": is_mgr,
+            "canFinance": me.role in (LabsMember.Role.OWNER, LabsMember.Role.FINANCE),
             "isLead": is_lead,
             "weekStart": week_start.isoformat(),
             "myWeek": {
@@ -976,5 +997,6 @@ def erp_overview(request: HttpRequest) -> HttpResponse:
             },
             "commercial": commercial_out,
             "capacity": capacity_out,
+            "finance": finance_out,
         }
     )

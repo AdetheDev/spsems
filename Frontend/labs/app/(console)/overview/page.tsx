@@ -75,6 +75,9 @@ async function Overview() {
     isAdmin && app.pendingAccessRequests > 0
       ? { href: "/access-requests", label: "Access requests", count: app.pendingAccessRequests }
       : null,
+    erp.finance && erp.finance.overdueInvoices > 0
+      ? { href: "/invoices", label: "Overdue invoices", count: erp.finance.overdueInvoices }
+      : null,
   ].filter((x): x is { href: string; label: string; count: number } => x !== null);
 
   return (

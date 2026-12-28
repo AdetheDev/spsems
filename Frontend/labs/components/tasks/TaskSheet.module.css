@@ -263,122 +263,251 @@
   color: var(--color-primary);
 }
 
-/* ---- Spreadsheet Table (Desktop) ---- */
-.scroll {
-  overflow-x: auto;
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--color-border);
+/* ---- Excel-Style Spreadsheet Workbook (Desktop) ---- */
+.workbook {
+  display: flex;
+  flex-direction: column;
+  border-radius: 10px;
+  border: 1px solid var(--color-border-strong);
   background: var(--color-surface);
   box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+
+.formulaBar {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--color-border-strong);
+  background: var(--color-surface-raised);
+  height: 34px;
+  font-size: 12.5px;
+}
+
+.nameBox {
+  min-width: 68px;
+  height: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border-right: 1px solid var(--color-border-strong);
+  padding: 0 10px;
+  user-select: none;
+}
+
+.fxBadge {
+  width: 34px;
+  height: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+  font-weight: 700;
+  font-size: 13px;
+  color: #1f7a4c;
+  border-right: 1px solid var(--color-border);
+  user-select: none;
+}
+
+.formulaInput {
+  flex: 1;
+  height: 100%;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  background: var(--color-surface);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.scroll {
+  overflow-x: auto;
+  overflow-y: auto;
+  max-height: 68vh;
+  background: var(--color-surface);
 }
 
 .sheet {
   width: 100%;
-  min-width: 980px;
+  min-width: 1060px;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: 12.5px;
+  table-layout: fixed;
 }
 
-.sheet thead th {
+/* Excel A / B / C Column Letters Row */
+.colLetterRow th {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--color-text-muted);
+  background: color-mix(in srgb, var(--color-surface-raised) 92%, var(--color-border));
+  padding: 3px 6px;
+  border-right: 1px solid var(--color-border-strong);
+  border-bottom: 1px solid var(--color-border-strong);
+  user-select: none;
+}
+
+.colLetterRow th:last-child {
+  border-right: none;
+}
+
+.colHeaderRow th {
+  position: sticky;
+  top: 23px;
+  z-index: 3;
   text-align: left;
   font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
   text-transform: uppercase;
-  color: var(--color-text-muted);
-  background: var(--color-surface-raised);
-  padding: 10px 10px;
-  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text);
+  background: color-mix(in srgb, #1f7a4c 10%, var(--color-surface-raised));
+  padding: 7px 8px;
+  border-right: 1px solid var(--color-border);
+  border-bottom: 2px solid color-mix(in srgb, #1f7a4c 45%, var(--color-border-strong));
   white-space: nowrap;
+}
+
+.colHeaderRow th:last-child {
+  border-right: none;
+}
+
+.cornerCell {
+  position: sticky;
+  left: 0;
+  z-index: 5 !important;
+  background: color-mix(in srgb, var(--color-surface-raised) 96%, var(--color-border)) !important;
 }
 
 .sheet tbody tr {
   border-bottom: 1px solid var(--color-border);
-  transition: background-color 120ms var(--ease-out);
 }
 
-.sheet tbody tr:last-child {
-  border-bottom: none;
+.sheet tbody tr:nth-child(even) {
+  background: color-mix(in srgb, var(--color-surface-raised) 42%, var(--color-surface));
+}
+
+.sheet tbody tr:hover {
+  background: color-mix(in srgb, #1f7a4c 5%, var(--color-surface));
 }
 
 .sheet tbody td,
 .sheet tbody th {
-  padding: 7px 8px;
-  vertical-align: top;
+  padding: 0;
+  vertical-align: middle;
+  border-right: 1px solid var(--color-border);
+  height: 36px;
+}
+
+.sheet tbody td:last-child {
+  border-right: none;
+}
+
+/* Sticky Excel Row Gutter */
+.sheet tbody th {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: var(--color-surface-raised);
+  border-right: 1px solid var(--color-border-strong);
+}
+
+/* Sharp Excel Active-Cell Focus Highlight */
+.sheet tbody td:focus-within {
+  position: relative;
+  z-index: 2;
+  outline: 2px solid #1f7a4c;
+  outline-offset: -2px;
+  background: var(--color-surface) !important;
 }
 
 .done {
-  opacity: 0.68;
+  opacity: 0.72;
 }
 
 .dirty {
-  background: color-mix(in srgb, var(--color-primary-soft) 32%, transparent);
+  background: color-mix(in srgb, var(--color-primary-soft) 36%, transparent) !important;
 }
 
 .newRow {
-  background: color-mix(in srgb, var(--color-surface-raised) 65%, transparent);
+  background: color-mix(in srgb, #1f7a4c 4%, var(--color-surface-raised)) !important;
 }
 
 .numCell {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
+  justify-content: center;
   gap: 5px;
-  padding-top: 2px;
+  padding: 0 6px;
+  height: 100%;
 }
 
 .num {
   font-family: var(--font-mono);
   font-size: 11px;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--color-text-muted);
   text-align: center;
+  min-width: 16px;
 }
 
 .checkBtn,
 .checkBtnDone {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
   border: 1.5px solid var(--color-border-strong);
-  background: transparent;
+  background: var(--color-surface);
   color: transparent;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 700;
-  transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), color 140ms var(--ease-out);
+  transition: background-color 120ms var(--ease-out), border-color 120ms var(--ease-out), color 120ms var(--ease-out);
 }
 
 .checkBtn:hover {
-  border-color: var(--color-primary);
-  color: var(--color-primary);
+  border-color: #1f7a4c;
+  color: #1f7a4c;
 }
 
 .checkBtnDone {
-  background: var(--color-up);
-  border-color: var(--color-up);
+  background: #1f7a4c;
+  border-color: #1f7a4c;
   color: #ffffff;
 }
 
 .cell {
   width: 100%;
-  min-height: 32px;
-  padding: 5px 7px;
-  border-radius: 7px;
-  border: 1px solid transparent;
+  min-height: 36px;
+  padding: 6px 8px;
+  border-radius: 0;
+  border: none;
   background: transparent;
   color: var(--color-text);
   font: inherit;
-  transition: border-color 120ms var(--ease-out), background-color 120ms var(--ease-out);
+  line-height: 1.35;
 }
 
 .cell:focus {
   outline: none;
-  border-color: var(--color-primary);
-  background: var(--color-canvas);
 }
 
 .cell[readonly],
@@ -387,14 +516,97 @@
 }
 
 .text {
-  resize: vertical;
-  line-height: 1.4;
+  resize: none;
+  line-height: 1.35;
+  overflow: hidden;
 }
 
 .static {
-  display: inline-block;
-  padding: 6px 7px;
+  display: block;
+  padding: 6px 8px;
   color: var(--color-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Bottom Excel Worksheet Tabs + Status Bar */
+.sheetFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 12px 0 8px;
+  border-top: 1px solid var(--color-border-strong);
+  background: var(--color-surface-raised);
+  min-height: 36px;
+  flex-wrap: wrap;
+}
+
+.sheetTabs {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  overflow-x: auto;
+}
+
+.sheetTab,
+.sheetTabActive {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 13px;
+  border: 1px solid transparent;
+  border-top: none;
+  border-bottom: 2.5px solid transparent;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  background: transparent;
+  color: var(--color-text-muted);
+}
+
+.sheetTab:hover {
+  color: var(--color-text);
+  background: color-mix(in srgb, var(--color-surface) 55%, transparent);
+}
+
+.sheetTabActive {
+  background: var(--color-surface);
+  color: #1f7a4c;
+  border-color: var(--color-border);
+  border-top: none;
+  border-bottom: 2.5px solid #1f7a4c;
+  border-radius: 0 0 6px 6px;
+}
+
+.statusBar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.statusBar strong {
+  color: var(--color-text);
+}
+
+/* Conditional Excel Cell Fills */
+.cellDone {
+  background: color-mix(in srgb, #1f7a4c 12%, transparent) !important;
+}
+
+.cellInProgress {
+  background: color-mix(in srgb, var(--color-pending) 14%, transparent) !important;
+}
+
+.cellOverdue {
+  background: color-mix(in srgb, var(--color-danger) 12%, transparent) !important;
 }
 
 .titleMeta {

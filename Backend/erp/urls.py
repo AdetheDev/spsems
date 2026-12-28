@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import phase2_views, views
+from . import phase2_views, phase3_views, views
 
 urlpatterns = [
     path("clients", views.clients_view),
@@ -33,4 +33,16 @@ urlpatterns = [
     path("leave/<str:leave_id>/decide", phase2_views.decide_leave_request),
     path("leave/<str:leave_id>/remove", phase2_views.remove_leave_request),
     path("overview", phase2_views.erp_overview),
+    # Phase 3: Multi-Currency Invoicing, Expenses, Rate Cards, Project P&L & Payroll CSV
+    path("invoices", phase3_views.invoices_view),
+    path("invoices/<str:invoice_id>", phase3_views.invoice_detail),
+    path("invoices/<str:invoice_id>/status", phase3_views.update_invoice_status),
+    path("invoices/<str:invoice_id>/payments", phase3_views.record_payment),
+    path("payments/<str:payment_id>/remove", phase3_views.remove_payment),
+    path("expenses", phase3_views.expenses_view),
+    path("expenses/<str:expense_id>/remove", phase3_views.remove_expense),
+    path("rate-cards", phase3_views.rate_cards_view),
+    path("rate-cards/<str:card_id>/remove", phase3_views.remove_rate_card),
+    path("finance/pnl", phase3_views.finance_pnl_view),
+    path("finance/payroll.csv", phase3_views.payroll_export_csv),
 ]

@@ -255,11 +255,20 @@ function ApprovalCell({
   );
 }
 
+function moveVerticalCell(row: number, col: string, delta: number) {
+  const target = document.querySelector<HTMLElement>(
+    `[data-sheet-row="${row + delta}"][data-sheet-col="${col}"]`,
+  );
+  if (target) target.focus();
+}
+
 function Row({
   task,
   n,
   data,
   projectNames,
+  colLetters,
+  onFocusCell,
   onEditDrawer,
   onLogTime,
   onStatusChange,
@@ -268,6 +277,8 @@ function Row({
   n: number;
   data: TaskSheetData;
   projectNames: Map<string, string>;
+  colLetters: Record<string, string>;
+  onFocusCell: (ref: string, value: string) => void;
   onEditDrawer: (task: TaskRow) => void;
   onLogTime?: (task: TaskRow) => void;
   onStatusChange: (state: "saving" | "saved") => void;
@@ -337,6 +348,7 @@ function Row({
     <tr className={`${dirty ? styles.dirty : ""} ${draft.status === "done" ? styles.done : ""}`} aria-busy={busy}>
       <th scope="row">
         <div className={styles.numCell}>
+          <span className={styles.num}>{n}</span>
           {editable ? (
             <button
               type="button"
@@ -348,9 +360,7 @@ function Row({
             >
               ✓
             </button>
-          ) : (
-            <span className={styles.num}>{n}</span>
-          )}
+          ) : null}
         </div>
       </th>
       {data.isLead ? (
@@ -359,7 +369,10 @@ function Row({
             <select
               className={styles.cell}
               aria-label={label("Assigned to")}
+              data-sheet-row={n}
+              data-sheet-col="assignee"
               value={draft.assigneeId ?? ""}
+              onFocus={() => onFocusCell(`${colLetters.assignee}${n}`, task.assigneeName ?? "")}
               onChange={(e) => set("assigneeId", e.target.value, true)}
             >
               {!onTeam ? <option value={draft.assigneeId ?? ""}>{task.assigneeName} (left)</option> : null}
@@ -378,28 +391,51 @@ function Row({
         <input
           className={styles.cell}
           aria-label={label("Task")}
+          data-sheet-row={n}
+          data-sheet-col="title"
           value={draft.title}
           maxLength={200}
           readOnly={!editable}
-          onChange={(e) => set("title", e.target.value)}
+          onFocus={() => onFocusCell(`${colLetters.title}${n}`, draft.title)}
+          onChange={(e) => {
+            set("title", e.target.value);
+            onFocusCell(`${colLetters.title}${n}`, e.target.value);
+          }}
           onBlur={() => void commit()}
-          onKeyDown={(e) => e.key === "Enter" && void commit()}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              void commit();
+              moveVerticalCell(n, "title", 1);
+            } else if (e.key === "ArrowDown") {
+              e.preventDefault();
+              moveVerticalCell(n, "title", 1);
+            } else if (e.key === "ArrowUp") {
+              e.preventDefault();
+              moveVerticalCell(n, "title", -1);
+            }
+          }}
         />
-        <div className={styles.titleMeta}>
-          {task.isMine && !data.isLead ? <span className={styles.mine}>Yours</span> : null}
-          {chipLabel && href ? (
-            <Link href={href} className={styles.refChip} title={chipLabel}>
-              {chipLabel}
-            </Link>
-          ) : null}
-        </div>
+        {task.isMine && !data.isLead || (chipLabel && href) ? (
+          <div className={styles.titleMeta}>
+            {task.isMine && !data.isLead ? <span className={styles.mine}>Yours</span> : null}
+            {chipLabel && href ? (
+              <Link href={href} className={styles.refChip} title={chipLabel}>
+                {chipLabel}
+              </Link>
+            ) : null}
+          </div>
+        ) : null}
       </td>
       <td>
         <select
           className={`${styles.cell} ${styles[`pri_${draft.priority}`]}`}
           aria-label={label("Priority")}
+          data-sheet-row={n}
+          data-sheet-col="priority"
           value={draft.priority}
           disabled={!editable}
+          onFocus={() => onFocusCell(`${colLetters.priority}${n}`, PRIORITY_LABEL[draft.priority])}
           onChange={(e) => set("priority", e.target.value as Priority, true)}
         >
           {PRIORITIES.map((p) => (
@@ -414,8 +450,16 @@ function Row({
           <select
             className={styles.cell}
             aria-label={label("Project")}
+            data-sheet-row={n}
+            data-sheet-col="project"
             value={draft.projectId ?? ""}
             disabled={!editable}
+            onFocus={() =>
+              onFocusCell(
+                `${colLetters.project}${n}`,
+                draft.projectId ? projectNames.get(draft.projectId) ?? draft.projectId : "General",
+              )
+            }
             onChange={(e) => set("projectId", e.target.value || null, true)}
           >
             <option value="">General</option>
@@ -427,7 +471,7 @@ function Row({
           </select>
         </td>
       ) : null}
-      <td>
+      <td style={{ padding: "4px 6px" }}>
         <ApprovalCell
           task={task}
           busy={busy}
@@ -438,12 +482,25 @@ function Row({
         <textarea
           className={`${styles.cell} ${styles.text}`}
           aria-label={label("Description")}
+          data-sheet-row={n}
+          data-sheet-col="description"
           value={draft.description}
           maxLength={2000}
           rows={1}
           readOnly={!editable}
-          onChange={(e) => set("description", e.target.value)}
+          onFocus={() => onFocusCell(`${colLetters.description}${n}`, draft.description)}
+          onChange={(e) => {
+            set("description", e.target.value);
+            onFocusCell(`${colLetters.description}${n}`, e.target.value);
+          }}
           onBlur={() => void commit()}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              void commit();
+              moveVerticalCell(n, "description", 1);
+            }
+          }}
         />
       </td>
       <td>
@@ -451,20 +508,26 @@ function Row({
           type="date"
           className={styles.cell}
           aria-label={label("Start date")}
+          data-sheet-row={n}
+          data-sheet-col="start"
           value={draft.startDate}
           readOnly={!editable}
+          onFocus={() => onFocusCell(`${colLetters.start}${n}`, draft.startDate)}
           onChange={(e) => set("startDate", e.target.value)}
           onBlur={() => void commit()}
         />
       </td>
-      <td>
+      <td className={due.kind === "overdue" ? styles.cellOverdue : ""}>
         <input
           type="date"
           className={styles.cell}
           aria-label={label("Finish date")}
+          data-sheet-row={n}
+          data-sheet-col="finish"
           value={draft.finishDate ?? ""}
           min={draft.startDate}
           readOnly={!editable}
+          onFocus={() => onFocusCell(`${colLetters.finish}${n}`, draft.finishDate ?? "No deadline")}
           onChange={(e) => set("finishDate", e.target.value || null)}
           onBlur={() => void commit()}
         />
@@ -478,12 +541,28 @@ function Row({
           </span>
         ) : null}
       </td>
-      <td>
+      <td
+        className={
+          draft.status === "done"
+            ? styles.cellDone
+            : draft.status === "in_progress"
+              ? styles.cellInProgress
+              : ""
+        }
+      >
         <select
           className={`${styles.cell} ${styles[draft.status]}`}
           aria-label={label("Status")}
+          data-sheet-row={n}
+          data-sheet-col="status"
           value={draft.status}
           disabled={!editable}
+          onFocus={() =>
+            onFocusCell(
+              `${colLetters.status}${n}`,
+              STATUSES.find((s) => s.value === draft.status)?.label ?? draft.status,
+            )
+          }
           onChange={(e) => set("status", e.target.value as Status, true)}
         >
           {STATUSES.map((s) => (
@@ -1136,6 +1215,7 @@ export function TaskSheet({ data }: { data: TaskSheetData }) {
   const [drawerOpen, setDrawerOpen] = useState(initialOpenNew);
   const [editingTask, setEditingTask] = useState<TaskRow | null>(null);
   const [timeTask, setTimeTask] = useState<TaskRow | null>(null);
+  const [activeCell, setActiveCell] = useState<{ ref: string; value: string } | null>(null);
   const [drawerDraft, setDrawerDraft] = useState<Draft>(() => ({
     assigneeId: data.me,
     title: initialTitle,
@@ -1300,6 +1380,32 @@ export function TaskSheet({ data }: { data: TaskSheetData }) {
     ...(query.trim() ? { q: query.trim() } : {}),
   })}`;
   const doneCount = rows.filter((t) => t.status === "done").length;
+  const completionPct = rows.length > 0 ? Math.round((doneCount / rows.length) * 100) : 0;
+
+  const colDefs = useMemo(() => {
+    const keys: { key: string; label: string; width?: number }[] = [];
+    if (data.isLead) keys.push({ key: "assignee", label: "Assigned to", width: 136 });
+    keys.push({ key: "title", label: "Task", width: 220 });
+    keys.push({ key: "priority", label: "Priority", width: 92 });
+    if (hasProjects) keys.push({ key: "project", label: "Project", width: 132 });
+    keys.push({ key: "approval", label: "Approval", width: 154 });
+    keys.push({ key: "description", label: "Description" });
+    keys.push({ key: "start", label: "Start", width: 120 });
+    keys.push({ key: "finish", label: "Finish", width: 126 });
+    keys.push({ key: "status", label: "Status", width: 118 });
+    keys.push({ key: "actions", label: "Actions", width: 92 });
+    return keys.map((c, idx) => ({ ...c, letter: String.fromCharCode(65 + idx) }));
+  }, [data.isLead, hasProjects]);
+
+  const colLetters = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const c of colDefs) map[c.key] = c.letter;
+    return map;
+  }, [colDefs]);
+
+  const handleFocusCell = useCallback((ref: string, value: string) => {
+    setActiveCell({ ref, value });
+  }, []);
 
   return (
     <div className={styles.wrap}>
@@ -1531,61 +1637,112 @@ export function TaskSheet({ data }: { data: TaskSheetData }) {
         </div>
       ) : (
         <>
-          <div className={`${styles.scroll} ${styles.desktopSheet}`}>
-            <table className={styles.sheet}>
-              <colgroup>
-                <col style={{ width: 42 }} />
-                {data.isLead ? <col style={{ width: 132 }} /> : null}
-                <col style={{ width: 200 }} />
-                <col style={{ width: 96 }} />
-                {hasProjects ? <col style={{ width: 132 }} /> : null}
-                <col style={{ width: 162 }} />
-                <col />
-                <col style={{ width: 124 }} />
-                <col style={{ width: 132 }} />
-                <col style={{ width: 118 }} />
-                <col style={{ width: 76 }} />
-              </colgroup>
-              <thead>
-                <tr>
-                  <th scope="col" className={styles.num}>
-                    Done
-                  </th>
-                  {data.isLead ? <th scope="col">Assigned to</th> : null}
-                  <th scope="col">Task</th>
-                  <th scope="col">Priority</th>
-                  {hasProjects ? <th scope="col">Project</th> : null}
-                  <th scope="col">Approval</th>
-                  <th scope="col">Description</th>
-                  <th scope="col">Start</th>
-                  <th scope="col">Finish</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">
-                    <span className={styles.srOnly}>Actions</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((t, i) => (
-                  <Row
-                    key={t.id}
-                    task={t}
-                    n={i + 1}
+          <div className={`${styles.workbook} ${styles.desktopSheet}`}>
+            {/* Excel Formula Bar */}
+            <div className={styles.formulaBar} aria-label="Formula bar">
+              <span className={styles.nameBox}>{activeCell?.ref ?? "A1"}</span>
+              <span className={styles.fxBadge} aria-hidden="true">
+                fx
+              </span>
+              <div className={styles.formulaInput} title={activeCell?.value ?? ""}>
+                {activeCell
+                  ? activeCell.value || "(empty cell)"
+                  : `=COUNTA(Tasks) -> ${rows.length} rows · ${doneCount} done (${completionPct}%) · ${counts.overdue} overdue`}
+              </div>
+            </div>
+
+            <div className={styles.scroll}>
+              <table className={styles.sheet}>
+                <colgroup>
+                  <col style={{ width: 58 }} />
+                  {colDefs.map((c) => (
+                    <col key={c.key} style={c.width ? { width: c.width } : undefined} />
+                  ))}
+                </colgroup>
+                <thead>
+                  <tr className={styles.colLetterRow}>
+                    <th scope="col" className={styles.cornerCell} aria-label="Row number">
+                      #
+                    </th>
+                    {colDefs.map((c) => (
+                      <th key={c.key} scope="col">
+                        {c.letter}
+                      </th>
+                    ))}
+                  </tr>
+                  <tr className={styles.colHeaderRow}>
+                    <th scope="col" className={`${styles.cornerCell} ${styles.num}`}>
+                      Done
+                    </th>
+                    {colDefs.map((c) => (
+                      <th key={c.key} scope="col">
+                        {c.label}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((t, i) => (
+                    <Row
+                      key={t.id}
+                      task={t}
+                      n={i + 1}
+                      data={data}
+                      projectNames={projectNames}
+                      colLetters={colLetters}
+                      onFocusCell={handleFocusCell}
+                      onEditDrawer={openEditDrawer}
+                      onLogTime={hasProjects ? setTimeTask : undefined}
+                      onStatusChange={handleStatusChange}
+                    />
+                  ))}
+                  <NewRow
                     data={data}
-                    projectNames={projectNames}
-                    onEditDrawer={openEditDrawer}
-                    onLogTime={hasProjects ? setTimeTask : undefined}
+                    n={rows.length + 1}
+                    defaultProjectId={project || null}
                     onStatusChange={handleStatusChange}
                   />
+                </tbody>
+              </table>
+            </div>
+
+            {/* Bottom Excel Worksheet Tabs + Status Bar */}
+            <div className={styles.sheetFooter}>
+              <div className={styles.sheetTabs} role="tablist" aria-label="Worksheet tabs">
+                {(
+                  [
+                    { id: "all", label: "All Tasks", n: counts.all },
+                    { id: "mine", label: "My Open", n: counts.mine },
+                    { id: "overdue", label: "Overdue", n: counts.overdue },
+                    { id: "soon", label: "Due Soon", n: counts.soon },
+                    { id: "waiting", label: "Waiting", n: counts.waiting },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={quickView === tab.id}
+                    className={quickView === tab.id ? styles.sheetTabActive : styles.sheetTab}
+                    onClick={() => setQuickView(tab.id)}
+                  >
+                    <span>{tab.label}</span>
+                    <span className={styles.pillCount}>{tab.n}</span>
+                  </button>
                 ))}
-                <NewRow
-                  data={data}
-                  n={rows.length + 1}
-                  defaultProjectId={project || null}
-                  onStatusChange={handleStatusChange}
-                />
-              </tbody>
-            </table>
+              </div>
+              <div className={styles.statusBar} aria-live="polite">
+                <span>
+                  ROWS: <strong>{rows.length}</strong>
+                </span>
+                <span>
+                  DONE: <strong>{doneCount}</strong> ({completionPct}%)
+                </span>
+                <span>
+                  OVERDUE: <strong>{counts.overdue}</strong>
+                </span>
+              </div>
+            </div>
           </div>
 
           {/* Responsive stacked cards on phone (<768px) — zero horizontal scrolling */}

@@ -23,6 +23,7 @@ export function MemberActions({ id, name, role }: { id: string; name: string; ro
         onChange={(e) => void run(() => api(`/members/${id}/role`, { body: { role: e.target.value } }))}
       >
         <option value="developer">Developer</option>
+        <option value="finance">Finance</option>
         <option value="admin">Admin</option>
         <option value="owner">Owner</option>
       </select>

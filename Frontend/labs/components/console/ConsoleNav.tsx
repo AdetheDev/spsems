@@ -13,6 +13,7 @@ import { NotificationCenter } from "../notifications/NotificationCenter";
 import {
   BriefcaseIcon,
   CalendarGridIcon,
+  ChartBarIcon,
   ChatIcon,
   ClockIcon,
   DocIcon,
@@ -20,6 +21,7 @@ import {
   GridIcon,
   PersonAddIcon,
   PlusIcon,
+  ReceiptIcon,
   SearchIcon,
   ServerIcon,
   SignOutIcon,
@@ -27,6 +29,7 @@ import {
   TaskIcon,
   TeamIcon,
   TrendIcon,
+  WalletIcon,
 } from "./NavIcons";
 import { ThemeToggle } from "./ThemeToggle";
 import styles from "./ConsoleNav.module.css";
@@ -40,6 +43,7 @@ type Props = {
   pendingTasks: number;
   pendingTimesheets?: number;
   pendingLeave?: number;
+  overdueInvoices?: number;
   initialCollapsed?: boolean;
   children: ReactNode;
 };
@@ -56,6 +60,7 @@ export function ConsoleNav({
   pendingTasks,
   pendingTimesheets = 0,
   pendingLeave = 0,
+  overdueInvoices = 0,
   initialCollapsed = false,
   children,
 }: Props) {
@@ -75,6 +80,7 @@ export function ConsoleNav({
   }
 
   const isAdmin = user?.role === "Owner" || user?.role === "Admin";
+  const isFinance = user?.role === "Owner" || user?.role === "Finance";
 
   const groups: NavGroup[] = useMemo(() => {
     const list: NavGroup[] = [
@@ -105,6 +111,20 @@ export function ConsoleNav({
           { href: "/deals", label: "Deals", Icon: TrendIcon },
         ],
       });
+    }
+    if (isFinance || isAdmin) {
+      list.push({
+        label: "Finance",
+        items: [
+          ...(isFinance
+            ? [{ href: "/invoices", label: "Invoices", Icon: ReceiptIcon, badge: overdueInvoices }]
+            : []),
+          { href: "/expenses", label: "Expenses", Icon: WalletIcon },
+          ...(isFinance ? [{ href: "/finance", label: "P&L & rates", Icon: ChartBarIcon }] : []),
+        ],
+      });
+    }
+    if (isAdmin) {
       list.push({
         label: "Governance",
         items: [
@@ -116,7 +136,7 @@ export function ConsoleNav({
       });
     }
     return list;
-  }, [isAdmin, pendingLeave, pendingRequests, pendingTasks, pendingTimesheets]);
+  }, [isAdmin, isFinance, overdueInvoices, pendingLeave, pendingRequests, pendingTasks, pendingTimesheets]);
 
   const flatItems = useMemo(() => groups.flatMap((g) => g.items.map((item) => ({ ...item, group: g.label }))), [groups]);
 

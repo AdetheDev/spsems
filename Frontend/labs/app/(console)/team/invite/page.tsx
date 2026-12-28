@@ -33,6 +33,7 @@ async function Invite() {
       projects={projects.map((p) => ({ id: p.id, name: p.name }))}
       roleHints={{
         Developer: roleDescriptions.Developer.inviteHint,
+        Finance: roleDescriptions.Finance.inviteHint,
         Admin: roleDescriptions.Admin.inviteHint,
         Owner: roleDescriptions.Owner.inviteHint,
       }}

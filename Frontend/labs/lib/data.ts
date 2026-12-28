@@ -448,3 +448,25 @@ export async function getCapacity(start?: string) {
 export async function getErpOverview() {
   return serverGet<import("./erp").ErpOverviewResponse>("/erp/overview");
 }
+
+/** Multi-currency invoices list & ready-to-bill milestones/timesheets (Owner & Finance). */
+export async function getInvoices() {
+  return serverApi<import("./erp").InvoicesListResponse>("/erp/invoices", { optional: true });
+}
+
+/** Single invoice full detail for branded print/PDF view (Owner & Finance). */
+export async function getInvoiceDetail(id: string) {
+  return serverApi<import("./erp").InvoiceDetailResponse>(`/erp/invoices/${encodeURIComponent(id)}`, {
+    optional: true,
+  });
+}
+
+/** Cloud, AI API, domain, contractor & seat expenses (Owner, Finance & Admin). */
+export async function getExpenses() {
+  return serverApi<import("./erp").ExpensesListResponse>("/erp/expenses", { optional: true });
+}
+
+/** Project P&L, margin dashboard & internal rate cards (Owner & Finance). */
+export async function getFinancePnl() {
+  return serverApi<import("./erp").FinancePnlResponse>("/erp/finance/pnl", { optional: true });
+}

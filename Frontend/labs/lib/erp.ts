@@ -450,6 +450,7 @@ export type CapacityResponse = {
 
 export type ErpOverviewResponse = {
   canManage: boolean;
+  canFinance?: boolean;
   isLead: boolean;
   weekStart: string;
   myWeek: {
@@ -523,4 +524,227 @@ export type ErpOverviewResponse = {
     teamLoggedWeek: number;
     teamBillableWeek: number;
   } | null;
+  finance?: {
+    overdueInvoices: number;
+    outstandingByCurrency: Record<string, number>;
+    collectedByCurrency: Record<string, number>;
+  } | null;
+};
+
+// ---- Phase 3: Invoices, Expenses, Rate Cards & Project P&L ----------------------------------
+
+export type InvoiceStatus = "draft" | "sent" | "part_paid" | "paid" | "overdue" | "void";
+export type PaymentMethod = "bank_transfer" | "paystack" | "stripe" | "card" | "cash" | "other";
+export type ExpenseCategory =
+  | "cloud_hosting"
+  | "database"
+  | "ai_api"
+  | "domain_ssl"
+  | "contractor"
+  | "software_seat"
+  | "hardware"
+  | "other";
+
+export const PAYMENT_METHODS: { value: PaymentMethod; label: string }[] = [
+  { value: "bank_transfer", label: "Bank transfer" },
+  { value: "paystack", label: "Paystack" },
+  { value: "stripe", label: "Stripe" },
+  { value: "card", label: "Card" },
+  { value: "cash", label: "Cash" },
+  { value: "other", label: "Other" },
+];
+
+export const EXPENSE_CATEGORIES: { value: ExpenseCategory; label: string }[] = [
+  { value: "cloud_hosting", label: "Cloud hosting" },
+  { value: "database", label: "Database" },
+  { value: "ai_api", label: "AI APIs" },
+  { value: "domain_ssl", label: "Domains & SSL" },
+  { value: "contractor", label: "Contractors" },
+  { value: "software_seat", label: "Software seats" },
+  { value: "hardware", label: "Hardware" },
+  { value: "other", label: "Other" },
+];
+
+export function invoiceStatusLabel(s: InvoiceStatus): string {
+  switch (s) {
+    case "draft":
+      return "Draft";
+    case "sent":
+      return "Sent";
+    case "part_paid":
+      return "Part-paid";
+    case "paid":
+      return "Paid";
+    case "overdue":
+      return "Overdue";
+    case "void":
+      return "Void";
+  }
+}
+
+export function expenseCategoryLabel(c: ExpenseCategory): string {
+  return EXPENSE_CATEGORIES.find((x) => x.value === c)?.label ?? c;
+}
+
+export function paymentMethodLabel(m: PaymentMethod): string {
+  return PAYMENT_METHODS.find((x) => x.value === m)?.label ?? m;
+}
+
+export type InvoiceLineRow = {
+  id: string;
+  description: string;
+  quantity: number;
+  unitPriceMinor: number;
+  amountMinor: number;
+  milestoneId: string | null;
+};
+
+export type PaymentRow = {
+  id: string;
+  amountMinor: number;
+  paidAt: string;
+  method: PaymentMethod;
+  reference: string;
+  note: string;
+  recordedByName: string;
+};
+
+export type InvoiceRow = {
+  id: string;
+  invoiceNumber: string;
+  clientId: string;
+  clientName: string;
+  clientBillingEmail: string | null;
+  clientBillingAddress: string;
+  clientTaxId: string | null;
+  projectId: string | null;
+  projectName: string | null;
+  contractId: string | null;
+  currency: CurrencyCode;
+  issueDate: string;
+  dueDate: string;
+  subtotalMinor: number;
+  taxRateBps: number;
+  taxMinor: number;
+  totalMinor: number;
+  paidMinor: number;
+  balanceMinor: number;
+  status: InvoiceStatus;
+  rawStatus: InvoiceStatus;
+  notes: string;
+  createdByName: string;
+  lines: InvoiceLineRow[];
+  payments: PaymentRow[];
+};
+
+export type InvoicesListResponse = {
+  isOwner: boolean;
+  invoices: InvoiceRow[];
+  summary: {
+    totalCount: number;
+    overdueCount: number;
+    outstandingByCurrency: Record<string, number>;
+    collectedByCurrency: Record<string, number>;
+    readyMilestonesCount: number;
+    unbilledHours: number;
+  };
+  readyMilestones: {
+    id: string;
+    title: string;
+    projectId: string;
+    projectName: string;
+    clientId: string | null;
+    clientName: string | null;
+    amountMinor: number;
+    currency: CurrencyCode;
+    dueDate: string | null;
+  }[];
+  unbilledTime: {
+    id: string;
+    memberName: string;
+    projectId: string;
+    projectName: string;
+    clientId: string | null;
+    workDate: string;
+    hours: number;
+    note: string;
+  }[];
+  clients: { id: string; name: string; currency: CurrencyCode }[];
+  projects: { id: string; name: string; clientId: string | null }[];
+};
+
+export type InvoiceDetailResponse = {
+  isOwner: boolean;
+  invoice: InvoiceRow;
+};
+
+export type ExpenseRow = {
+  id: string;
+  projectId: string | null;
+  projectName: string;
+  category: ExpenseCategory;
+  vendor: string;
+  description: string;
+  currency: CurrencyCode;
+  amountMinor: number;
+  incurredOn: string;
+  recurringMonthly: boolean;
+  billableToClient: boolean;
+  recordedByName: string;
+};
+
+export type ExpensesListResponse = {
+  canDelete: boolean;
+  expenses: ExpenseRow[];
+  summary: {
+    count: number;
+    totalByCurrency: Record<string, number>;
+    recurringMonthlyByCurrency: Record<string, number>;
+    billableByCurrency: Record<string, number>;
+    byCategoryCount: Record<string, number>;
+  };
+  projects: { id: string; name: string }[];
+};
+
+export type RateCardRow = {
+  id: string;
+  memberId: string | null;
+  memberName: string | null;
+  roleLabel: string;
+  currency: CurrencyCode;
+  internalCostHourlyMinor: number;
+  defaultBillableHourlyMinor: number;
+  effectiveFrom: string;
+};
+
+export type ProjectPnlRow = {
+  projectId: string;
+  projectName: string;
+  clientId: string | null;
+  clientName: string;
+  currency: CurrencyCode;
+  contractedMinor: number;
+  invoicedMinor: number;
+  collectedMinor: number;
+  approvedHours: number;
+  billableHours: number;
+  laborCostMinor: number;
+  directExpensesMinor: number;
+  totalCostMinor: number;
+  grossProfitMinor: number;
+  marginPct: number | null;
+  budgetBurnPct: number | null;
+};
+
+export type FinancePnlResponse = {
+  rows: ProjectPnlRow[];
+  summary: {
+    invoicedByCurrency: Record<string, number>;
+    collectedByCurrency: Record<string, number>;
+    deliveryCostByCurrency: Record<string, number>;
+    overheadByCurrency: Record<string, number>;
+    totalApprovedHours: number;
+  };
+  rateCards: RateCardRow[];
+  members: { id: string; name: string; role: string }[];
 };

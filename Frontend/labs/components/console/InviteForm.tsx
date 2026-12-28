@@ -14,7 +14,7 @@ type Props = {
   roleHints: Record<Role, string>;
 };
 
-const ROLES: Role[] = ["Developer", "Admin", "Owner"];
+const ROLES: Role[] = ["Developer", "Finance", "Admin", "Owner"];
 
 export function InviteForm({ projects, roleHints }: Props) {
   const [name, setName] = useState("");

@@ -1,6 +1,6 @@
 // Shapes the console components render. lib/data.ts builds them from backend responses.
 
-export type Role = "Owner" | "Admin" | "Developer";
+export type Role = "Owner" | "Admin" | "Finance" | "Developer";
 
 export type Member = {
   id: string;
@@ -101,16 +101,26 @@ export type AlertLevel = "none" | "production" | "all";
 /** What each role can do, shown on Team and access and in the invite form. */
 export const roleDescriptions: Record<Role, { summary: string; inviteHint: string }> = {
   Owner: {
-    summary: "Everything, including adding owners and removing people.",
+    summary: "Everything, including adding owners, finance, and removing people.",
     inviteHint: "Only an owner can make someone an owner.",
   },
   Admin: {
-    summary: "Production, team access and settings.",
-    inviteHint: "Also production, team access and settings.",
+    summary: "Production, commercial delivery, team access and settings.",
+    inviteHint: "Production, clients, deals, team access and settings.",
   },
-  Developer: { summary: "Projects and staging.", inviteHint: "Projects and staging." },
+  Finance: {
+    summary: "Invoices, payments, expenses, rate cards, and project P&L.",
+    inviteHint: "Full finance, invoicing, expenses, and P&L access.",
+  },
+  Developer: { summary: "Projects, tasks, timesheets, and staging.", inviteHint: "Projects and staging." },
 };
 
 /** Backend roles are lower-case; the console shows them capitalised. */
 export const roleLabel = (role: string): Role =>
-  role === "owner" ? "Owner" : role === "admin" ? "Admin" : "Developer";
+  role === "owner"
+    ? "Owner"
+    : role === "admin"
+      ? "Admin"
+      : role === "finance"
+        ? "Finance"
+        : "Developer";

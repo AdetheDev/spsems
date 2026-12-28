@@ -46,7 +46,7 @@ from .models import (
 )
 
 APP = "labs"
-ROLE_LABEL = {"owner": "Owner", "admin": "Admin", "developer": "Developer"}
+ROLE_LABEL = {"owner": "Owner", "admin": "Admin", "finance": "Finance", "developer": "Developer"}
 PRODUCTION_ROLES = {"owner", "admin"}
 
 
@@ -137,7 +137,7 @@ class InviteBody(BaseModel):
             strip_whitespace=True, to_lower=True, max_length=254, pattern=r"^[^\s@]+@[^\s@]+\.[^\s@]+$"
         ),
     ]
-    role: Literal["owner", "admin", "developer"]
+    role: Literal["owner", "admin", "finance", "developer"]
     projectIds: list[Slug] = Field(min_length=1, max_length=50)
 
 
@@ -185,7 +185,7 @@ def invite(request: HttpRequest) -> HttpResponse:
 
 
 class AccessRequestBody(BaseModel):
-    role: Literal["developer", "admin"]
+    role: Literal["developer", "finance", "admin"]
 
 
 @methods("GET", "POST")

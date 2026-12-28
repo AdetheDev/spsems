@@ -13,6 +13,7 @@ class LabsMember(models.Model):
     class Role(models.TextChoices):
         OWNER = "owner"
         ADMIN = "admin"
+        FINANCE = "finance"
         DEVELOPER = "developer"
 
     class Alerts(models.TextChoices):
@@ -37,7 +38,8 @@ class LabsMember(models.Model):
         db_table = "labs_members"
         constraints = [
             models.CheckConstraint(
-                condition=models.Q(role__in=["owner", "admin", "developer"]), name="labs_members_role_valid"
+                condition=models.Q(role__in=["owner", "admin", "finance", "developer"]),
+                name="labs_members_role_valid",
             ),
             models.CheckConstraint(
                 condition=models.Q(alerts__in=["none", "production", "all"]), name="labs_members_alerts_valid"
@@ -350,7 +352,7 @@ class AccessRequest(models.Model):
         db_table = "labs_access_requests"
         constraints = [
             models.CheckConstraint(
-                condition=models.Q(requested_role__in=["admin", "developer"]),
+                condition=models.Q(requested_role__in=["admin", "finance", "developer"]),
                 name="labs_request_role_not_owner",
             ),
             # One open request per person.
