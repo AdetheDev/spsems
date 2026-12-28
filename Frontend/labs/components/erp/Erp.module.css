@@ -404,3 +404,244 @@
     grid-template-columns: repeat(6, minmax(260px, 82vw));
   }
 }
+
+/* ---- Phase 2: Timesheets, Capacity Matrix & Leave ---- */
+
+.weekNav {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+}
+
+.weekLabel {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text);
+  padding: 0 10px;
+  white-space: nowrap;
+}
+
+.dayStrip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.dayCell {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms ease, transform 140ms ease;
+}
+
+.dayCell:hover {
+  border-color: var(--color-primary);
+  transform: translateY(-1px);
+}
+
+.dayCellToday {
+  border-color: color-mix(in srgb, var(--color-primary) 55%, var(--color-border));
+  background: color-mix(in srgb, var(--color-primary) 5%, var(--color-surface));
+}
+
+.dayHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.dayHours {
+  font-size: 17px;
+  font-weight: 650;
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.dayBarTrack {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--color-surface-subtle);
+  overflow: hidden;
+}
+
+.dayBarFill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--color-primary);
+}
+
+.dayBarOver {
+  background: var(--color-danger);
+}
+
+.capWrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.capTable {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 6px;
+  min-width: 920px;
+}
+
+.capTable th {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  text-align: left;
+  padding: 6px 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.capMemberCell {
+  min-width: 168px;
+  padding: 10px 12px;
+  vertical-align: top;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+}
+
+.capMemberName {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--color-text);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.capMemberRole {
+  font-size: 11.5px;
+  color: var(--color-text-muted);
+  text-transform: capitalize;
+  margin-top: 2px;
+}
+
+.capCell {
+  vertical-align: top;
+  padding: 8px 9px;
+  border-radius: 10px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  min-width: 112px;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.capCellInteractive {
+  cursor: pointer;
+}
+
+.capCellInteractive:hover {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-primary) 14%, transparent);
+}
+
+.capBalanced {
+  background: color-mix(in srgb, var(--color-success) 7%, var(--color-surface));
+  border-color: color-mix(in srgb, var(--color-success) 32%, var(--color-border));
+}
+
+.capOverloaded {
+  background: color-mix(in srgb, var(--color-danger) 10%, var(--color-surface));
+  border-color: color-mix(in srgb, var(--color-danger) 42%, var(--color-border));
+}
+
+.capBench {
+  background: color-mix(in srgb, var(--color-warning) 7%, var(--color-surface));
+  border-color: color-mix(in srgb, var(--color-warning) 30%, var(--color-border));
+}
+
+.capOff {
+  background: var(--color-surface-subtle);
+  opacity: 0.78;
+}
+
+.capTop {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.capPlanned {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.capAvail {
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+
+.capProjects {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 6px;
+}
+
+.capChip {
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  color: var(--color-text);
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.capMeta {
+  margin-top: 5px;
+  font-size: 11px;
+  color: var(--color-text-muted);
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.legendRow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.legendDot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  margin-right: 5px;
+}
+
+@media (max-width: 767px) {
+  .dayStrip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

@@ -290,3 +290,237 @@ export type ProjectCommercialResponse = {
   }[];
   clients: { id: string; name: string; currency: CurrencyCode }[];
 };
+
+// ---- Phase 2: Timesheets, Capacity & Leave, Executive Overview ------------------------------
+
+export type TimeApproval = "pending" | "approved" | "declined";
+export type LeaveKind = "annual" | "sick" | "unpaid" | "public";
+export type LeaveStatus = "waiting" | "approved" | "declined";
+export type CapacityState = "balanced" | "overloaded" | "bench" | "off";
+
+export const LEAVE_KINDS: { value: LeaveKind; label: string }[] = [
+  { value: "annual", label: "Annual leave" },
+  { value: "sick", label: "Sick leave" },
+  { value: "unpaid", label: "Unpaid leave" },
+  { value: "public", label: "Public holiday" },
+];
+
+export function leaveKindLabel(k: LeaveKind): string {
+  return LEAVE_KINDS.find((x) => x.value === k)?.label ?? k;
+}
+
+export function formatHours(h: number): string {
+  if (!Number.isFinite(h)) return "0h";
+  const rounded = Math.round(h * 100) / 100;
+  return `${rounded}h`;
+}
+
+export function formatShortDate(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  if (!y || !m || !d) return iso;
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  });
+}
+
+export function formatWeekdayLabel(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  if (!y || !m || !d) return iso;
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-GB", {
+    weekday: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+export function shiftIsoDate(iso: string, days: number): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + days));
+  return dt.toISOString().slice(0, 10);
+}
+
+export type TimeEntryRow = {
+  id: string;
+  memberId: string;
+  memberName: string;
+  projectId: string;
+  projectName: string;
+  taskId: string | null;
+  taskTitle: string | null;
+  milestoneId: string | null;
+  milestoneTitle: string | null;
+  workDate: string;
+  hours: number;
+  billable: boolean;
+  note: string;
+  approval: TimeApproval;
+  approvedByName: string | null;
+  approvedAt: string | null;
+  decisionNote: string | null;
+  isMine: boolean;
+  canEdit: boolean;
+  canDecide: boolean;
+};
+
+export type TimesheetsResponse = {
+  weekStart: string;
+  weekEnd: string;
+  days: string[];
+  isLead: boolean;
+  canManage: boolean;
+  meId: string;
+  entries: TimeEntryRow[];
+  pendingQueue: TimeEntryRow[];
+  summary: {
+    totalHours: number;
+    billableHours: number;
+    nonBillableHours: number;
+    billablePct: number;
+    pendingCount: number;
+    pendingApprovals: number;
+    dailyTotals: Record<string, number>;
+  };
+  projects: { id: string; name: string }[];
+  members: { id: string; name: string }[];
+};
+
+export type AllocationItem = {
+  id: string;
+  projectId: string;
+  projectName: string;
+  plannedHours: number;
+  note: string;
+};
+
+export type CapacityWeekCell = {
+  weekStart: string;
+  plannedHours: number;
+  actualHours: number;
+  leaveDays: number;
+  availableHours: number;
+  utilizationPct: number;
+  state: CapacityState;
+  items: AllocationItem[];
+};
+
+export type CapacityRow = {
+  memberId: string;
+  name: string;
+  role: string;
+  isYou: boolean;
+  weeks: CapacityWeekCell[];
+};
+
+export type LeaveRequestRow = {
+  id: string;
+  memberId: string;
+  memberName: string;
+  kind: LeaveKind;
+  startDate: string;
+  endDate: string;
+  weekdays: number;
+  reason: string;
+  status: LeaveStatus;
+  decidedByName: string | null;
+  decisionNote: string | null;
+  isMine: boolean;
+  canDecide: boolean;
+  canCancel: boolean;
+};
+
+export type CapacityResponse = {
+  startWeek: string;
+  weeks: string[];
+  canManage: boolean;
+  isLead: boolean;
+  meId: string;
+  rows: CapacityRow[];
+  projects: { id: string; name: string }[];
+  leaveRequests: LeaveRequestRow[];
+  summary: {
+    teamCount: number;
+    avgUtilizationPct: number;
+    overloadedSlots: number;
+    benchSlots: number;
+    waitingLeave: number;
+  };
+};
+
+export type ErpOverviewResponse = {
+  canManage: boolean;
+  isLead: boolean;
+  weekStart: string;
+  myWeek: {
+    loggedHours: number;
+    billableHours: number;
+    pendingCount: number;
+    plannedHours: number;
+    upcomingLeave: {
+      kind: LeaveKind;
+      startDate: string;
+      endDate: string;
+      status: LeaveStatus;
+    } | null;
+  };
+  myTasks: {
+    openCount: number;
+    overdueCount: number;
+    dueTodayCount: number;
+    items: {
+      id: string;
+      title: string;
+      priority: string;
+      status: string;
+      finishDate: string | null;
+      projectId: string | null;
+    }[];
+  };
+  projects: {
+    id: string;
+    name: string;
+    stage: string | null;
+    clientId: string | null;
+    clientName: string | null;
+    targetLaunchDate: string | null;
+    healthyEnvs: number;
+    totalEnvs: number;
+    openTasks: number;
+    nextMilestone: { title: string; dueDate: string | null; status: string } | null;
+  }[];
+  approvals: {
+    pendingTimesheets: number;
+    pendingLeave: number;
+    pendingAccessRequests: number;
+    pendingTasks: number;
+    total: number;
+  };
+  commercial: {
+    totalClients: number;
+    activeClients: number;
+    openDealsCount: number;
+    openPipelineByCurrency: Record<string, number>;
+    weightedPipelineByCurrency: Record<string, number>;
+    activeContracts: number;
+    upcomingMilestones: {
+      id: string;
+      projectId: string;
+      projectName: string;
+      title: string;
+      dueDate: string | null;
+      amountMinor: number;
+      currency: CurrencyCode;
+      status: MilestoneStatus;
+    }[];
+  } | null;
+  capacity: {
+    teamCount: number;
+    avgUtilizationPct: number;
+    overloadedCount: number;
+    benchCount: number;
+    onLeaveThisWeek: string[];
+    teamLoggedWeek: number;
+    teamBillableWeek: number;
+  } | null;
+};

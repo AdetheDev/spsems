@@ -9,6 +9,7 @@ from django.db import models
 from django.db.models.functions import Length, Now
 from django.db.models.lookups import LessThanOrEqual
 
+from core.models import Task
 from labs.models import SLUG, LabsMember, Project
 
 CURRENCIES = ("NGN", "USD", "GBP", "EUR")
@@ -277,5 +278,159 @@ class ChangeRequest(models.Model):
             ),
             models.CheckConstraint(
                 condition=LessThanOrEqual(Length("scope_summary"), 2000), name="erp_cr_scope_len"
+            ),
+        ]
+
+
+class TimeEntry(models.Model):
+    """Billable or internal hours logged by a teammate against a project (optionally task/milestone)."""
+
+    class Approval(models.TextChoices):
+        PENDING = "pending"
+        APPROVED = "approved"
+        DECLINED = "declined"
+
+    id = models.UUIDField(primary_key=True, db_default=models.Func(function="gen_random_uuid"))
+    member = models.ForeignKey(LabsMember, on_delete=models.DB_CASCADE, related_name="time_entries")
+    project = models.ForeignKey(Project, on_delete=models.DB_CASCADE, related_name="time_entries")
+    task = models.ForeignKey(Task, null=True, on_delete=models.DB_SET_NULL, related_name="time_entries")
+    milestone = models.ForeignKey(
+        Milestone, null=True, on_delete=models.DB_SET_NULL, related_name="time_entries"
+    )
+    work_date = models.DateField()
+    hours = models.DecimalField(max_digits=5, decimal_places=2)
+    billable = models.BooleanField(db_default=True)
+    note = models.TextField(db_default="")
+    approval = models.TextField(choices=Approval.choices, db_default="pending")
+    approved_by = models.ForeignKey(
+        LabsMember, null=True, on_delete=models.DB_SET_NULL, related_name="approved_time_entries"
+    )
+    approved_by_name = models.TextField(null=True)
+    approved_at = models.DateTimeField(null=True)
+    decision_note = models.TextField(null=True)
+    created_at = models.DateTimeField(db_default=Now())
+    updated_at = models.DateTimeField(db_default=Now())
+
+    class Meta:
+        db_table = "erp_time_entries"
+        indexes = [
+            models.Index(fields=["member", "-work_date"], name="erp_time_member_date_idx"),
+            models.Index(fields=["project", "-work_date"], name="erp_time_proj_date_idx"),
+            models.Index(fields=["approval", "-work_date"], name="erp_time_approval_date_idx"),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(hours__gt=0) & models.Q(hours__lte=24),
+                name="erp_time_hours_range",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(approval__in=["pending", "approved", "declined"]),
+                name="erp_time_approval_valid",
+            ),
+            models.CheckConstraint(
+                condition=LessThanOrEqual(Length("note"), 500),
+                name="erp_time_note_len",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(decision_note__isnull=True)
+                | LessThanOrEqual(Length("decision_note"), 400),
+                name="erp_time_decision_note_len",
+            ),
+        ]
+
+
+class Allocation(models.Model):
+    """Planned weekly hours for one teammate on one project (week_start is always a Monday)."""
+
+    id = models.UUIDField(primary_key=True, db_default=models.Func(function="gen_random_uuid"))
+    member = models.ForeignKey(LabsMember, on_delete=models.DB_CASCADE, related_name="allocations")
+    project = models.ForeignKey(Project, on_delete=models.DB_CASCADE, related_name="allocations")
+    week_start = models.DateField()
+    planned_hours = models.DecimalField(max_digits=5, decimal_places=2)
+    note = models.TextField(db_default="")
+    updated_by = models.ForeignKey(
+        LabsMember, null=True, on_delete=models.DB_SET_NULL, related_name="+"
+    )
+    created_at = models.DateTimeField(db_default=Now())
+    updated_at = models.DateTimeField(db_default=Now())
+
+    class Meta:
+        db_table = "erp_allocations"
+        indexes = [
+            models.Index(fields=["week_start", "member"], name="erp_alloc_week_member_idx"),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["member", "project", "week_start"],
+                name="erp_alloc_member_proj_week_uniq",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(planned_hours__gte=0) & models.Q(planned_hours__lte=80),
+                name="erp_alloc_hours_range",
+            ),
+            models.CheckConstraint(
+                condition=LessThanOrEqual(Length("note"), 300),
+                name="erp_alloc_note_len",
+            ),
+        ]
+
+
+class LeaveRequest(models.Model):
+    """Time-off / PTO requests that automatically deduct weekly capacity once approved."""
+
+    class Kind(models.TextChoices):
+        ANNUAL = "annual"
+        SICK = "sick"
+        UNPAID = "unpaid"
+        PUBLIC = "public"
+
+    class Status(models.TextChoices):
+        WAITING = "waiting"
+        APPROVED = "approved"
+        DECLINED = "declined"
+
+    id = models.UUIDField(primary_key=True, db_default=models.Func(function="gen_random_uuid"))
+    member = models.ForeignKey(LabsMember, on_delete=models.DB_CASCADE, related_name="leave_requests")
+    kind = models.TextField(choices=Kind.choices, db_default="annual")
+    start_date = models.DateField()
+    end_date = models.DateField()
+    reason = models.TextField(db_default="")
+    status = models.TextField(choices=Status.choices, db_default="waiting")
+    decided_by = models.ForeignKey(
+        LabsMember, null=True, on_delete=models.DB_SET_NULL, related_name="decided_leave_requests"
+    )
+    decided_by_name = models.TextField(null=True)
+    decided_at = models.DateTimeField(null=True)
+    decision_note = models.TextField(null=True)
+    created_at = models.DateTimeField(db_default=Now())
+    updated_at = models.DateTimeField(db_default=Now())
+
+    class Meta:
+        db_table = "erp_leave_requests"
+        indexes = [
+            models.Index(fields=["status", "start_date"], name="erp_leave_status_start_idx"),
+            models.Index(fields=["member", "-start_date"], name="erp_leave_member_start_idx"),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(kind__in=["annual", "sick", "unpaid", "public"]),
+                name="erp_leave_kind_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(status__in=["waiting", "approved", "declined"]),
+                name="erp_leave_status_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(end_date__gte=models.F("start_date")),
+                name="erp_leave_end_after_start",
+            ),
+            models.CheckConstraint(
+                condition=LessThanOrEqual(Length("reason"), 500),
+                name="erp_leave_reason_len",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(decision_note__isnull=True)
+                | LessThanOrEqual(Length("decision_note"), 400),
+                name="erp_leave_decision_note_len",
             ),
         ]

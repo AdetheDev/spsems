@@ -428,3 +428,23 @@ export async function getProjectCommercial(projectId: string) {
     { optional: true },
   );
 }
+
+/** Weekly timesheets & approval queue. */
+export async function getTimesheets(week?: string, scope?: string) {
+  const params = new URLSearchParams();
+  if (week) params.set("week", week);
+  if (scope) params.set("scope", scope);
+  const qs = params.toString() ? `?${params.toString()}` : "";
+  return serverGet<import("./erp").TimesheetsResponse>(`/erp/timesheets${qs}`);
+}
+
+/** 8-week resource capacity matrix & leave requests. */
+export async function getCapacity(start?: string) {
+  const qs = start ? `?start=${encodeURIComponent(start)}` : "";
+  return serverGet<import("./erp").CapacityResponse>(`/erp/capacity${qs}`);
+}
+
+/** Role-aware ERP command deck snapshot for /overview. */
+export async function getErpOverview() {
+  return serverGet<import("./erp").ErpOverviewResponse>("/erp/overview");
+}

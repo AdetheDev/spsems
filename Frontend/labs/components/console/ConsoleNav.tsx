@@ -12,7 +12,9 @@ import { LabsMark } from "./LabsMark";
 import { NotificationCenter } from "../notifications/NotificationCenter";
 import {
   BriefcaseIcon,
+  CalendarGridIcon,
   ChatIcon,
+  ClockIcon,
   DocIcon,
   FolderIcon,
   GridIcon,
@@ -36,6 +38,8 @@ type Props = {
   user: CurrentUser | null;
   pendingRequests: number;
   pendingTasks: number;
+  pendingTimesheets?: number;
+  pendingLeave?: number;
   initialCollapsed?: boolean;
   children: ReactNode;
 };
@@ -46,7 +50,15 @@ type Props = {
  * - 768–1023px: automatic 68px icon rail
  * - 1024px+: fixed 248px role-filtered grouped sidebar (collapsible to 68px rail via the Legend Labs logo)
  */
-export function ConsoleNav({ user, pendingRequests, pendingTasks, initialCollapsed = false, children }: Props) {
+export function ConsoleNav({
+  user,
+  pendingRequests,
+  pendingTasks,
+  pendingTimesheets = 0,
+  pendingLeave = 0,
+  initialCollapsed = false,
+  children,
+}: Props) {
   const pathname = usePathname();
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(initialCollapsed);
@@ -72,12 +84,14 @@ export function ConsoleNav({ user, pendingRequests, pendingTasks, initialCollaps
           { href: "/overview", label: "Overview", Icon: GridIcon },
           { href: "/projects", label: "Projects", Icon: FolderIcon },
           { href: "/tasks", label: "Tasks", Icon: TaskIcon, badge: pendingTasks },
+          { href: "/timesheets", label: "Timesheets", Icon: ClockIcon, badge: pendingTimesheets },
           { href: "/messages", label: "Messages", Icon: ChatIcon },
         ],
       },
       {
-        label: "Infrastructure",
+        label: "Delivery",
         items: [
+          { href: "/capacity", label: "Capacity & leave", Icon: CalendarGridIcon, badge: pendingLeave },
           { href: "/environments", label: "Environments", Icon: ServerIcon },
           ...(!isAdmin ? [{ href: "/settings", label: "Settings", Icon: SlidersIcon }] : []),
         ],
@@ -102,7 +116,7 @@ export function ConsoleNav({ user, pendingRequests, pendingTasks, initialCollaps
       });
     }
     return list;
-  }, [isAdmin, pendingRequests, pendingTasks]);
+  }, [isAdmin, pendingLeave, pendingRequests, pendingTasks, pendingTimesheets]);
 
   const flatItems = useMemo(() => groups.flatMap((g) => g.items.map((item) => ({ ...item, group: g.label }))), [groups]);
 
@@ -116,14 +130,19 @@ export function ConsoleNav({ user, pendingRequests, pendingTasks, initialCollaps
   const quickActions = useMemo(() => {
     if (isAdmin) {
       return [
+        { href: "/timesheets", label: "Log time", hint: "Record billable or internal hours for the week" },
+        { href: "/capacity", label: "Capacity & leave", hint: "Plan 8-week allocations or approve PTO" },
         { href: "/deals", label: "Deals & pipeline", hint: "Track leads or convert a won deal into a project" },
         { href: "/clients", label: "Clients", hint: "Manage client organizations and billing contacts" },
         { href: "/projects/new", label: "New project", hint: "Create staging & production environments" },
-        { href: "/team/invite", label: "Invite teammate", hint: "Send an email invite with a role" },
         { href: "/tasks?new=1", label: "Add task", hint: "Assign or approve team tasks" },
       ];
     }
-    return [{ href: "/tasks?new=1", label: "Add task", hint: "Propose a task for your lead to approve" }];
+    return [
+      { href: "/timesheets", label: "Log time", hint: "Record hours on your assigned projects" },
+      { href: "/capacity", label: "Request leave", hint: "View your schedule or submit time off" },
+      { href: "/tasks?new=1", label: "Add task", hint: "Propose a task for your lead to approve" },
+    ];
   }, [isAdmin]);
 
   // Global ⌘K / Ctrl+K instant command palette

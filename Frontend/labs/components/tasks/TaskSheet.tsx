@@ -261,6 +261,7 @@ function Row({
   data,
   projectNames,
   onEditDrawer,
+  onLogTime,
   onStatusChange,
 }: {
   task: TaskRow;
@@ -268,6 +269,7 @@ function Row({
   data: TaskSheetData;
   projectNames: Map<string, string>;
   onEditDrawer: (task: TaskRow) => void;
+  onLogTime?: (task: TaskRow) => void;
   onStatusChange: (state: "saving" | "saved") => void;
 }) {
   const editable = task.canEdit;
@@ -509,6 +511,17 @@ function Row({
             </span>
           ) : (
             <span className={styles.rowBtns}>
+              {onLogTime && (task.projectId || (data.projects && data.projects.length > 0)) ? (
+                <button
+                  type="button"
+                  className={styles.iconMiniBtn}
+                  aria-label={label("Log time")}
+                  title="Log time"
+                  onClick={() => onLogTime(task)}
+                >
+                  ⏱
+                </button>
+              ) : null}
               <button
                 type="button"
                 className={styles.iconMiniBtn}
@@ -530,6 +543,18 @@ function Row({
               </button>
             </span>
           )
+        ) : onLogTime && (task.projectId || (data.projects && data.projects.length > 0)) ? (
+          <span className={styles.rowBtns}>
+            <button
+              type="button"
+              className={styles.iconMiniBtn}
+              aria-label={label("Log time")}
+              title="Log time"
+              onClick={() => onLogTime(task)}
+            >
+              ⏱
+            </button>
+          </span>
         ) : null}
         {error ? (
           <span className={styles.error} role="alert">
@@ -546,12 +571,14 @@ function TaskCard({
   data,
   projectNames,
   onEditDrawer,
+  onLogTime,
   onStatusChange,
 }: {
   task: TaskRow;
   data: TaskSheetData;
   projectNames: Map<string, string>;
   onEditDrawer: (task: TaskRow) => void;
+  onLogTime?: (task: TaskRow) => void;
   onStatusChange: (state: "saving" | "saved") => void;
 }) {
   const { save, busy, error } = useSave(onStatusChange);
@@ -600,16 +627,29 @@ function TaskCard({
             {task.description ? <p className={styles.taskCardDesc}>{task.description}</p> : null}
           </div>
         </div>
-        {task.canEdit ? (
-          <button
-            type="button"
-            className={styles.iconMiniBtn}
-            aria-label={`Edit ${task.title}`}
-            onClick={() => onEditDrawer(task)}
-          >
-            ✎
-          </button>
-        ) : null}
+        <span className={styles.rowBtns}>
+          {onLogTime && (task.projectId || (data.projects && data.projects.length > 0)) ? (
+            <button
+              type="button"
+              className={styles.iconMiniBtn}
+              aria-label={`Log time on ${task.title}`}
+              title="Log time"
+              onClick={() => onLogTime(task)}
+            >
+              ⏱
+            </button>
+          ) : null}
+          {task.canEdit ? (
+            <button
+              type="button"
+              className={styles.iconMiniBtn}
+              aria-label={`Edit ${task.title}`}
+              onClick={() => onEditDrawer(task)}
+            >
+              ✎
+            </button>
+          ) : null}
+        </span>
       </div>
 
       <div className={styles.taskCardMeta}>
@@ -1095,6 +1135,7 @@ export function TaskSheet({ data }: { data: TaskSheetData }) {
 
   const [drawerOpen, setDrawerOpen] = useState(initialOpenNew);
   const [editingTask, setEditingTask] = useState<TaskRow | null>(null);
+  const [timeTask, setTimeTask] = useState<TaskRow | null>(null);
   const [drawerDraft, setDrawerDraft] = useState<Draft>(() => ({
     assigneeId: data.me,
     title: initialTitle,
@@ -1478,6 +1519,7 @@ export function TaskSheet({ data }: { data: TaskSheetData }) {
                       data={data}
                       projectNames={projectNames}
                       onEditDrawer={openEditDrawer}
+                      onLogTime={hasProjects ? setTimeTask : undefined}
                       onStatusChange={handleStatusChange}
                     />
                   ))}
@@ -1532,6 +1574,7 @@ export function TaskSheet({ data }: { data: TaskSheetData }) {
                     data={data}
                     projectNames={projectNames}
                     onEditDrawer={openEditDrawer}
+                    onLogTime={hasProjects ? setTimeTask : undefined}
                     onStatusChange={handleStatusChange}
                   />
                 ))}
@@ -1557,6 +1600,7 @@ export function TaskSheet({ data }: { data: TaskSheetData }) {
                   data={data}
                   projectNames={projectNames}
                   onEditDrawer={openEditDrawer}
+                  onLogTime={hasProjects ? setTimeTask : undefined}
                   onStatusChange={handleStatusChange}
                 />
               ))
@@ -1575,6 +1619,151 @@ export function TaskSheet({ data }: { data: TaskSheetData }) {
           onStatusChange={handleStatusChange}
         />
       ) : null}
+
+      {timeTask ? (
+        <QuickTimeModal
+          task={timeTask}
+          projects={data.projects ?? []}
+          onClose={() => setTimeTask(null)}
+          onSaved={() => {
+            setTimeTask(null);
+            handleStatusChange("saved");
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function QuickTimeModal({
+  task,
+  projects,
+  onClose,
+  onSaved,
+}: {
+  task: TaskRow;
+  projects: ProjectOption[];
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [projectId, setProjectId] = useState(task.projectId ?? projects[0]?.id ?? "");
+  const [workDate, setWorkDate] = useState(todayIso());
+  const [hours, setHours] = useState("1");
+  const [billable, setBillable] = useState(true);
+  const [note, setNote] = useState(task.title);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    const num = Number(hours);
+    if (!projectId) {
+      setError("Pick a project first.");
+      return;
+    }
+    if (!Number.isFinite(num) || num <= 0 || num > 24) {
+      setError("Hours must be between 0.25 and 24.");
+      return;
+    }
+    setBusy(true);
+    try {
+      await api("/erp/timesheets", {
+        method: "POST",
+        body: JSON.stringify({
+          projectId,
+          workDate,
+          hours: num,
+          billable,
+          note: note.trim(),
+          taskId: task.id,
+          milestoneId: task.refKind === "milestone" ? task.refId : null,
+        }),
+      });
+      onSaved();
+    } catch (err) {
+      if (!redirectForAuthError(err)) {
+        setError(err instanceof Error ? err.message : "Could not log time.");
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div
+      className={styles.drawerBackdrop}
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Log time for ${task.title}`}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className={styles.drawer}>
+        <div className={styles.drawerHead}>
+          <div>
+            <h2>Log time</h2>
+            <p className={styles.teamsNote} style={{ margin: "4px 0 0" }}>
+              Task: {task.title}
+            </p>
+          </div>
+          <button type="button" className={styles.ghostBtn} onClick={onClose}>
+            Close
+          </button>
+        </div>
+        <form className={styles.drawerForm} onSubmit={submit}>
+          <label className={styles.drawerField}>
+            <span>Project *</span>
+            <select value={projectId} onChange={(e) => setProjectId(e.target.value)} required>
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+            <label className={styles.drawerField}>
+              <span>Date *</span>
+              <input type="date" value={workDate} onChange={(e) => setWorkDate(e.target.value)} required />
+            </label>
+            <label className={styles.drawerField}>
+              <span>Hours *</span>
+              <input
+                type="number"
+                step="0.25"
+                min="0.25"
+                max="24"
+                value={hours}
+                onChange={(e) => setHours(e.target.value)}
+                required
+              />
+            </label>
+          </div>
+          <label style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 13 }}>
+            <input type="checkbox" checked={billable} onChange={(e) => setBillable(e.target.checked)} />
+            Billable to client
+          </label>
+          <label className={styles.drawerField}>
+            <span>Notes</span>
+            <textarea rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+          </label>
+          {error ? (
+            <p className={styles.error} role="alert">
+              {error}
+            </p>
+          ) : null}
+          <div className={styles.drawerActions}>
+            <Link href="/timesheets" className={styles.ghostBtn} onClick={onClose}>
+              Open timesheets
+            </Link>
+            <button type="submit" className={styles.addBtn} disabled={busy}>
+              {busy ? "Logging…" : "Log hours"}
+            </button>
+          </div>
+        </form>
+      </div>
     </div>
   );
 }
