@@ -68,6 +68,9 @@ class Project(models.Model):
     parts = models.JSONField(db_default=models.Value([], models.JSONField()))
     # Null for projects added before stages existed, until someone picks one.
     stage = models.TextField(choices=Stage.choices, null=True)
+    # ERP Phase 1 links: owning client organization and target launch date.
+    client = models.ForeignKey("erp.Client", null=True, on_delete=models.DB_SET_NULL, related_name="projects")
+    target_launch_date = models.DateField(null=True)
     created_at = models.DateTimeField(db_default=Now())
 
     class Meta:

@@ -403,3 +403,28 @@ export async function getTasks(project?: string) {
   const qs = project ? `?project=${encodeURIComponent(project)}` : "";
   return serverGet<import("@/components/tasks/TaskSheet").TaskSheetData>(`/tasks${qs}`);
 }
+
+/** Commercial client directory (null when the viewer's role can't open it). */
+export async function getClients() {
+  return serverApi<import("./erp").ClientsListResponse>("/erp/clients", { optional: true });
+}
+
+/** Single client profile with contacts, projects, deals, and contracts (null when forbidden). */
+export async function getClientDetail(id: string) {
+  return serverApi<import("./erp").ClientDetailResponse>(`/erp/clients/${encodeURIComponent(id)}`, {
+    optional: true,
+  });
+}
+
+/** Deals & scoping pipeline (null when the viewer's role can't open it). */
+export async function getDeals() {
+  return serverApi<import("./erp").DealsListResponse>("/erp/deals", { optional: true });
+}
+
+/** Commercial hub for a project (client link, contracts, milestones, change requests). */
+export async function getProjectCommercial(projectId: string) {
+  return serverApi<import("./erp").ProjectCommercialResponse>(
+    `/erp/projects/${encodeURIComponent(projectId)}`,
+    { optional: true },
+  );
+}

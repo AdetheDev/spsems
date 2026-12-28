@@ -46,7 +46,7 @@ FIELDS = (
 )
 
 VALID_PRIORITIES = ("low", "normal", "high", "urgent")
-VALID_REF_KINDS = ("support", "institution", "project")
+VALID_REF_KINDS = ("support", "institution", "project", "milestone")
 
 
 def _who(task_assignee) -> str | None:
@@ -92,8 +92,8 @@ class TaskBody(BaseModel):
     assignee_id: str | None = None
     # Labs optional project link.
     project_id: Annotated[str, StringConstraints(strip_whitespace=True, max_length=64)] | None = None
-    # Optional cross-entity reference (e.g. support ticket or institution in SPSEMS Console).
-    ref_kind: Literal["support", "institution", "project"] | None = None
+    # Optional cross-entity reference (e.g. support ticket, institution, or project milestone).
+    ref_kind: Literal["support", "institution", "project", "milestone"] | None = None
     ref_id: Annotated[str, StringConstraints(strip_whitespace=True, max_length=120)] | None = None
     ref_label: Annotated[str, StringConstraints(strip_whitespace=True, max_length=160)] | None = None
 

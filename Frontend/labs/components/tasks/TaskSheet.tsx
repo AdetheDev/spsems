@@ -9,7 +9,7 @@ import styles from "./TaskSheet.module.css";
 export type Status = "not_started" | "in_progress" | "done";
 export type Priority = "low" | "normal" | "high" | "urgent";
 export type Approval = "pending" | "approved" | "declined";
-export type RefKind = "support" | "institution" | "project";
+export type RefKind = "support" | "institution" | "project" | "milestone";
 
 export type TaskRow = {
   id: string;

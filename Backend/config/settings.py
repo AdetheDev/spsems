@@ -57,7 +57,7 @@ ALLOWED_HOSTS = [host for host in map(_hostname, _hosts) if host]
 
 # No admin, Django auth or Django sessions: Supabase owns accounts and the backend keeps
 # its own session table (core.AppSession).
-INSTALLED_APPS = ["core", "console", "labs"]
+INSTALLED_APPS = ["core", "console", "labs", "erp"]
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",

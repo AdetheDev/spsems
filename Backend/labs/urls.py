@@ -53,4 +53,5 @@ urlpatterns = [
     path("deploys/sync", hosting.sync_view),
     path("settings", views.settings_view),
     path("audit-log", views.audit_log),
+    path("erp/", include("erp.urls")),
 ]

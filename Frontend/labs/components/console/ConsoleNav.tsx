@@ -11,6 +11,7 @@ import { Avatar } from "./Avatar";
 import { LabsMark } from "./LabsMark";
 import { NotificationCenter } from "../notifications/NotificationCenter";
 import {
+  BriefcaseIcon,
   ChatIcon,
   DocIcon,
   FolderIcon,
@@ -23,6 +24,7 @@ import {
   SlidersIcon,
   TaskIcon,
   TeamIcon,
+  TrendIcon,
 } from "./NavIcons";
 import { ThemeToggle } from "./ThemeToggle";
 import styles from "./ConsoleNav.module.css";
@@ -83,6 +85,13 @@ export function ConsoleNav({ user, pendingRequests, pendingTasks, initialCollaps
     ];
     if (isAdmin) {
       list.push({
+        label: "Commercial",
+        items: [
+          { href: "/clients", label: "Clients", Icon: BriefcaseIcon },
+          { href: "/deals", label: "Deals", Icon: TrendIcon },
+        ],
+      });
+      list.push({
         label: "Governance",
         items: [
           { href: "/team", label: "Team and access", Icon: TeamIcon },
@@ -107,6 +116,8 @@ export function ConsoleNav({ user, pendingRequests, pendingTasks, initialCollaps
   const quickActions = useMemo(() => {
     if (isAdmin) {
       return [
+        { href: "/deals", label: "Deals & pipeline", hint: "Track leads or convert a won deal into a project" },
+        { href: "/clients", label: "Clients", hint: "Manage client organizations and billing contacts" },
         { href: "/projects/new", label: "New project", hint: "Create staging & production environments" },
         { href: "/team/invite", label: "Invite teammate", hint: "Send an email invite with a role" },
         { href: "/tasks?new=1", label: "Add task", hint: "Assign or approve team tasks" },

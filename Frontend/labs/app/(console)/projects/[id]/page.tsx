@@ -9,7 +9,8 @@ import { HostingCard } from "@/components/console/HostingCard";
 import { AlertList, UptimeCard } from "@/components/console/Monitoring";
 import { PageHeader } from "@/components/console/PageHeader";
 import { ProjectTeams } from "@/components/console/ProjectTeams";
-import { getMe, getMembers, getProject, getTasks } from "@/lib/data";
+import { ProjectCommercialPanel } from "@/components/erp/ProjectCommercialPanel";
+import { getMe, getMembers, getProject, getProjectCommercial, getTasks } from "@/lib/data";
 import { stageLabel, STAGES, type Role } from "@/lib/types";
 import styles from "./page.module.css";
 
@@ -19,11 +20,12 @@ export default function ProjectPage({ params }: PageProps<"/projects/[id]">) {
   return (
     <Suspense fallback={null}>
       {params.then(async ({ id }) => {
-        const [project, me, members, taskData] = await Promise.all([
+        const [project, me, members, taskData, commercial] = await Promise.all([
           getProject(id),
           getMe(),
           getMembers(),
           getTasks(id).catch(() => null),
+          getProjectCommercial(id).catch(() => null),
         ]);
         const isOwner = me.role === "Owner";
         const canManage = isOwner || me.role === "Admin";
@@ -38,6 +40,7 @@ export default function ProjectPage({ params }: PageProps<"/projects/[id]">) {
             candidates={candidates}
             everyone={everyone}
             projectTasks={taskData?.tasks ?? []}
+            commercial={commercial}
           />
         );
       })}
@@ -66,6 +69,7 @@ type DetailProps = {
   candidates: { id: string; name: string }[];
   everyone: { id: string; name: string }[];
   projectTasks: Awaited<ReturnType<typeof getTasks>>["tasks"];
+  commercial: Awaited<ReturnType<typeof getProjectCommercial>>;
 };
 
 function initialsOf(name: string) {
@@ -75,7 +79,7 @@ function initialsOf(name: string) {
   return (clean.slice(0, 2) || "?").toUpperCase();
 }
 
-function ProjectDetail({ project, isOwner, canManage, candidates, everyone, projectTasks }: DetailProps) {
+function ProjectDetail({ project, isOwner, canManage, candidates, everyone, projectTasks, commercial }: DetailProps) {
   const people = project.people;
   const healthy = project.environments.filter((e) => e.healthy).length;
   const allHealthy = healthy === project.environments.length;
@@ -204,6 +208,7 @@ function ProjectDetail({ project, isOwner, canManage, candidates, everyone, proj
             </ul>
           </section>
           <ProjectTeams projectId={project.id} teams={project.teams} everyone={everyone} canManage={canManage} />
+          {commercial ? <ProjectCommercialPanel projectId={project.id} data={commercial} /> : null}
           <section className={`${ui.card} ${ui.tableCard}`} aria-labelledby="project-tasks-heading">
             <div className={ui.cardHeader}>
               <h2 id="project-tasks-heading" className={ui.cardTitle}>
