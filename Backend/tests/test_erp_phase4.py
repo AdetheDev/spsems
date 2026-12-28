@@ -171,7 +171,7 @@ def test_phase4_sla_assets_offboarding_and_client_portal(auth):
         approval="approved",
     )
     DeviceNotificationToken.objects.create(
-        app="labs",
+        registered_app="labs",
         user_id=dev_u.id,
         token_hash="0" * 64,
         expires_at=timezone.now() + timedelta(days=7),

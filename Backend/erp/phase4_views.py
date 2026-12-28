@@ -411,10 +411,10 @@ def offboarding_view(request: HttpRequest) -> HttpResponse:
     sessions_by_user = dict(
         AppSession.objects.filter(app=APP, user_id__in=member_ids)
         .values_list("user_id")
-        .annotate(c=Count("id"))
+        .annotate(c=Count("session_id"))
     )
     tokens_by_user = dict(
-        DeviceNotificationToken.objects.filter(app=APP, user_id__in=member_ids)
+        DeviceNotificationToken.objects.filter(user_id__in=member_ids)
         .values_list("user_id")
         .annotate(c=Count("id"))
     )
@@ -490,7 +490,7 @@ def execute_offboarding(request: HttpRequest, member_id: str) -> HttpResponse:
     t_name = target.name
     with transaction.atomic():
         sessions_revoked, _ = AppSession.objects.filter(app=APP, user_id=target_uid).delete()
-        tokens_revoked, _ = DeviceNotificationToken.objects.filter(app=APP, user_id=target_uid).delete()
+        tokens_revoked, _ = DeviceNotificationToken.objects.filter(user_id=target_uid).delete()
         tasks_reassigned = 0
         if replacement:
             tasks_reassigned = (

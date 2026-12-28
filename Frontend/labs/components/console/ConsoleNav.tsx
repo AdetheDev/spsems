@@ -1,11 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { api } from "@/lib/api/client";
 import { NAV_COOKIE } from "@/lib/nav";
-import { HEADING_FONTS, PALETTES, setHeadingFont, setPalette, setTheme, currentTheme } from "@/lib/theme";
 import type { CurrentUser } from "@/lib/types";
 import { Avatar } from "./Avatar";
 import { LabsMark } from "./LabsMark";
@@ -22,7 +21,6 @@ import {
   KeyIcon,
   PersonAddIcon,
   ReceiptIcon,
-  SearchIcon,
   ServerIcon,
   SignOutIcon,
   SlidersIcon,
@@ -68,10 +66,7 @@ export function ConsoleNav({
   children,
 }: Props) {
   const pathname = usePathname();
-  const router = useRouter();
   const [collapsed, setCollapsed] = useState(initialCollapsed);
-  const [cmdOpen, setCmdOpen] = useState(false);
-  const [cmdQuery, setCmdQuery] = useState("");
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [dragProgress, setDragProgress] = useState<number | null>(null);
 
@@ -282,17 +277,10 @@ export function ConsoleNav({
     return found?.label ?? "Legend Labs";
   }, [flatItems, pathname]);
 
-  // Global ⌘K / Ctrl+K instant command palette
+  // Close mobile drawer on Escape
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        setCmdQuery("");
-        setCmdOpen((o) => !o);
-      } else if (e.key === "Escape") {
-        setCmdOpen(false);
-        setDrawerOpen(false);
-      }
+      if (e.key === "Escape") setDrawerOpen(false);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -304,39 +292,6 @@ export function ConsoleNav({
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.assign("/");
   }
-
-  const cmdEntries = useMemo(() => {
-    const q = cmdQuery.trim().toLowerCase();
-    const list: { key: string; label: string; tag: string; run: () => void }[] = [
-      ...flatItems.map((item) => ({
-        key: `nav-${item.href}`,
-        label: item.label,
-        tag: item.group,
-        run: () => router.push(item.href),
-      })),
-      { key: "nav-profile", label: "Your profile & appearance", tag: "Account", run: () => router.push("/profile") },
-      { key: "nav-account", label: "Account & security", tag: "Account", run: () => router.push("/account") },
-      {
-        key: "toggle-mode",
-        label: "Toggle Light / Dark mode",
-        tag: "Appearance",
-        run: () => setTheme(currentTheme() === "dark" ? "light" : "dark"),
-      },
-      ...PALETTES.map((p) => ({
-        key: `pal-${p.id}`,
-        label: `Theme: ${p.label}`,
-        tag: "Colour",
-        run: () => setPalette(p.id),
-      })),
-      ...HEADING_FONTS.map((f) => ({
-        key: `font-${f.id}`,
-        label: `Heading font: ${f.label}`,
-        tag: "Font",
-        run: () => setHeadingFont(f.id),
-      })),
-    ];
-    return q ? list.filter((e) => `${e.label} ${e.tag}`.toLowerCase().includes(q)) : list;
-  }, [cmdQuery, flatItems, router]);
 
   const isDragging = dragProgress !== null;
   const drawerVisible = drawerOpen || (isDragging && dragProgress > 0.01);
@@ -368,51 +323,26 @@ export function ConsoleNav({
         style={drawerInlineStyle}
         aria-label="Primary navigation"
       >
-        <div className={styles.brandHeader}>
-          <button
-            type="button"
-            className={styles.brandRow}
-            onClick={() => {
-              if (typeof window !== "undefined" && window.innerWidth < 768) {
-                setDrawerOpen(false);
-              } else {
-                toggleCollapsed();
-              }
-            }}
-            aria-expanded={!collapsed}
-            title={collapsed ? "Expand side panel" : "Collapse side panel"}
-          >
-            <span className={styles.squircle}>
-              <LabsMark size={13} />
-            </span>
-            <span className={styles.brandText}>
-              <span className={styles.brandName}>Legend Labs</span>
-              <span className={styles.brandSub}>Team console</span>
-            </span>
-          </button>
-          <button
-            type="button"
-            className={`${styles.iconBtn} ${styles.drawerCloseBtn}`}
-            aria-label="Close navigation panel"
-            onClick={() => setDrawerOpen(false)}
-          >
-            ✕
-          </button>
-        </div>
-
         <button
           type="button"
-          className={styles.cmdTrigger}
-          title="Quick jump (Ctrl+K)"
+          className={styles.brandRow}
           onClick={() => {
-            setDrawerOpen(false);
-            setCmdQuery("");
-            setCmdOpen(true);
+            if (typeof window !== "undefined" && window.innerWidth < 768) {
+              setDrawerOpen(false);
+            } else {
+              toggleCollapsed();
+            }
           }}
+          aria-expanded={!collapsed}
+          title={collapsed ? "Expand side panel" : "Collapse side panel"}
         >
-          <SearchIcon />
-          <span className={styles.cmdText}>Quick jump…</span>
-          <span className={styles.kbd}>⌘K</span>
+          <span className={styles.squircle}>
+            <LabsMark size={13} />
+          </span>
+          <span className={styles.brandText}>
+            <span className={styles.brandName}>Legend Labs</span>
+            <span className={styles.brandSub}>Team console</span>
+          </span>
         </button>
 
         <nav className={styles.navScroll} aria-label="Console sections">
@@ -475,79 +405,37 @@ export function ConsoleNav({
             <div className={styles.topbarLeft}>
               <button
                 type="button"
-                className={`${styles.menuTrigger} ${styles.phoneOnly}`}
+                className={styles.phoneBrand}
                 aria-label="Open navigation panel"
                 aria-expanded={drawerOpen}
                 onClick={() => setDrawerOpen(true)}
+                style={{ border: 0, background: "transparent", padding: 0, cursor: "pointer" }}
               >
-                <Avatar url={user?.avatarUrl} initials={user?.initials ?? ""} size={30} />
-              </button>
-              <Link href="/overview" className={styles.phoneBrand}>
+                <span className={styles.squircle} style={{ width: 28, height: 28 }}>
+                  <LabsMark size={11} />
+                </span>
                 <span className={styles.brandName}>{currentLabel}</span>
-              </Link>
+              </button>
               <span className={styles.crumbText}>{currentLabel}</span>
             </div>
 
             <div className={styles.topbarRight}>
-              <button
-                type="button"
-                className={`${styles.iconBtn} ${styles.phoneOnly}`}
-                aria-label="Quick jump"
-                onClick={() => {
-                  setCmdQuery("");
-                  setCmdOpen(true);
-                }}
-              >
-                <SearchIcon />
-              </button>
               <NotificationCenter consoleId="legend-labs" consoleName="Legend Labs" iconPath="/icon.svg" />
               <ThemeToggle />
+              <Link
+                href="/profile"
+                className={styles.phoneOnly}
+                aria-label="Your profile"
+                style={{ borderRadius: "50%" }}
+              >
+                <Avatar url={user?.avatarUrl} initials={user?.initials ?? ""} size={32} />
+              </Link>
             </div>
           </header>
 
           {children}
         </div>
       </div>
-
-      {/* Instant ⌘K Command Palette (zero animation on keyboard action) */}
-      {cmdOpen ? (
-        <div
-          className={styles.backdrop}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Quick jump"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setCmdOpen(false);
-          }}
-        >
-          <div className={styles.cmdDialog}>
-            <input
-              type="text"
-              className={styles.cmdInput}
-              placeholder="Jump to a screen, theme, or font…"
-              value={cmdQuery}
-              onChange={(e) => setCmdQuery(e.target.value)}
-              autoFocus
-            />
-            <div className={styles.cmdList}>
-              {cmdEntries.map((entry) => (
-                <button
-                  key={entry.key}
-                  type="button"
-                  className={styles.cmdItem}
-                  onClick={() => {
-                    setCmdOpen(false);
-                    entry.run();
-                  }}
-                >
-                  <span>{entry.label}</span>
-                  <span className={styles.kbd}>{entry.tag}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-      ) : null}
     </div>
   );
 }
