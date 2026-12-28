@@ -25,7 +25,17 @@ from core.teams import load as load_teams
 from labs.models import AccessRequest, Environment, LabsMember, Project
 from labs.views import APP, my_project_ids, require_member
 
-from .models import Allocation, Client, Contract, Deal, Invoice, LeaveRequest, Milestone, TimeEntry
+from .models import (
+    Allocation,
+    AssetLicense,
+    Client,
+    Contract,
+    Deal,
+    Invoice,
+    LeaveRequest,
+    Milestone,
+    TimeEntry,
+)
 
 LeaveKindCode = Literal["annual", "sick", "unpaid", "public"]
 ApprovalOutcome = Literal["approved", "declined"]
@@ -949,11 +959,20 @@ def erp_overview(request: HttpRequest) -> HttpResponse:
             "collectedByCurrency": collected_cur,
         }
 
+    expiring_assets = 0
+    if me.role in (LabsMember.Role.OWNER, LabsMember.Role.ADMIN, LabsMember.Role.FINANCE):
+        expiring_assets = AssetLicense.objects.filter(
+            status=AssetLicense.Status.ACTIVE,
+            renewal_date__isnull=False,
+            renewal_date__lte=today + timedelta(days=30),
+        ).count()
+
     return ok(
         {
             "canManage": is_mgr,
             "canFinance": me.role in (LabsMember.Role.OWNER, LabsMember.Role.FINANCE),
             "isLead": is_lead,
+            "expiringAssets": expiring_assets,
             "weekStart": week_start.isoformat(),
             "myWeek": {
                 "loggedHours": my_logged,

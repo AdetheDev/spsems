@@ -182,3 +182,17 @@ export const ChartBarIcon = () => (
     <path d="M4 20h16M7 16v-5M12 16V8M17 16v-8" />
   </svg>
 );
+
+export const KeyIcon = () => (
+  <svg {...base}>
+    <circle cx="8" cy="15" r="4" />
+    <path d="M11 12l9-9M17 6l3 3M14 9l2 2" />
+  </svg>
+);
+
+export const UserMinusIcon = () => (
+  <svg {...base}>
+    <circle cx="10" cy="8" r="3.5" />
+    <path d="M4 20c0-3.3 2.7-6 6-6 1.6 0 3 .6 4.1 1.6M15 17h6" />
+  </svg>
+);

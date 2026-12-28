@@ -662,3 +662,129 @@ class ProjectExpense(models.Model):
                 condition=LessThanOrEqual(Length("description"), 500), name="erp_exp_desc_len"
             ),
         ]
+
+
+class SlaPolicy(models.Model):
+    """Per-project response, resolution, and uptime SLA targets."""
+
+    class Priority(models.TextChoices):
+        URGENT = "urgent"
+        HIGH = "high"
+        NORMAL = "normal"
+        LOW = "low"
+
+    id = models.UUIDField(primary_key=True, db_default=models.Func(function="gen_random_uuid"))
+    project = models.ForeignKey(Project, on_delete=models.DB_CASCADE, related_name="sla_policies")
+    priority = models.TextField(choices=Priority.choices, db_default="high")
+    first_response_minutes = models.IntegerField(db_default=60)
+    resolution_minutes = models.IntegerField(db_default=240)
+    # Basis points: 9990 = 99.90%, 9950 = 99.50%.
+    uptime_target_bps = models.IntegerField(db_default=9990)
+    created_at = models.DateTimeField(db_default=Now())
+    updated_at = models.DateTimeField(db_default=Now())
+
+    class Meta:
+        db_table = "erp_sla_policies"
+        constraints = [
+            models.UniqueConstraint(fields=["project", "priority"], name="erp_sla_proj_priority_uniq"),
+            models.CheckConstraint(
+                condition=models.Q(priority__in=["urgent", "high", "normal", "low"]),
+                name="erp_sla_priority_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(first_response_minutes__gt=0)
+                & models.Q(resolution_minutes__gte=models.F("first_response_minutes")),
+                name="erp_sla_minutes_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(uptime_target_bps__gte=5000) & models.Q(uptime_target_bps__lte=10000),
+                name="erp_sla_uptime_bps_range",
+            ),
+        ]
+
+
+class AssetLicense(models.Model):
+    """Hardware, software seats, domains/SSLs, and API keys assigned to teammates or projects."""
+
+    class Kind(models.TextChoices):
+        HARDWARE = "hardware"
+        SOFTWARE_SEAT = "software_seat"
+        DOMAIN = "domain"
+        SSL_CERT = "ssl_cert"
+        API_KEY = "api_key"
+
+    class BillingCycle(models.TextChoices):
+        ONE_TIME = "one_time"
+        MONTHLY = "monthly"
+        ANNUAL = "annual"
+
+    class Status(models.TextChoices):
+        ACTIVE = "active"
+        RECLAIMED = "reclaimed"
+        RETIRED = "retired"
+
+    id = models.UUIDField(primary_key=True, db_default=models.Func(function="gen_random_uuid"))
+    kind = models.TextField(choices=Kind.choices, db_default="software_seat")
+    name = models.CharField(max_length=160)
+    vendor = models.CharField(max_length=120, db_default="")
+    identifier = models.CharField(max_length=120, db_default="")
+    assigned_member = models.ForeignKey(
+        LabsMember, null=True, on_delete=models.DB_SET_NULL, related_name="assets"
+    )
+    project = models.ForeignKey(Project, null=True, on_delete=models.DB_SET_NULL, related_name="assets")
+    currency = models.TextField(choices=Client.Currency.choices, db_default="USD")
+    cost_minor = models.BigIntegerField(db_default=0)
+    billing_cycle = models.TextField(choices=BillingCycle.choices, db_default="monthly")
+    renewal_date = models.DateField(null=True)
+    status = models.TextField(choices=Status.choices, db_default="active")
+    notes = models.TextField(db_default="")
+    created_at = models.DateTimeField(db_default=Now())
+    updated_at = models.DateTimeField(db_default=Now())
+
+    class Meta:
+        db_table = "erp_assets_licenses"
+        indexes = [
+            models.Index(fields=["status", "renewal_date"], name="erp_asset_status_renew_idx"),
+            models.Index(fields=["assigned_member", "status"], name="erp_asset_member_status_idx"),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(kind__in=["hardware", "software_seat", "domain", "ssl_cert", "api_key"]),
+                name="erp_asset_kind_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(billing_cycle__in=["one_time", "monthly", "annual"]),
+                name="erp_asset_cycle_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(status__in=["active", "reclaimed", "retired"]),
+                name="erp_asset_status_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(currency__in=CURRENCIES), name="erp_asset_currency_valid"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(cost_minor__gte=0), name="erp_asset_cost_nonneg"
+            ),
+            models.CheckConstraint(
+                condition=LessThanOrEqual(Length("notes"), 1000), name="erp_asset_notes_len"
+            ),
+        ]
+
+
+class ClientPortalLink(models.Model):
+    """Hashed bearer link granting a client scoped portal access (deliverables, invoices, SLA report)."""
+
+    id = models.UUIDField(primary_key=True, db_default=models.Func(function="gen_random_uuid"))
+    client = models.ForeignKey(Client, on_delete=models.DB_CASCADE, related_name="portal_links")
+    label = models.CharField(max_length=120, db_default="Client portal")
+    token_hash = models.CharField(max_length=64, unique=True)
+    expires_at = models.DateTimeField(null=True)
+    last_accessed_at = models.DateTimeField(null=True)
+    revoked_at = models.DateTimeField(null=True)
+    created_by_name = models.TextField(db_default="")
+    created_at = models.DateTimeField(db_default=Now())
+
+    class Meta:
+        db_table = "erp_client_portal_links"
+        indexes = [models.Index(fields=["client", "-created_at"], name="erp_portal_client_idx")]

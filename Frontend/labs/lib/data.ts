@@ -470,3 +470,29 @@ export async function getExpenses() {
 export async function getFinancePnl() {
   return serverApi<import("./erp").FinancePnlResponse>("/erp/finance/pnl", { optional: true });
 }
+
+/** Hardware, software seats, domains/SSLs & 30-day renewals (Owner, Admin, Finance). */
+export async function getAssets() {
+  return serverApi<import("./erp").AssetsListResponse>("/erp/assets", { optional: true });
+}
+
+/** One-click teammate offboarding runbook (Owner only). */
+export async function getOffboarding() {
+  return serverApi<import("./erp").OffboardingResponse>("/erp/offboarding", { optional: true });
+}
+
+/** Project SLA policies & 30-day live uptime compliance. */
+export async function getProjectSla(projectId: string) {
+  return serverApi<import("./erp").ProjectSlaResponse>(
+    `/erp/projects/${encodeURIComponent(projectId)}/sla`,
+    { optional: true },
+  );
+}
+
+/** Shareable external client portal links for one client (Owner & Admin). */
+export async function getClientPortalLinks(clientId: string) {
+  return serverApi<import("./erp").ClientPortalLinksResponse>(
+    `/erp/clients/${encodeURIComponent(clientId)}/portal-links`,
+    { optional: true },
+  );
+}

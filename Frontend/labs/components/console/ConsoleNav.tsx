@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, type ComponentType, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { api } from "@/lib/api/client";
 import { NAV_COOKIE } from "@/lib/nav";
 import { HEADING_FONTS, PALETTES, setHeadingFont, setPalette, setTheme, currentTheme } from "@/lib/theme";
@@ -19,8 +19,8 @@ import {
   DocIcon,
   FolderIcon,
   GridIcon,
+  KeyIcon,
   PersonAddIcon,
-  PlusIcon,
   ReceiptIcon,
   SearchIcon,
   ServerIcon,
@@ -29,6 +29,7 @@ import {
   TaskIcon,
   TeamIcon,
   TrendIcon,
+  UserMinusIcon,
   WalletIcon,
 } from "./NavIcons";
 import { ThemeToggle } from "./ThemeToggle";
@@ -44,15 +45,16 @@ type Props = {
   pendingTimesheets?: number;
   pendingLeave?: number;
   overdueInvoices?: number;
+  expiringAssets?: number;
   initialCollapsed?: boolean;
   children: ReactNode;
 };
 
 /**
  * Responsive shell for Legend Labs:
- * - <768px: frosted topbar + floating liquid-glass bottom tabs with role quick-action "+" sheet
+ * - <768px: frosted topbar + Twitter/X-style swipe-right side panel drawer
  * - 768–1023px: automatic 68px icon rail
- * - 1024px+: fixed 248px role-filtered grouped sidebar (collapsible to 68px rail via the Legend Labs logo)
+ * - 1024px+: fixed 248px role-filtered grouped sidebar with internal scroll (collapsible via logo)
  */
 export function ConsoleNav({
   user,
@@ -61,6 +63,7 @@ export function ConsoleNav({
   pendingTimesheets = 0,
   pendingLeave = 0,
   overdueInvoices = 0,
+  expiringAssets = 0,
   initialCollapsed = false,
   children,
 }: Props) {
@@ -69,7 +72,119 @@ export function ConsoleNav({
   const [collapsed, setCollapsed] = useState(initialCollapsed);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [cmdQuery, setCmdQuery] = useState("");
-  const [sheetOpen, setSheetOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [dragProgress, setDragProgress] = useState<number | null>(null);
+
+  const drawerOpenRef = useRef(false);
+  useEffect(() => {
+    drawerOpenRef.current = drawerOpen;
+  }, [drawerOpen]);
+
+  // Lock body scroll on mobile while drawer is open
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [drawerOpen]);
+
+  // Twitter/X-style horizontal swipe-to-reveal & swipe-to-dismiss mobile side drawer (<768px)
+  useEffect(() => {
+    const DRAWER_WIDTH = 292;
+    let startX = 0;
+    let startY = 0;
+    let startTime = 0;
+    let wasOpen = false;
+    let axis: "none" | "x" | "y" = "none";
+    let lastProgress = 0;
+    let active = false;
+
+    const isInsideHorizScroll = (node: EventTarget | null): boolean => {
+      let el = node instanceof HTMLElement ? node : null;
+      while (el && el !== document.body) {
+        if (el.scrollWidth > el.clientWidth + 4 && el.scrollLeft > 0) {
+          const ov = window.getComputedStyle(el).overflowX;
+          if (ov === "auto" || ov === "scroll") return true;
+        }
+        el = el.parentElement;
+      }
+      return false;
+    };
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (window.innerWidth >= 768 || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      wasOpen = drawerOpenRef.current;
+      // Allow opening from anywhere on screen (except mid-scrolled tables) or edge swipe from <= 32px.
+      if (!wasOpen && t.clientX > 32 && isInsideHorizScroll(e.target)) return;
+      startX = t.clientX;
+      startY = t.clientY;
+      startTime = performance.now();
+      axis = "none";
+      lastProgress = wasOpen ? 1 : 0;
+      active = true;
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (!active || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      const dx = t.clientX - startX;
+      const dy = t.clientY - startY;
+
+      if (axis === "none") {
+        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+        if (Math.abs(dx) > Math.abs(dy) * 1.2) {
+          // Only hijack right swipe when closed, or left swipe when open
+          if ((!wasOpen && dx > 0) || (wasOpen && dx < 0)) {
+            axis = "x";
+          } else {
+            active = false;
+            return;
+          }
+        } else {
+          axis = "y";
+          active = false;
+          return;
+        }
+      }
+
+      if (axis === "x") {
+        const raw = wasOpen ? 1 + dx / DRAWER_WIDTH : dx / DRAWER_WIDTH;
+        const clamped = Math.max(0, Math.min(1, raw));
+        lastProgress = clamped;
+        setDragProgress(clamped);
+      }
+    };
+
+    const onTouchEnd = (e: TouchEvent) => {
+      if (!active) return;
+      active = false;
+      if (axis !== "x") return;
+      const dt = Math.max(1, performance.now() - startTime);
+      const endX = e.changedTouches[0]?.clientX ?? startX;
+      const velocityX = (endX - startX) / dt; // px / ms
+
+      const shouldOpen = wasOpen
+        ? !(lastProgress < 0.65 || velocityX < -0.35)
+        : lastProgress > 0.32 || velocityX > 0.35;
+
+      setDragProgress(null);
+      setDrawerOpen(shouldOpen);
+    };
+
+    window.addEventListener("touchstart", onTouchStart, { passive: true });
+    window.addEventListener("touchmove", onTouchMove, { passive: true });
+    window.addEventListener("touchend", onTouchEnd, { passive: true });
+    window.addEventListener("touchcancel", onTouchEnd, { passive: true });
+    return () => {
+      window.removeEventListener("touchstart", onTouchStart);
+      window.removeEventListener("touchmove", onTouchMove);
+      window.removeEventListener("touchend", onTouchEnd);
+      window.removeEventListener("touchcancel", onTouchEnd);
+    };
+  }, []);
 
   function toggleCollapsed() {
     setCollapsed((prev) => {
@@ -79,8 +194,9 @@ export function ConsoleNav({
     });
   }
 
-  const isAdmin = user?.role === "Owner" || user?.role === "Admin";
-  const isFinance = user?.role === "Owner" || user?.role === "Finance";
+  const isOwner = user?.role === "Owner";
+  const isAdmin = isOwner || user?.role === "Admin";
+  const isFinance = isOwner || user?.role === "Finance";
 
   const groups: NavGroup[] = useMemo(() => {
     const list: NavGroup[] = [
@@ -130,13 +246,32 @@ export function ConsoleNav({
         items: [
           { href: "/team", label: "Team and access", Icon: TeamIcon },
           { href: "/access-requests", label: "Access requests", Icon: PersonAddIcon, badge: pendingRequests },
+          { href: "/assets", label: "Assets & renewals", Icon: KeyIcon, badge: expiringAssets },
+          ...(isOwner ? [{ href: "/offboarding", label: "Offboarding", Icon: UserMinusIcon }] : []),
           { href: "/audit-log", label: "Audit log", Icon: DocIcon },
           { href: "/settings", label: "Settings", Icon: SlidersIcon },
         ],
       });
+    } else if (isFinance) {
+      list.push({
+        label: "Operations",
+        items: [
+          { href: "/assets", label: "Assets & renewals", Icon: KeyIcon, badge: expiringAssets },
+        ],
+      });
     }
     return list;
-  }, [isAdmin, isFinance, overdueInvoices, pendingLeave, pendingRequests, pendingTasks, pendingTimesheets]);
+  }, [
+    expiringAssets,
+    isAdmin,
+    isFinance,
+    isOwner,
+    overdueInvoices,
+    pendingLeave,
+    pendingRequests,
+    pendingTasks,
+    pendingTimesheets,
+  ]);
 
   const flatItems = useMemo(() => groups.flatMap((g) => g.items.map((item) => ({ ...item, group: g.label }))), [groups]);
 
@@ -147,24 +282,6 @@ export function ConsoleNav({
     return found?.label ?? "Legend Labs";
   }, [flatItems, pathname]);
 
-  const quickActions = useMemo(() => {
-    if (isAdmin) {
-      return [
-        { href: "/timesheets", label: "Log time", hint: "Record billable or internal hours for the week" },
-        { href: "/capacity", label: "Capacity & leave", hint: "Plan 8-week allocations or approve PTO" },
-        { href: "/deals", label: "Deals & pipeline", hint: "Track leads or convert a won deal into a project" },
-        { href: "/clients", label: "Clients", hint: "Manage client organizations and billing contacts" },
-        { href: "/projects/new", label: "New project", hint: "Create staging & production environments" },
-        { href: "/tasks?new=1", label: "Add task", hint: "Assign or approve team tasks" },
-      ];
-    }
-    return [
-      { href: "/timesheets", label: "Log time", hint: "Record hours on your assigned projects" },
-      { href: "/capacity", label: "Request leave", hint: "View your schedule or submit time off" },
-      { href: "/tasks?new=1", label: "Add task", hint: "Propose a task for your lead to approve" },
-    ];
-  }, [isAdmin]);
-
   // Global ⌘K / Ctrl+K instant command palette
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -174,7 +291,7 @@ export function ConsoleNav({
         setCmdOpen((o) => !o);
       } else if (e.key === "Escape") {
         setCmdOpen(false);
-        setSheetOpen(false);
+        setDrawerOpen(false);
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -221,40 +338,74 @@ export function ConsoleNav({
     return q ? list.filter((e) => `${e.label} ${e.tag}`.toLowerCase().includes(q)) : list;
   }, [cmdQuery, flatItems, router]);
 
-  const phoneTabs = [
-    { href: "/overview", label: "Overview", Icon: GridIcon, badge: 0 },
-    { href: "/projects", label: "Projects", Icon: FolderIcon, badge: 0 },
-    null, // centre "+" button
-    { href: "/tasks", label: "Tasks", Icon: TaskIcon, badge: pendingTasks },
-    isAdmin
-      ? { href: "/access-requests", label: "Access", Icon: PersonAddIcon, badge: pendingRequests }
-      : { href: "/environments", label: "Envs", Icon: ServerIcon, badge: 0 },
-  ];
+  const isDragging = dragProgress !== null;
+  const drawerVisible = drawerOpen || (isDragging && dragProgress > 0.01);
+  const drawerInlineStyle: CSSProperties | undefined = isDragging
+    ? {
+        transform: `translateX(${(dragProgress - 1) * 100}%)`,
+        transition: "none",
+      }
+    : undefined;
+  const backdropInlineStyle: CSSProperties | undefined = isDragging
+    ? {
+        opacity: dragProgress,
+        transition: "none",
+      }
+    : undefined;
 
   return (
     <div className={`${styles.shell} ${collapsed ? styles.collapsed : ""}`}>
-      <aside className={styles.sidebar} aria-label="Primary navigation">
-        <button
-          type="button"
-          className={styles.brandRow}
-          onClick={toggleCollapsed}
-          aria-expanded={!collapsed}
-          title={collapsed ? "Expand side panel" : "Collapse side panel"}
-        >
-          <span className={styles.squircle}>
-            <LabsMark size={13} />
-          </span>
-          <span className={styles.brandText}>
-            <span className={styles.brandName}>Legend Labs</span>
-            <span className={styles.brandSub}>Team console</span>
-          </span>
-        </button>
+      {/* Mobile Twitter/X Dimmed Backdrop */}
+      <div
+        className={`${styles.drawerBackdrop} ${drawerVisible ? styles.drawerBackdropVisible : ""}`}
+        style={backdropInlineStyle}
+        aria-hidden={!drawerVisible}
+        onClick={() => setDrawerOpen(false)}
+      />
+
+      <aside
+        className={`${styles.sidebar} ${drawerOpen ? styles.sidebarMobileOpen : ""}`}
+        style={drawerInlineStyle}
+        aria-label="Primary navigation"
+      >
+        <div className={styles.brandHeader}>
+          <button
+            type="button"
+            className={styles.brandRow}
+            onClick={() => {
+              if (typeof window !== "undefined" && window.innerWidth < 768) {
+                setDrawerOpen(false);
+              } else {
+                toggleCollapsed();
+              }
+            }}
+            aria-expanded={!collapsed}
+            title={collapsed ? "Expand side panel" : "Collapse side panel"}
+          >
+            <span className={styles.squircle}>
+              <LabsMark size={13} />
+            </span>
+            <span className={styles.brandText}>
+              <span className={styles.brandName}>Legend Labs</span>
+              <span className={styles.brandSub}>Team console</span>
+            </span>
+          </button>
+          <button
+            type="button"
+            className={`${styles.iconBtn} ${styles.drawerCloseBtn}`}
+            aria-label="Close navigation panel"
+            onClick={() => setDrawerOpen(false)}
+          >
+            ✕
+          </button>
+        </div>
 
         <button
           type="button"
           className={styles.cmdTrigger}
           title="Quick jump (Ctrl+K)"
           onClick={() => {
+            setDrawerOpen(false);
             setCmdQuery("");
             setCmdOpen(true);
           }}
@@ -278,6 +429,7 @@ export function ConsoleNav({
                         className={`${styles.item} ${current ? styles.current : ""}`}
                         aria-current={current ? "page" : undefined}
                         title={label}
+                        onClick={() => setDrawerOpen(false)}
                       >
                         <Icon />
                         <span className={styles.label}>{label}</span>
@@ -302,6 +454,7 @@ export function ConsoleNav({
               className={styles.who}
               aria-label={`Your profile: ${user?.name ?? ""}`}
               title="Your profile"
+              onClick={() => setDrawerOpen(false)}
             >
               <Avatar url={user?.avatarUrl} initials={user?.initials ?? ""} />
               <span className={styles.whoText}>
@@ -320,11 +473,17 @@ export function ConsoleNav({
         <div className={styles.workspace}>
           <header className={styles.topbar}>
             <div className={styles.topbarLeft}>
+              <button
+                type="button"
+                className={`${styles.menuTrigger} ${styles.phoneOnly}`}
+                aria-label="Open navigation panel"
+                aria-expanded={drawerOpen}
+                onClick={() => setDrawerOpen(true)}
+              >
+                <Avatar url={user?.avatarUrl} initials={user?.initials ?? ""} size={30} />
+              </button>
               <Link href="/overview" className={styles.phoneBrand}>
-                <span className={styles.squircle} style={{ width: 28, height: 28 }}>
-                  <LabsMark size={11} />
-                </span>
-                <span className={styles.brandName}>Legend Labs</span>
+                <span className={styles.brandName}>{currentLabel}</span>
               </Link>
               <span className={styles.crumbText}>{currentLabel}</span>
             </div>
@@ -343,77 +502,12 @@ export function ConsoleNav({
               </button>
               <NotificationCenter consoleId="legend-labs" consoleName="Legend Labs" iconPath="/icon.svg" />
               <ThemeToggle />
-              <Link href="/profile" className={styles.phoneOnly} aria-label="Your profile" style={{ borderRadius: "50%" }}>
-                <Avatar url={user?.avatarUrl} initials={user?.initials ?? ""} size={32} />
-              </Link>
             </div>
           </header>
 
           {children}
         </div>
       </div>
-
-      {/* Floating Apple Liquid-Glass Bottom Tabs (<768px) */}
-      <div className={styles.dockWrap}>
-        <nav className={styles.dock} aria-label="Mobile navigation">
-          {phoneTabs.map((tab, idx) =>
-            tab === null ? (
-              <button
-                key={`fab-${idx}`}
-                type="button"
-                className={styles.fab}
-                aria-label="Quick actions"
-                onClick={() => setSheetOpen(true)}
-              >
-                <PlusIcon />
-              </button>
-            ) : (
-              <Link
-                key={tab.href}
-                href={tab.href}
-                className={`${styles.tab} ${pathname === tab.href || pathname.startsWith(`${tab.href}/`) ? styles.tabCurrent : ""}`}
-                aria-current={pathname === tab.href || pathname.startsWith(`${tab.href}/`) ? "page" : undefined}
-              >
-                <tab.Icon />
-                <span>{tab.label}</span>
-                {tab.badge ? <span className={styles.tabBadge}>{tab.badge}</span> : null}
-              </Link>
-            ),
-          )}
-        </nav>
-      </div>
-
-      {/* Role-Tailored Phone Quick-Action Sheet */}
-      {sheetOpen ? (
-        <div
-          className={styles.sheetBackdrop}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Quick actions"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setSheetOpen(false);
-          }}
-        >
-          <div className={styles.sheet}>
-            <div className={styles.sheetHead}>
-              <span className={styles.sheetTitle}>Quick actions</span>
-              <button type="button" className={styles.iconBtn} aria-label="Close" onClick={() => setSheetOpen(false)}>
-                ✕
-              </button>
-            </div>
-            {quickActions.map((a) => (
-              <Link key={a.href} href={a.href} className={styles.sheetLink} onClick={() => setSheetOpen(false)}>
-                <span>
-                  {a.label}
-                  <br />
-                  <span className={styles.sheetHint}>{a.hint}</span>
-                </span>
-                <span aria-hidden="true">→</span>
-              </Link>
-            ))}
-          </div>
-        </div>
-      ) : null}
 
       {/* Instant ⌘K Command Palette (zero animation on keyboard action) */}
       {cmdOpen ? (

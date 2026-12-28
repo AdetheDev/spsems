@@ -31,6 +31,7 @@ async function Shell({ children }: { children: React.ReactNode }) {
       pendingTimesheets={overview?.approvals.pendingTimesheets ?? 0}
       pendingLeave={overview?.approvals.pendingLeave ?? 0}
       overdueInvoices={overview?.finance?.overdueInvoices ?? 0}
+      expiringAssets={overview?.expiringAssets ?? 0}
       initialCollapsed={jar.get(NAV_COOKIE)?.value === "1"}
     >
       <main className={styles.main}>{children}</main>

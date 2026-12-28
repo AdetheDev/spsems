@@ -452,6 +452,7 @@ export type ErpOverviewResponse = {
   canManage: boolean;
   canFinance?: boolean;
   isLead: boolean;
+  expiringAssets?: number;
   weekStart: string;
   myWeek: {
     loggedHours: number;
@@ -747,4 +748,190 @@ export type FinancePnlResponse = {
   };
   rateCards: RateCardRow[];
   members: { id: string; name: string; role: string }[];
+};
+
+// ---- Phase 4: Assets, SLA Policies, Offboarding & Isolated Client Portal --------------------
+
+export type AssetKind = "hardware" | "software_seat" | "domain" | "ssl_cert" | "api_key";
+export type BillingCycle = "one_time" | "monthly" | "annual";
+export type AssetStatus = "active" | "reclaimed" | "retired";
+export type SlaPriority = "urgent" | "high" | "normal" | "low";
+
+export const ASSET_KINDS: { value: AssetKind; label: string }[] = [
+  { value: "hardware", label: "Hardware" },
+  { value: "software_seat", label: "Software seat" },
+  { value: "domain", label: "Domain" },
+  { value: "ssl_cert", label: "SSL certificate" },
+  { value: "api_key", label: "API key" },
+];
+
+export const BILLING_CYCLES: { value: BillingCycle; label: string }[] = [
+  { value: "monthly", label: "Monthly" },
+  { value: "annual", label: "Annual" },
+  { value: "one_time", label: "One-time" },
+];
+
+export const SLA_PRIORITIES: { value: SlaPriority; label: string }[] = [
+  { value: "urgent", label: "P1 Urgent" },
+  { value: "high", label: "P2 High" },
+  { value: "normal", label: "P3 Normal" },
+  { value: "low", label: "P4 Low" },
+];
+
+export function assetKindLabel(k: AssetKind): string {
+  return ASSET_KINDS.find((x) => x.value === k)?.label ?? k;
+}
+
+export type AssetRow = {
+  id: string;
+  kind: AssetKind;
+  name: string;
+  vendor: string;
+  identifier: string;
+  assignedMemberId: string | null;
+  assignedMemberName: string | null;
+  projectId: string | null;
+  projectName: string | null;
+  currency: CurrencyCode;
+  costMinor: number;
+  billingCycle: BillingCycle;
+  renewalDate: string | null;
+  daysUntilRenewal: number | null;
+  renewalState: "none" | "ok" | "soon" | "expired";
+  status: AssetStatus;
+  notes: string;
+};
+
+export type AssetsListResponse = {
+  canDelete: boolean;
+  assets: AssetRow[];
+  summary: {
+    total: number;
+    active: number;
+    expiringSoon: number;
+    expired: number;
+    monthlyEquivalentByCurrency: Record<string, number>;
+  };
+  members: { id: string; name: string }[];
+  projects: { id: string; name: string }[];
+};
+
+export type SlaSummary = {
+  windowDays: number;
+  uptimePct: number | null;
+  targetPct: number;
+  verdict: "passing" | "breached" | "no_data";
+  checksCount: number;
+  environments: {
+    id: string;
+    name: string;
+    kind: string;
+    healthy: boolean;
+    siteUp: boolean | null;
+    uptimePct: number | null;
+    checksCount: number;
+  }[];
+  incidents: { id: number; kind: string; title: string; at: string }[];
+  policies: {
+    id: string;
+    priority: SlaPriority;
+    firstResponseMinutes: number;
+    resolutionMinutes: number;
+    uptimeTargetBps: number;
+  }[];
+};
+
+export type ProjectSlaResponse = SlaSummary & {
+  projectId: string;
+  projectName: string;
+};
+
+export type OffboardingMemberRow = {
+  id: string;
+  name: string;
+  role: string;
+  isYou: boolean;
+  canOffboard: boolean;
+  activeSessions: number;
+  deviceTokens: number;
+  openTasks: number;
+  projectCount: number;
+  activeAssets: { id: string; name: string; kind: AssetKind; vendor: string }[];
+};
+
+export type OffboardingResponse = {
+  members: OffboardingMemberRow[];
+};
+
+export type ClientPortalLinksResponse = {
+  slug: string;
+  links: {
+    id: string;
+    label: string;
+    expiresAt: string | null;
+    lastAccessedAt: string | null;
+    revokedAt: string | null;
+    createdByName: string;
+    createdAt: string;
+    active: boolean;
+  }[];
+};
+
+export type ClientPortalData = {
+  portalLabel: string;
+  client: {
+    name: string;
+    slug: string;
+    status: ClientStatus;
+    currency: CurrencyCode;
+  };
+  projects: {
+    id: string;
+    name: string;
+    summary: string;
+    stage: string | null;
+    targetLaunchDate: string | null;
+    sla: SlaSummary | null;
+  }[];
+  milestones: {
+    id: string;
+    projectId: string;
+    projectName: string;
+    title: string;
+    description: string;
+    dueDate: string | null;
+    status: MilestoneStatus;
+    approvedByName: string | null;
+    approvedAt: string | null;
+    canSignOff: boolean;
+  }[];
+  changeRequests: {
+    id: string;
+    projectId: string;
+    projectName: string;
+    title: string;
+    scopeSummary: string;
+    extraHours: number;
+    amountMinor: number;
+    currency: CurrencyCode;
+    timelineDaysDelta: number;
+    status: ChangeRequestStatus;
+    decidedByName: string | null;
+    decidedAt: string | null;
+    canDecide: boolean;
+  }[];
+  invoices: {
+    id: string;
+    invoiceNumber: string;
+    projectName: string | null;
+    currency: CurrencyCode;
+    issueDate: string;
+    dueDate: string;
+    totalMinor: number;
+    paidMinor: number;
+    balanceMinor: number;
+    status: InvoiceStatus;
+    notes: string;
+    lines: { description: string; quantity: number; amountMinor: number }[];
+  }[];
 };

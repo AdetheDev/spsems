@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import phase2_views, phase3_views, views
+from . import phase2_views, phase3_views, phase4_views, views
 
 urlpatterns = [
     path("clients", views.clients_view),
@@ -45,4 +45,17 @@ urlpatterns = [
     path("rate-cards/<str:card_id>/remove", phase3_views.remove_rate_card),
     path("finance/pnl", phase3_views.finance_pnl_view),
     path("finance/payroll.csv", phase3_views.payroll_export_csv),
+    # Phase 4: Assets & Renewals, SLA Uptime Compliance, Offboarding & Isolated Client Portal
+    path("assets", phase4_views.assets_view),
+    path("assets/<str:asset_id>", phase4_views.update_asset),
+    path("assets/<str:asset_id>/remove", phase4_views.remove_asset),
+    path("projects/<str:project_id>/sla", phase4_views.project_sla_view),
+    path("sla/<str:policy_id>/remove", phase4_views.remove_sla_policy),
+    path("offboarding", phase4_views.offboarding_view),
+    path("offboarding/<str:member_id>/execute", phase4_views.execute_offboarding),
+    path("clients/<str:client_id>/portal-links", phase4_views.client_portal_links_view),
+    path("portal-links/<str:link_id>/revoke", phase4_views.revoke_portal_link),
+    path("portal/<str:slug>", phase4_views.client_portal_view),
+    path("portal/<str:slug>/milestones/<str:milestone_id>/approve", phase4_views.portal_approve_milestone),
+    path("portal/<str:slug>/change-requests/<str:cr_id>/decide", phase4_views.portal_decide_change_request),
 ]

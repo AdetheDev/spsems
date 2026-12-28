@@ -35,7 +35,7 @@
   }
 }
 
-/* Phone (< 768px): full-bleed canvas with room for floating glass bottom tabs */
+/* Phone (< 768px): full-bleed canvas with swipe-to-reveal side drawer */
 @media (max-width: 767px) {
   .shell {
     flex-direction: column;
@@ -51,6 +51,6 @@
   }
 
   .main {
-    padding: 18px 16px calc(92px + env(safe-area-inset-bottom, 0px));
+    padding: 18px 16px calc(28px + env(safe-area-inset-bottom, 0px));
   }
 }
